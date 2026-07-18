@@ -1,0 +1,32 @@
+name: vnuf_app_clean
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.3
+  flutter_dotenv: ^5.1.0
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.0
+  path_provider: ^2.1.6
+  crypto: ^3.0.3
+  supabase_flutter: ^2.16.0
+  connectivity_plus: ^7.3.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/images/bieu_mau/
+    - assets/data/
+    - .env
+    - assets/data/tai_khoan_sinh_vien.json

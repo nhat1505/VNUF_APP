@@ -1,0 +1,379 @@
+{
+  "danh_muc_tai_khoan": {
+    "thong_tin_chung": {
+      "ten": "HỆ THỐNG TÀI KHOẢN KẾ TOÁN DOANH NGHIỆP",
+      "can_cu": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính"
+    },
+    "danh_sach_tai_khoan": [
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN TÀI SẢN",
+        "tai_khoan": [
+          {"so_hieu": "111", "ten": "Tiền mặt"},
+          {"so_hieu": "112", "ten": "Tiền gửi không kỳ hạn"},
+          {"so_hieu": "113", "ten": "Tiền đang chuyển"},
+          {"so_hieu": "121", "ten": "Chứng khoán kinh doanh"},
+          {
+            "so_hieu": "128",
+            "ten": "Đầu tư nắm giữ đến ngày đáo hạn",
+            "chi_tiet": [
+              {"so_hieu": "1281", "ten": "Tiền gửi có kỳ hạn"},
+              {"so_hieu": "1282", "ten": "Trái phiếu"},
+              {"so_hieu": "1283", "ten": "Cho vay"},
+              {"so_hieu": "1288", "ten": "Các khoản đầu tư khác nắm giữ đến ngày đáo hạn"}
+            ]
+          },
+          {"so_hieu": "131", "ten": "Phải thu của khách hàng"},
+          {
+            "so_hieu": "133",
+            "ten": "Thuế GTGT được khấu trừ",
+            "chi_tiet": [
+              {"so_hieu": "1331", "ten": "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ"},
+              {"so_hieu": "1332", "ten": "Thuế GTGT được khấu trừ của TSCĐ"}
+            ]
+          },
+          {
+            "so_hieu": "136",
+            "ten": "Phải thu nội bộ",
+            "chi_tiet": [
+              {"so_hieu": "1361", "ten": "Vốn kinh doanh ở đơn vị trực thuộc"},
+              {"so_hieu": "1362", "ten": "Phải thu nội bộ về chênh lệch tỷ giá"},
+              {"so_hieu": "1363", "ten": "Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá"},
+              {"so_hieu": "1368", "ten": "Phải thu nội bộ khác"}
+            ]
+          },
+          {
+            "so_hieu": "138",
+            "ten": "Phải thu khác",
+            "chi_tiet": [
+              {"so_hieu": "1381", "ten": "Tài sản thiếu chờ xử lý"},
+              {"so_hieu": "1383", "ten": "Thuế TTĐB của hàng nhập khẩu"},
+              {"so_hieu": "1388", "ten": "Phải thu khác"}
+            ]
+          },
+          {"so_hieu": "141", "ten": "Tạm ứng"},
+          {"so_hieu": "151", "ten": "Hàng mua đang đi đường"},
+          {"so_hieu": "152", "ten": "Nguyên liệu, vật liệu"},
+          {"so_hieu": "153", "ten": "Công cụ, dụng cụ"},
+          {"so_hieu": "154", "ten": "Chi phí sản xuất, kinh doanh dở dang"},
+          {"so_hieu": "155", "ten": "Sản phẩm"},
+          {"so_hieu": "156", "ten": "Hàng hóa"},
+          {"so_hieu": "157", "ten": "Hàng gửi đi bán"},
+          {"so_hieu": "158", "ten": "Nguyên liệu, vật tư tại kho bảo thuế"},
+          {"so_hieu": "171", "ten": "Giao dịch mua, bán lại trái phiếu chính phủ"},
+          {"so_hieu": "211", "ten": "Tài sản cố định hữu hình"},
+          {"so_hieu": "212", "ten": "Tài sản cố định thuê tài chính"},
+          {"so_hieu": "213", "ten": "Tài sản cố định vô hình"},
+          {
+            "so_hieu": "214",
+            "ten": "Hao mòn tài sản cố định",
+            "chi_tiet": [
+              {"so_hieu": "2141", "ten": "Hao mòn TSCĐ hữu hình"},
+              {"so_hieu": "2142", "ten": "Hao mòn TSCĐ thuê tài chính"},
+              {"so_hieu": "2143", "ten": "Hao mòn TSCĐ vô hình"},
+              {"so_hieu": "2147", "ten": "Hao mòn BĐSĐT"}
+            ]
+          },
+          {
+            "so_hieu": "215",
+            "ten": "Tài sản sinh học",
+            "chi_tiet": [
+              {
+                "so_hieu": "2151",
+                "ten": "Súc vật nuôi cho sản phẩm định kỳ",
+                "chi_tiet": [
+                  {"so_hieu": "21511", "ten": "Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành"},
+                  {
+                    "so_hieu": "21512",
+                    "ten": "Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành",
+                    "chi_tiet": [
+                      {"so_hieu": "215121", "ten": "Nguyên giá"},
+                      {"so_hieu": "215122", "ten": "Giá trị khấu hao lũy kế"}
+                    ]
+                  }
+                ]
+              },
+              {"so_hieu": "2152", "ten": "Súc vật nuôi lấy sản phẩm một lần"},
+              {"so_hieu": "2153", "ten": "Cây trồng theo mùa vụ hoặc lấy sản phẩm một làn"}
+            ]
+          },
+          {"so_hieu": "217", "ten": "Bất động sản đầu tư"},
+          {"so_hieu": "221", "ten": "Đầu tư vào công ty con"},
+          {"so_hieu": "222", "ten": "Đầu tư vào công ty liên doanh, liên kết"},
+          {
+            "so_hieu": "228",
+            "ten": "Đầu tư khác",
+            "chi_tiet": [
+              {"so_hieu": "2281", "ten": "Đầu tư góp vốn vào đơn vị khác"},
+              {"so_hieu": "2288", "ten": "Đầu tư khác"}
+            ]
+          },
+          {
+            "so_hieu": "229",
+            "ten": "Dự phòng tổn thất tài sản",
+            "chi_tiet": [
+              {"so_hieu": "2291", "ten": "Dự phòng giảm giá chứng khoán kinh doanh"},
+              {"so_hieu": "2292", "ten": "Dự phòng tổn thất đầu tư vào đơn vị khác"},
+              {"so_hieu": "2293", "ten": "Dự phòng phải thu khó đòi"},
+              {"so_hieu": "2294", "ten": "Dự phòng giảm giá hàng tồn kho"},
+              {"so_hieu": "2295", "ten": "Dự phòng tổn thất tài sản sinh học"}
+            ]
+          },
+          {
+            "so_hieu": "241",
+            "ten": "Xây dựng cơ bản dở dang",
+            "chi_tiet": [
+              {"so_hieu": "2411", "ten": "Mua sắm TSCĐ"},
+              {"so_hieu": "2412", "ten": "Xây dựng cơ bản"},
+              {"so_hieu": "2413", "ten": "Sửa chữa, bảo dưỡng định kỳ TSCĐ"},
+              {"so_hieu": "2414", "ten": "Nâng cấp, cải tạo TSCĐ"}
+            ]
+          },
+          {"so_hieu": "242", "ten": "Chi phí chờ phân bổ"},
+          {"so_hieu": "243", "ten": "Tài sản thuế thu nhập hoãn lại"},
+          {"so_hieu": "244", "ten": "Ký quỹ, ký cược"}
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN NỢ PHẢI TRẢ",
+        "tai_khoan": [
+          {"so_hieu": "331", "ten": "Phải trả cho người bán"},
+          {"so_hieu": "332", "ten": "Phải trả cổ tức, lợi nhuận"},
+          {
+            "so_hieu": "333",
+            "ten": "Thuế và các khoản phải nộp Nhà nước",
+            "chi_tiet": [
+              {
+                "so_hieu": "3331",
+                "ten": "Thuế giá trị gia tăng phải nộp",
+                "chi_tiet": [
+                  {"so_hieu": "33311", "ten": "Thuế GTGT đầu ra"},
+                  {"so_hieu": "33312", "ten": "Thuế GTGT hàng nhập khẩu"}
+                ]
+              },
+              {"so_hieu": "3332", "ten": "Thuế tiêu thụ đặc biệt"},
+              {"so_hieu": "3333", "ten": "Thuế xuất, nhập khẩu"},
+              {"so_hieu": "3334", "ten": "Thuế thu nhập doanh nghiệp"},
+              {"so_hieu": "3335", "ten": "Thuế thu nhập cá nhân"},
+              {"so_hieu": "3336", "ten": "Thuế tài nguyên"},
+              {"so_hieu": "3337", "ten": "Thuế nhà đất, tiền thuê đất"},
+              {
+                "so_hieu": "3338",
+                "ten": "Thuế bảo vệ môi trường và các loại thuế khác",
+                "chi_tiet": [
+                  {"so_hieu": "33381", "ten": "Thuế bảo vệ môi trường"},
+                  {"so_hieu": "33382", "ten": "Các loại thuế khác"}
+                ]
+              },
+              {"so_hieu": "3339", "ten": "Phí, lệ phí và các khoản phải nộp khác"}
+            ]
+          },
+          {"so_hieu": "334", "ten": "Phải trả người lao động"},
+          {"so_hieu": "335", "ten": "Chi phí phải trả"},
+          {
+            "so_hieu": "336",
+            "ten": "Phải trả nội bộ",
+            "chi_tiet": [
+              {"so_hieu": "3361", "ten": "Phải trả nội bộ về vốn kinh doanh"},
+              {"so_hieu": "3362", "ten": "Phải trả nội bộ về chênh lệch tỷ giá"},
+              {"so_hieu": "3363", "ten": "Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hoá"},
+              {"so_hieu": "3368", "ten": "Phải trả nội bộ khác"}
+            ]
+          },
+          {"so_hieu": "337", "ten": "Thanh toán theo tiến độ hợp đồng xây dựng"},
+          {
+            "so_hieu": "338",
+            "ten": "Phải trả, phải nộp khác",
+            "chi_tiet": [
+              {"so_hieu": "3381", "ten": "Tài sản thừa chờ giải quyết"},
+              {"so_hieu": "3382", "ten": "Kinh phí công đoàn"},
+              {"so_hieu": "3383", "ten": "Bảo hiểm xã hội"},
+              {"so_hieu": "3384", "ten": "Bảo hiểm y tế"},
+              {"so_hieu": "3386", "ten": "Bảo hiểm thất nghiệp"},
+              {"so_hieu": "3387", "ten": "Doanh thu chờ phân bổ"},
+              {"so_hieu": "3388", "ten": "Phải trả, phải nộp khác"}
+            ]
+          },
+          {
+            "so_hieu": "341",
+            "ten": "Vay và nợ thuê tài chính",
+            "chi_tiet": [
+              {"so_hieu": "3411", "ten": "Các khoản đi vay"},
+              {"so_hieu": "3412", "ten": "Nợ thuê tài chính"}
+            ]
+          },
+          {
+            "so_hieu": "343",
+            "ten": "Trái phiếu phát hành",
+            "chi_tiet": [
+              {"so_hieu": "3431", "ten": "Trái phiếu thường"},
+              {"so_hieu": "3432", "ten": "Trái phiếu chuyển đổi"}
+            ]
+          },
+          {"so_hieu": "344", "ten": "Nhận ký quỹ, ký cược"},
+          {"so_hieu": "347", "ten": "Thuế thu nhập hoãn lại phải trả"},
+          {
+            "so_hieu": "352",
+            "ten": "Dự phòng phải trả",
+            "chi_tiet": [
+              {"so_hieu": "3521", "ten": "Dự phòng bảo hành sản phẩm, hàng hóa"},
+              {"so_hieu": "3522", "ten": "Dự phòng bảo hành công trình xây dựng"},
+              {"so_hieu": "3523", "ten": "Dự phòng tái cơ cấu doanh nghiệp"},
+              {"so_hieu": "3525", "ten": "Dự phòng phải trả khác"}
+            ]
+          },
+          {
+            "so_hieu": "353",
+            "ten": "Quỹ khen thưởng, phúc lợi",
+            "chi_tiet": [
+              {"so_hieu": "3531", "ten": "Quỹ khen thưởng"},
+              {"so_hieu": "3532", "ten": "Quỹ phúc lợi"},
+              {"so_hieu": "3533", "ten": "Quỹ phúc lợi đã hình thành TSCĐ"},
+              {"so_hieu": "3534", "ten": "Quỹ thưởng ban quản lý điều hành công ty"}
+            ]
+          },
+          {
+            "so_hieu": "356",
+            "ten": "Quỹ phát triển khoa học và công nghệ",
+            "chi_tiet": [
+              {"so_hieu": "3561", "ten": "Quỹ phát triển khoa học và công nghệ"},
+              {"so_hieu": "3562", "ten": "Quỹ phát triển khoa học và công nghệ đã hình thành tài sản"}
+            ]
+          },
+          {"so_hieu": "357", "ten": "Quỹ bình ổn giá"}
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN VỐN CHỦ SỞ HỮU",
+        "tai_khoan": [
+          {
+            "so_hieu": "411",
+            "ten": "Vốn đầu tư của chủ sở hữu",
+            "chi_tiet": [
+              {"so_hieu": "4111", "ten": "Vốn góp của chủ sở hữu"},
+              {"so_hieu": "41111", "ten": "Cổ phiếu phổ thông có quyền biểu quyết"},
+              {"so_hieu": "41112", "ten": "Cổ phiếu ưu đãi"},
+              {"so_hieu": "4112", "ten": "Thặng dư vốn"},
+              {"so_hieu": "4113", "ten": "Quyền chọn chuyển đổi trái phiếu"},
+              {"so_hieu": "4118", "ten": "Vốn khác"}
+            ]
+          },
+          {"so_hieu": "412", "ten": "Chênh lệch đánh giá lại tài sản"},
+          {"so_hieu": "413", "ten": "Chênh lệch tỷ giá hối đoái"},
+          {"so_hieu": "414", "ten": "Quỹ đầu tư phát triển"},
+          {"so_hieu": "418", "ten": "Các quỹ khác thuộc vốn chủ sở hữu"},
+          {"so_hieu": "419", "ten": "Cổ phiếu mua lại của chính mình"},
+          {
+            "so_hieu": "421",
+            "ten": "Lợi nhuận sau thuế chưa phân phối",
+            "chi_tiet": [
+              {"so_hieu": "4211", "ten": "Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước"},
+              {"so_hieu": "4212", "ten": "Lợi nhuận sau thuế chưa phân phối năm nay"}
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN DOANH THU",
+        "tai_khoan": [
+          {"so_hieu": "511", "ten": "Doanh thu bán hàng và cung cấp dịch vụ"},
+          {"so_hieu": "515", "ten": "Doanh thu hoạt động tài chính"},
+          {"so_hieu": "521", "ten": "Các khoản giảm trừ doanh thu"}
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN CHI PHÍ SẢN XUẤT, KINH DOANH",
+        "tai_khoan": [
+          {"so_hieu": "621", "ten": "Chi phí nguyên liệu, vật liệu trực tiếp"},
+          {"so_hieu": "622", "ten": "Chi phí nhân công trực tiếp"},
+          {
+            "so_hieu": "623",
+            "ten": "Chi phí sử dụng máy thi công",
+            "chi_tiet": [
+              {"so_hieu": "6231", "ten": "Chi phí nhân công"},
+              {"so_hieu": "6232", "ten": "Chi phí vật liệu"},
+              {"so_hieu": "6233", "ten": "Chi phí dụng cụ sản xuất"},
+              {"so_hieu": "6234", "ten": "Chi phí khấu hao máy thi công"},
+              {"so_hieu": "6237", "ten": "Chi phí dịch vụ mua ngoài"},
+              {"so_hieu": "6238", "ten": "Chi phí bằng tiền khác"}
+            ]
+          },
+          {
+            "so_hieu": "627",
+            "ten": "Chi phí sản xuất chung",
+            "chi_tiet": [
+              {"so_hieu": "6271", "ten": "Chi phí nhân viên phân xưởng"},
+              {"so_hieu": "6272", "ten": "Chi phí vật liệu"},
+              {"so_hieu": "6273", "ten": "Chi phí dụng cụ sản xuất"},
+              {"so_hieu": "6274", "ten": "Chi phí khấu hao TSCĐ"},
+              {"so_hieu": "6275", "ten": "Thuế, phí, lệ phí"},
+              {"so_hieu": "6277", "ten": "Chi phí dịch vụ mua ngoài"},
+              {"so_hieu": "6278", "ten": "Chi phí bằng tiền khác"}
+            ]
+          },
+          {"so_hieu": "632", "ten": "Giá vốn hàng bán"},
+          {"so_hieu": "635", "ten": "Chi phí tài chính"},
+          {
+            "so_hieu": "641",
+            "ten": "Chi phí bán hàng",
+            "chi_tiet": [
+              {"so_hieu": "6411", "ten": "Chi phí nhân viên"},
+              {"so_hieu": "6412", "ten": "Chi phí vật liệu, bao bì"},
+              {"so_hieu": "6413", "ten": "Chi phí dụng cụ, đồ dùng"},
+              {"so_hieu": "6414", "ten": "Chi phí khấu hao TSCĐ"},
+              {"so_hieu": "6415", "ten": "Thuế, phí, lệ phí"},
+              {"so_hieu": "6417", "ten": "Chi phí dịch vụ mua ngoài"},
+              {"so_hieu": "6418", "ten": "Chi phí bằng tiền khác"}
+            ]
+          },
+          {
+            "so_hieu": "642",
+            "ten": "Chi phí quản lý doanh nghiệp",
+            "chi_tiet": [
+              {"so_hieu": "6421", "ten": "Chi phí nhân viên quản lý"},
+              {"so_hieu": "6422", "ten": "Chi phí vật liệu quản lý"},
+              {"so_hieu": "6423", "ten": "Chi phí đồ dùng văn phòng"},
+              {"so_hieu": "6424", "ten": "Chi phí khấu hao TSCĐ"},
+              {"so_hieu": "6425", "ten": "Thuế, phí và lệ phí"},
+              {"so_hieu": "6426", "ten": "Chi phí dự phòng"},
+              {"so_hieu": "6427", "ten": "Chi phí dịch vụ mua ngoài"},
+              {"so_hieu": "6428", "ten": "Chi phí bằng tiền khác"}
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN THU NHẬP KHÁC",
+        "tai_khoan": [
+          {"so_hieu": "711", "ten": "Thu nhập khác"}
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI TÀI KHOẢN CHI PHÍ KHÁC",
+        "tai_khoan": [
+          {"so_hieu": "811", "ten": "Chi phí khác"},
+          {
+            "so_hieu": "821",
+            "ten": "Chi phí thuế thu nhập doanh nghiệp",
+            "chi_tiet": [
+              {
+                "so_hieu": "8211",
+                "ten": "Chi phí thuế TNDN hiện hành",
+                "chi_tiet": [
+                  {"so_hieu": "82111", "ten": "Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp"},
+                  {"so_hieu": "82112", "ten": "Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu"}
+                ]
+              },
+              {"so_hieu": "8212", "ten": "Chi phí thuế TNDN hoãn lại"}
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "TÀI KHOẢN XÁC ĐỊNH KẾT QUẢ KINH DOANH",
+        "tai_khoan": [
+          {"so_hieu": "911", "ten": "Xác định kết quả kinh doanh"}
+        ]
+      }
+    ]
+  }
+}
