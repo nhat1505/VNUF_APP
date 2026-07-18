@@ -17,7 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // BIẾN QUẢN LÝ TRẠNG THÁI GIAO DIỆN SÁNG / TỐI
 // ==========================================
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
-
+final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
 // ==========================================
 // CẤU HÌNH SUPABASE
 // ==========================================
@@ -42,6 +42,11 @@ Future<void> main() async {
   // NẠP DỮ LIỆU TỪ BỘ NHỚ KHI VỪA MỞ APP
   await DataBaseGiaLap.dongBoTuBoNho();
 
+// TẢI CỠ CHỮ ĐÃ LƯU
+  final prefs = await SharedPreferences.getInstance();
+  final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
+  textScaleNotifier.value = savedScale;
+
   // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ (đồng bộ ngay lúc mở app)
   await SyncService.dongBoLenMay();
   await SyncService.keoDuLieuVeMay();
@@ -61,99 +66,121 @@ class VNUFApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (_, ThemeMode currentMode, __) {
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          themeMode: currentMode,
-          theme: ThemeData(
-            brightness: Brightness.light,
-            fontFamily: 'Roboto',
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF1A237E),
-              primary: const Color(0xFF1A237E),
-              brightness: Brightness.light,
-            ),
-            scaffoldBackgroundColor: const Color(0xFFF0F2FA),
-            cardColor: Colors.white,
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF1A237E),
-              foregroundColor: Colors.white,
-              iconTheme: IconThemeData(color: Colors.white),
-            ),
-          ),
-          darkTheme: ThemeData(
-            brightness: Brightness.dark,
-            fontFamily: 'Roboto',
-            useMaterial3: true,
-            scaffoldBackgroundColor: const Color(0xFF12141C),
-            cardColor: const Color(0xFF1B1F2C),
-            dividerColor: const Color(0xFF2A2F3F),
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF5C6BC0),
-              secondary: Color(0xFF26A69A),
-              surface: Color(0xFF1B1F2C),
-              error: Color(0xFFEF9A9A),
-              onSurface: Color(0xFFECEFF4),
-            ),
-            textTheme: const TextTheme(
-              bodyLarge: TextStyle(color: Color(0xFFECEFF4)),
-              bodyMedium: TextStyle(color: Color(0xFFECEFF4)),
-              bodySmall: TextStyle(color: Color(0xFF9AA3B5)),
-              titleMedium: TextStyle(color: Color(0xFFECEFF4)),
-              titleLarge: TextStyle(color: Color(0xFFECEFF4)),
-              labelSmall: TextStyle(color: Color(0xFF9AA3B5)),
-            ),
-            iconTheme: const IconThemeData(color: Color(0xFFC5CAE9)),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF1A237E),
-              foregroundColor: Colors.white,
-              iconTheme: IconThemeData(color: Colors.white),
-            ),
-            cardTheme: const CardThemeData(
-              color: Color(0xFF1B1F2C),
-              elevation: 0,
-              surfaceTintColor: Colors.transparent,
-            ),
-            listTileTheme: const ListTileThemeData(
-              iconColor: Color(0xFFC5CAE9),
-              textColor: Color(0xFFECEFF4),
-            ),
-            inputDecorationTheme: const InputDecorationTheme(
-              filled: true,
-              fillColor: Color(0xFF1B1F2C),
-              hintStyle: TextStyle(color: Color(0xFF6B7285)),
-              labelStyle: TextStyle(color: Color(0xFF9AA3B5)),
-              enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF2A2F3F))),
-              focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF5C6BC0), width: 1.5)),
-            ),
-            switchTheme: SwitchThemeData(
-              thumbColor: WidgetStateProperty.resolveWith((states) =>
-                  states.contains(WidgetState.selected)
-                      ? const Color(0xFF5C6BC0)
-                      : const Color(0xFF6B7285)),
-              trackColor: WidgetStateProperty.resolveWith((states) =>
-                  states.contains(WidgetState.selected)
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.4)
-                      : const Color(0xFF2A2F3F)),
-            ),
-            dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1B1F2C),
-              titleTextStyle: TextStyle(
-                  color: Color(0xFFECEFF4),
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold),
-              contentTextStyle: TextStyle(color: Color(0xFFECEFF4)),
-            ),
-            snackBarTheme: const SnackBarThemeData(
-              backgroundColor: Color(0xFF232838),
-              contentTextStyle: TextStyle(color: Color(0xFFECEFF4)),
-            ),
-            bottomSheetTheme: const BottomSheetThemeData(
-              backgroundColor: Color(0xFF1B1F2C),
-            ),
-          ),
-          home: const TrangDangNhap(),
+        // Bọc thêm bộ lắng nghe thay đổi cỡ chữ
+        return ValueListenableBuilder<double>(
+          valueListenable: textScaleNotifier,
+          builder: (_, double textScale, __) {
+            return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              themeMode: currentMode,
+              // Gắn hiệu ứng Toàn Cục (Global) ở đây
+              builder: (context, child) {
+                return MediaQuery(
+                  // Áp dụng tỉ lệ chữ (textScale) cho tất cả chữ trong App
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  // Bắt sự kiện chạm vào khoảng trống để Tắt Bàn Phím ở MỌI NƠI
+                  child: GestureDetector(
+                    onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                    child: child!,
+                  ),
+                );
+              },
+              theme: ThemeData(
+                brightness: Brightness.light,
+                fontFamily: 'Roboto',
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF1A237E),
+                  primary: const Color(0xFF1A237E),
+                  brightness: Brightness.light,
+                ),
+                scaffoldBackgroundColor: const Color(0xFFF0F2FA),
+                cardColor: Colors.white,
+                appBarTheme: const AppBarTheme(
+                  backgroundColor: Color(0xFF1A237E),
+                  foregroundColor: Colors.white,
+                  iconTheme: IconThemeData(color: Colors.white),
+                ),
+              ),
+              darkTheme: ThemeData(
+                // ... (Giữ nguyên toàn bộ cấu hình darkTheme cũ của cậu ở đây) ...
+                brightness: Brightness.dark,
+                fontFamily: 'Roboto',
+                useMaterial3: true,
+                scaffoldBackgroundColor: const Color(0xFF12141C),
+                cardColor: const Color(0xFF1B1F2C),
+                dividerColor: const Color(0xFF2A2F3F),
+                colorScheme: const ColorScheme.dark(
+                  primary: Color(0xFF5C6BC0),
+                  secondary: Color(0xFF26A69A),
+                  surface: Color(0xFF1B1F2C),
+                  error: Color(0xFFEF9A9A),
+                  onSurface: Color(0xFFECEFF4),
+                ),
+                textTheme: const TextTheme(
+                  bodyLarge: TextStyle(color: Color(0xFFECEFF4)),
+                  bodyMedium: TextStyle(color: Color(0xFFECEFF4)),
+                  bodySmall: TextStyle(color: Color(0xFF9AA3B5)),
+                  titleMedium: TextStyle(color: Color(0xFFECEFF4)),
+                  titleLarge: TextStyle(color: Color(0xFFECEFF4)),
+                  labelSmall: TextStyle(color: Color(0xFF9AA3B5)),
+                ),
+                iconTheme: const IconThemeData(color: Color(0xFFC5CAE9)),
+                appBarTheme: const AppBarTheme(
+                  backgroundColor: Color(0xFF1A237E),
+                  foregroundColor: Colors.white,
+                  iconTheme: IconThemeData(color: Colors.white),
+                ),
+                cardTheme: const CardThemeData(
+                  color: Color(0xFF1B1F2C),
+                  elevation: 0,
+                  surfaceTintColor: Colors.transparent,
+                ),
+                listTileTheme: const ListTileThemeData(
+                  iconColor: Color(0xFFC5CAE9),
+                  textColor: Color(0xFFECEFF4),
+                ),
+                inputDecorationTheme: const InputDecorationTheme(
+                  filled: true,
+                  fillColor: Color(0xFF1B1F2C),
+                  hintStyle: TextStyle(color: Color(0xFF6B7285)),
+                  labelStyle: TextStyle(color: Color(0xFF9AA3B5)),
+                  enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Color(0xFF2A2F3F))),
+                  focusedBorder: OutlineInputBorder(
+                      borderSide:
+                          BorderSide(color: Color(0xFF5C6BC0), width: 1.5)),
+                ),
+                switchTheme: SwitchThemeData(
+                  thumbColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.selected)
+                          ? const Color(0xFF5C6BC0)
+                          : const Color(0xFF6B7285)),
+                  trackColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.selected)
+                          ? const Color(0xFF5C6BC0).withValues(alpha: 0.4)
+                          : const Color(0xFF2A2F3F)),
+                ),
+                dialogTheme: const DialogThemeData(
+                  backgroundColor: Color(0xFF1B1F2C),
+                  titleTextStyle: TextStyle(
+                      color: Color(0xFFECEFF4),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold),
+                  contentTextStyle: TextStyle(color: Color(0xFFECEFF4)),
+                ),
+                snackBarTheme: const SnackBarThemeData(
+                  backgroundColor: Color(0xFF232838),
+                  contentTextStyle: TextStyle(color: Color(0xFFECEFF4)),
+                ),
+                bottomSheetTheme: const BottomSheetThemeData(
+                  backgroundColor: Color(0xFF1B1F2C),
+                ),
+              ),
+              home: const TrangDangNhap(),
+            );
+          },
         );
       },
     );
@@ -1391,14 +1418,32 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   }
                   final item = _danhSachTinNhan[index];
                   return BongBongChat(
-                      tinNhan: item['noiDung'] ?? '',
-                      laCuaMinh: item['laCuaMinh'] ?? false,
-                      hinhAnhLocalPath: item['hinhAnhLocalPath']);
+                    // Định danh bong bóng dựa theo thời gian
+                    key: Key(item['thoiGian'] ?? index.toString()),
+                    tinNhan: item['noiDung'] ?? '',
+                    laCuaMinh: item['laCuaMinh'] ?? false,
+                    hinhAnhLocalPath: item['hinhAnhLocalPath'],
+                    // Xử lý khi người dùng vuốt
+                    onSwipeRight: () {
+                      final textGoc = item['noiDung'] ?? '';
+                      if (textGoc.isNotEmpty) {
+                        // Rút gọn text nếu quá dài
+                        final trichDan = textGoc.length > 50
+                            ? '${textGoc.substring(0, 50)}...'
+                            : textGoc;
+                        setState(() {
+                          // Chèn trích dẫn vào ô nhập liệu
+                          _textController.text = 'Trả lời: "$trichDan"\n';
+                        });
+                      }
+                    },
+                  );
                 },
               ),
             ),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.fromLTRB(
+                  15, 15, 15, 15 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius:
@@ -1540,6 +1585,44 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                   value: isDark,
                   onChanged: (value) => themeNotifier.value =
                       value ? ThemeMode.dark : ThemeMode.light,
+                );
+              },
+            ),
+            const Divider(),
+            ValueListenableBuilder<double>(
+              valueListenable: textScaleNotifier,
+              builder: (context, currentScale, child) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0, vertical: 8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.format_size,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 15),
+                          const Text('Chỉnh cỡ chữ hiển thị',
+                              style: TextStyle(fontSize: 16)),
+                        ],
+                      ),
+                      Slider(
+                        value: currentScale,
+                        min: 0.8, // Nhỏ nhất là 80%
+                        max: 1.4, // To nhất là 140%
+                        divisions: 6, // Chia thành 6 nấc
+                        label: '${(currentScale * 100).toInt()}%',
+                        activeColor: Theme.of(context).colorScheme.primary,
+                        onChanged: (val) async {
+                          textScaleNotifier.value = val;
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setDouble(
+                              'app_text_scale', val); // Lưu lại cấu hình
+                        },
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -6306,11 +6389,15 @@ class BongBongChat extends StatelessWidget {
   final String tinNhan;
   final bool laCuaMinh;
   final String? hinhAnhLocalPath;
-  const BongBongChat(
-      {super.key,
-      required this.tinNhan,
-      required this.laCuaMinh,
-      this.hinhAnhLocalPath});
+  final VoidCallback? onSwipeRight; // Thêm biến sự kiện vuốt
+
+  const BongBongChat({
+    super.key,
+    required this.tinNhan,
+    required this.laCuaMinh,
+    this.hinhAnhLocalPath,
+    this.onSwipeRight,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -6319,7 +6406,8 @@ class BongBongChat extends StatelessWidget {
     final mauNenMinh = isDark ? const Color(0xFF5C6BC0) : Colors.blue.shade600;
     final mauChuKhach = isDark ? Colors.white : Colors.black87;
 
-    return Align(
+    // Giao diện bong bóng gốc
+    Widget bubble = Align(
         alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
             margin: const EdgeInsets.only(bottom: 15),
@@ -6363,6 +6451,48 @@ class BongBongChat extends StatelessWidget {
                             fontSize: 14,
                             color: laCuaMinh ? Colors.white : mauChuKhach))
                 ])));
+
+    // 1. Tính năng: GIỮ ĐỂ SAO CHÉP
+    bubble = GestureDetector(
+      onLongPress: () {
+        if (tinNhan.isNotEmpty) {
+          Clipboard.setData(ClipboardData(text: tinNhan)); // Lưu vào bộ nhớ tạm
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: const Text('Đã sao chép tin nhắn!',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.green.shade600,
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ));
+        }
+      },
+      child: bubble,
+    );
+
+    // 2. Tính năng: VUỐT SANG PHẢI ĐỂ TRẢ LỜI
+    return Dismissible(
+      key: key ?? UniqueKey(),
+      direction:
+          DismissDirection.startToEnd, // Chỉ cho phép vuốt từ trái qua phải
+      confirmDismiss: (direction) async {
+        if (onSwipeRight != null) onSwipeRight!(); // Kích hoạt sự kiện trả lời
+        return false; // Trả về false để bong bóng bật lò xo về chỗ cũ (không bị xóa đi)
+      },
+      background: Container(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 20),
+        color: Colors.transparent,
+        child: const Row(
+          children: [
+            Icon(Icons.reply, color: Colors.grey),
+            SizedBox(width: 8),
+            Text('Trả lời', style: TextStyle(color: Colors.grey, fontSize: 12))
+          ],
+        ),
+      ),
+      child: bubble,
+    );
   }
 }
 
