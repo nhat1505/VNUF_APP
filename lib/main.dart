@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui'; // Bắt buộc cho hiệu ứng kính mờ (BackdropFilter)
+import 'dart:ui';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,8 +31,6 @@ Future<void> main() async {
   try {
     await Supabase.initialize(
       url: supabaseUrl,
-      // anonKey đã deprecated trong bản supabase_flutter mới, dùng
-      // publishableKey thay thế (cùng giá trị, chỉ đổi tên tham số).
       publishableKey: supabaseAnonKey,
     );
   } catch (e) {
@@ -66,14 +64,12 @@ class VNUFApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (_, ThemeMode currentMode, __) {
-        // Bọc thêm bộ lắng nghe thay đổi cỡ chữ
         return ValueListenableBuilder<double>(
           valueListenable: textScaleNotifier,
           builder: (_, double textScale, __) {
             return MaterialApp(
               debugShowCheckedModeBanner: false,
               themeMode: currentMode,
-              // Gắn hiệu ứng Toàn Cục (Global) ở đây
               builder: (context, child) {
                 return MediaQuery(
                   // Áp dụng tỉ lệ chữ (textScale) cho tất cả chữ trong App
@@ -104,7 +100,6 @@ class VNUFApp extends StatelessWidget {
                 ),
               ),
               darkTheme: ThemeData(
-                // ... (Giữ nguyên toàn bộ cấu hình darkTheme cũ của cậu ở đây) ...
                 brightness: Brightness.dark,
                 fontFamily: 'Roboto',
                 useMaterial3: true,
@@ -196,9 +191,6 @@ String taoSalt() {
   return base64.encode(saltBytes);
 }
 
-/// Sinh ID duy nhất: mốc thời gian (mili-giây) + 4 chữ số ngẫu nhiên.
-/// Dùng thay cho việc chỉ dùng millisecondsSinceEpoch trần trụi, để giảm
-/// nguy cơ trùng ID khi 2 thiết bị tạo bản ghi cùng lúc.
 String taoIdDuyNhat(String tienTo) {
   final random = Random();
   final hauTo = random.nextInt(9000) + 1000; // số ngẫu nhiên 4 chữ số
@@ -221,11 +213,6 @@ bool kiemTraMatKhau(
   return hashMatKhau(matKhauNhap, salt) == mkDaHash;
 }
 
-/// Gọi Edge Function "xac-thuc-tai-khoan" cho mọi thao tác động tới mật
-/// khẩu (đăng nhập, đổi mật khẩu, tra số điện thoại che). Hash/salt KHÔNG
-/// BAO GIỜ đi qua đường này — server tự tính, tự so sánh, chỉ trả kết quả.
-/// Trả về null nếu mất mạng / Edge Function lỗi (nơi gọi tự quyết định làm
-/// gì tiếp — thường là cho phép đăng nhập offline bằng cache cục bộ).
 Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     Map<String, dynamic> body) async {
   final client = HttpClient();
@@ -281,25 +268,17 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
 class SyncService {
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
-  static bool _dangDongBo = false; // chặn chạy song song / gọi dồn dập
+  static bool _dangDongBo = false;
 
-  // Khoá tuần tự cho mọi thao tác đọc-sửa-ghi vào hàng đợi _queueKey.
-  // Tránh trường hợp 2 lệnh gọi themVaoHangDoi()/dongBoLenMay() xen kẽ nhau
-  // (vd bấm xoá nhiều mục liên tiếp thật nhanh) làm mất dữ liệu do ghi đè.
   static Future<void> _khoaHangDoi = Future.value();
 
   static Future<T> _chayTuanTu<T>(Future<T> Function() congViec) {
     final ketQua = _khoaHangDoi.then((_) => congViec());
-    // Dù thành công hay lỗi, khoá vẫn phải được giải phóng cho lượt kế tiếp,
-    // nếu không mọi thao tác hàng đợi sau đó sẽ bị treo vĩnh viễn.
+
     _khoaHangDoi = ketQua.then((_) {}, onError: (_) {});
     return ketQua;
   }
 
-  /// Bắt đầu lắng nghe thay đổi kết nối mạng.
-  /// Gọi 1 lần trong main() TRƯỚC runApp(). Khi mạng vừa có lại, tự động
-  /// đẩy hàng đợi lên Supabase mà không cần người dùng mở lại app.
-  /// Lưu ý: connectivity_plus ^7.x trả về Stream<List<ConnectivityResult>>.
   static void khoiDongLangNgheMang() {
     _sub?.cancel();
     _sub = Connectivity().onConnectivityChanged.listen((results) async {
@@ -321,12 +300,6 @@ class SyncService {
     _sub = null;
   }
 
-  /// ĐÃ GỠ BỎ: trước đây hàm này SELECT trực tiếp cột mat_khau_hash + salt
-  /// từ bảng "tai_khoan_dang_nhap" bằng anon key rồi so sánh ngay trên máy.
-  /// Đây là lỗ hổng bảo mật thật (anon key không hề bí mật, ai cũng đọc
-  /// được toàn bộ hash/salt của mọi tài khoản). Toàn bộ việc xác thực mật
-  /// khẩu giờ đi qua Edge Function "xac-thuc-tai-khoan" (xem
-  /// goiEdgeFunctionTaiKhoan) — server tự so sánh, không trả hash về client.
   @Deprecated('Dùng goiEdgeFunctionTaiKhoan thay thế, xem xuLyDangNhap()')
   static Future<void> dongBoTaiKhoanTuMay(String taiKhoan) async {}
 
@@ -339,12 +312,6 @@ class SyncService {
       List<dynamic> queue = json.decode(queueJson);
 
       final newItem = {
-        // Dùng taoIdDuyNhat (timestamp + số ngẫu nhiên) thay vì
-        // millisecondsSinceEpoch trần. Lý do: khi seed hàng loạt (vd 33 biểu
-        // mẫu) gọi themVaoHangDoi() liên tiếp không await, 2 lệnh gọi có thể
-        // rơi vào cùng 1 mili-giây -> trùng id_su_kien. Nếu trùng, chỉ 1 item
-        // đẩy lên Supabase thành công nhưng removeWhere() ở dưới sẽ xoá NHẦM
-        // luôn cả item còn lại chưa từng đồng bộ -> mất dữ liệu âm thầm.
         'id_su_kien': taoIdDuyNhat('sk'),
         'action': action,
         'data': data,
@@ -404,9 +371,6 @@ class SyncService {
             }
             // 3. Biểu mẫu
             else if (action == 'INSERT_BIEU_MAU') {
-              // upsert (không phải insert): nếu id đã tồn tại (vd biểu mẫu
-              // mặc định bị bơm lại ở máy khác) thì ghi đè thay vì báo lỗi
-              // trùng khoá -> không tạo dòng trùng lặp trên Supabase.
               await client.from('bieu_mau_chung_tu').upsert(data);
             } else if (action == 'DELETE_BIEU_MAU') {
               await client
@@ -437,10 +401,6 @@ class SyncService {
               await client.from('he_thong_tai_khoan').upsert(
                   {'id': 'httk_chinh', 'duLieuJson': data['duLieuJson']});
             }
-            // ĐÃ GỠ: action 'UPSERT_TAI_KHOAN_DANG_NHAP' (client tự ghi
-            // mat_khau_hash/salt bằng anon key). Giờ MỌI thao tác đọc/ghi
-            // bảng "tai_khoan_dang_nhap" đều đi qua Edge Function
-            // "xac-thuc-tai-khoan" (service role, không qua hàng đợi này).
 
             dsThanhCong.add(item['id_su_kien']);
           } catch (e) {
@@ -456,8 +416,6 @@ class SyncService {
     });
   }
 
-  /// Gộp dữ liệu vừa kéo về từ server với các thay đổi cục bộ đang còn nằm
-  /// trong hàng đợi chờ đồng bộ.
   static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
     List<Map<String, dynamic>> dsTuMay,
     List<Map<String, dynamic>> dsCucBoHienTai,
@@ -604,152 +562,6 @@ class DataBaseGiaLap {
       }
     }
 
-    // TỰ ĐỘNG BƠM 33 BIỂU MẪU KÈM TÊN FILE ẢNH THEO ĐÚNG ẢNH TRONG MÁY
-    // LƯU Ý: id ở đây PHẢI cố định (không dùng taoIdDuyNhat sinh ngẫu nhiên),
-    // vì nếu không, mỗi máy cài mới (hoặc mỗi lần local bị xoá) sẽ bơm lại
-    // 33 dòng với id khác nhau và đẩy lên Supabase thành 33 dòng TRÙNG LẶP
-    // mới, cộng dồn mãi trên bảng dùng chung. Dùng id cố định theo tên file
-    // để dù có bơm lại ở máy khác, keoDuLieuVeMay() vẫn nhận diện là cùng
-    // một bản ghi (gộp theo id) thay vì tạo bản sao.
-    if (bieuMauChungTu.isEmpty) {
-      final danhSach33BieuMau = [
-        {
-          "ten": "01-LĐTL | Bảng thanh toán tiền lương",
-          "file": "bangthanhtoantienluong_mau1.png"
-        },
-        {
-          "ten": "02-LĐTL | Bảng thanh toán tiền thưởng",
-          "file": "bangthanhtoantienthuong_mau2.png"
-        },
-        {
-          "ten": "03-LĐTL | Bảng thanh toán tiền làm thêm giờ",
-          "file": "bangthanhtoantienlamthemgio_mau3.png"
-        },
-        {
-          "ten": "04-LĐTL | Bảng thanh toán tiền thuê ngoài",
-          "file": "bangthanhtoantienthuengoai_mau4.png"
-        },
-        {
-          "ten": "05-LĐTL | Hợp đồng giao khoán",
-          "file": "hopdonggiaokhoan_mau5.png"
-        },
-        {
-          "ten": "06-LĐTL | Biên bản thanh lý (nghiệm thu) hợp đồng giao khoán",
-          "file": "bienbanthanhlynghiemthuhopdonggiaokhoan_mau6.png"
-        },
-        {
-          "ten": "07-LĐTL | Bảng kê trích nộp các khoản theo lương",
-          "file": "bangketrichnopcackhoantheoluong_mau7.png"
-        },
-        {
-          "ten":
-              "08-LĐTL | Bảng phân bổ tiền lương và các khoản trích theo lương",
-          "file": "bangphanbotienluongvacackhoantrichtheoluong_mau8.png"
-        },
-        {"ten": "01-VT | Phiếu nhập kho", "file": "phieunhapkho_mau1.png"},
-        {"ten": "02-VT | Phiếu xuất kho", "file": "phieuxuatkho_mau2.png"},
-        {
-          "ten":
-              "03-VT | Biên bản kiểm nghiệm vật tư, công cụ, sản phẩm, hàng hóa",
-          "file": "bankiemnghiemvattu_mau3.png"
-        },
-        {
-          "ten": "04-VT | Bảng kê chi tiết vật tư còn lại cuối kỳ",
-          "file": "bangkechitietvattu_mau4.png"
-        },
-        {
-          "ten":
-              "05-VT | Biên bản tổng hợp kiểm kê vật tư, công cụ, sản phẩm, hàng hóa",
-          "file": "bangtonghopkiemkequattucangcusanphamhanghoa_mau5.png"
-        },
-        {"ten": "06-VT | Bảng kê mua hàng", "file": "bangkemuahang_mau6.png"},
-        {
-          "ten": "07-VT | Bảng phân bổ nguyên liệu, vật liệu, công cụ, dụng cụ",
-          "file": "bangphanbonguyenlieuvatlieucongcudungcu_mau7.png"
-        },
-        {
-          "ten": "01-BH | Bảng thanh toán hàng đại lý, ký gửi",
-          "file": "bangthanhtoanhangdailykygui_mau1.png"
-        },
-        {"ten": "02-BH | Thẻ quầy hàng", "file": "thequayhang_mau2.png"},
-        {"ten": "01-TT | Phiếu thu", "file": "phieuthu_mau1.png"},
-        {"ten": "02-TT | Phiếu chi", "file": "phieuchi_mau2.png"},
-        {
-          "ten": "03-TT | Giấy đề nghị tạm ứng",
-          "file": "giavdenghitamuna_mau3.png"
-        },
-        {
-          "ten": "04-TT | Giấy thanh toán tiền tạm ứng",
-          "file": "giaythanhtoantientamung_mau4.png"
-        },
-        {
-          "ten": "05-TT | Giấy đề nghị thanh toán",
-          "file": "giaydenghithanhtoan_mau5.png"
-        },
-        {"ten": "06-TT | Biên lai thu tiền", "file": "bienlaithutien_mau6.png"},
-        {
-          "ten": "07-TT | Bảng kê vàng tiền tệ",
-          "file": "bangkevangtiente_mau7.png"
-        },
-        {
-          "ten": "08a-TT | Bảng kiểm kê quỹ (dùng cho VND)",
-          "file": "bangkiemkequy_mau8a.png"
-        },
-        {
-          "ten": "08b-TT | Bảng kiểm kê quỹ (dùng cho ngoại tệ, vàng tiền tệ)",
-          "file": "bangkiemkequy_mau8b.png"
-        },
-        {"ten": "09-TT | Bảng kê chi tiền", "file": "bangkechitien_mau9.png"},
-        {
-          "ten": "01-TSCĐ | Biên bản giao nhận TSCĐ",
-          "file": "bienbangiaonhantscd_mau1.png"
-        },
-        {
-          "ten": "02-TSCĐ | Biên bản thanh lý TSCĐ",
-          "file": "bienbanthanhlytscd_mau2.png"
-        },
-        {
-          "ten":
-              "03-TSCĐ | Biên bản bàn giao TSCĐ sửa chữa, bảo dưỡng hoặc nâng cấp, cải tạo",
-          "file": "bienbanbangiaotscd_mau3.png"
-        },
-        {
-          "ten": "04-TSCĐ | Biên bản đánh giá lại TSCĐ",
-          "file": "bienbandanhgialaistscd_mau4.png"
-        },
-        {
-          "ten": "05-TSCĐ | Biên bản tổng hợp kiểm kê TSCĐ",
-          "file": "bienbantonghopkiemketaisancodinh_mau5.png"
-        },
-        {
-          "ten": "06-TSCĐ | Bảng tính và phân bổ khấu hao TSCĐ",
-          "file": "bangtinhvaphanbokhauhaotscd_mau6.png"
-        }
-      ];
-
-      bieuMauChungTu = danhSach33BieuMau.map((mau) {
-        final parts = mau['ten']!.split(' | ');
-        final tenFile = mau['file']!;
-        final tenFileKhongDuoi =
-            tenFile.contains('.') ? tenFile.split('.').first : tenFile;
-        return {
-          // id cố định theo tên file ảnh -> không đổi giữa các lần bơm lại
-          // trên nhiều máy khác nhau, tránh nhân bản dữ liệu trên Supabase.
-          'id': 'bm_seed_$tenFileKhongDuoi',
-          'tenBieuMau': '[${parts[0]}] ${parts[1]}',
-          'moTa': 'Biểu mẫu chứng từ theo chuẩn Thông tư 99/2025/TT-BTC',
-          'ngayCapNhat':
-              '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-          'linkWord': '',
-          'hinhAnhLocalPath': 'assets/images/bieu_mau/$tenFile'
-        };
-      }).toList();
-
-      for (var bm in bieuMauChungTu) {
-        SyncService.themVaoHangDoi('INSERT_BIEU_MAU', bm);
-      }
-    }
-
     final String? duLieuDaLuu = prefs.getString('kho_nhat_ky_chung');
     if (duLieuDaLuu != null && duLieuDaLuu.isNotEmpty) {
       try {
@@ -768,79 +580,12 @@ class DataBaseGiaLap {
       }
     }
 
-    if (camNangThucTap.isEmpty) {
-      camNangThucTap = [
-        {
-          'id': 'cn_seed_1',
-          'tieuDe': 'Quy tắc bảo mật thông tin',
-          'noiDung':
-              'Tuyệt đối không sao chép, chụp ảnh chứng từ nội bộ (Sổ cái, Sổ phụ, BCTC) khi chưa được Kế toán trưởng cho phép.'
-        },
-        {
-          'id': 'cn_seed_2',
-          'tieuDe': 'Kỹ năng giao tiếp tại văn phòng',
-          'noiDung':
-              'Trang phục công sở lịch sự (áo có cổ, quần/váy dài). Luôn chủ động chào hỏi các anh chị trong phòng Kế toán.'
-        },
-        {
-          'id': 'cn_seed_3',
-          'tieuDe': 'Mẹo xin số liệu làm Báo cáo',
-          'noiDung':
-              'Nên liệt kê sẵn danh sách các sổ sách, chứng từ cần thiết ra giấy note trước khi nhờ kế toán viên trích xuất dữ liệu trên phần mềm Misa/FAST.'
-        },
-        {
-          'id': 'cn_seed_4',
-          'tieuDe': 'Quy trình đóng dấu xác nhận',
-          'noiDung':
-              'Xin chữ ký của Người hướng dẫn trực tiếp trước, sau đó trình Kế toán trưởng ký nháy rồi mới mang xuống Văn thư để xin mộc đỏ của Công ty.'
-        }
-      ];
-      for (var cn in camNangThucTap) {
-        SyncService.themVaoHangDoi('INSERT_CAM_NANG', cn);
-      }
-    }
-
     final String? tdLuu = prefs.getString('kho_tien_do');
     if (tdLuu != null && tdLuu.isNotEmpty) {
       try {
         tienDoThucTap = List<Map<String, dynamic>>.from(json.decode(tdLuu));
       } catch (e) {
         debugPrint('Lỗi đọc dữ liệu tiến độ thực tập: $e');
-      }
-    }
-
-    if (tienDoThucTap.isEmpty) {
-      tienDoThucTap = [
-        {
-          'id': 'td_seed_1',
-          'tuan': 'Tuần 1 - Tuần 2',
-          'viec':
-              'Khảo sát đơn vị thực tập, xin số liệu tổ chức bộ máy, nộp đề cương sơ bộ.',
-          'hanNop': 'Hạn chót: 30/06/2026'
-        },
-        {
-          'id': 'td_seed_2',
-          'tuan': 'Tuần 3 - Tuần 5',
-          'viec':
-              'Thu thập thực tế luân chuyển chứng từ Phiếu thu, chi, hóa đơn. Viết Chương 2.',
-          'hanNop': 'Hạn chót: 20/07/2026'
-        },
-        {
-          'id': 'td_seed_3',
-          'tuan': 'Tuần 6 - Tuần 8',
-          'viec':
-              'Hoàn thiện bản thảo nội dung kế toán chi tiết, xin nhận xét mộc đỏ doanh nghiệp.',
-          'hanNop': 'Hạn chót: 15/08/2026'
-        },
-        {
-          'id': 'td_seed_4',
-          'tuan': 'Tuần 9',
-          'viec': 'Nộp toàn văn Báo cáo thực tập hoàn chỉnh về văn phòng Khoa.',
-          'hanNop': 'Hạn chót: 30/08/2026'
-        },
-      ];
-      for (var td in tienDoThucTap) {
-        SyncService.themVaoHangDoi('INSERT_TIEN_DO', td);
       }
     }
 
@@ -907,10 +652,7 @@ class BoXuLyLink {
 }
 
 // ==========================================
-// HIỂN THỊ ẢNH BIỂU MẪU (DÙNG CHUNG, GOM TỪ 3 CHỖ TRÙNG LẶP TRƯỚC ĐÂY)
-// hinhAnhLocalPath có thể là 1 trong 2 dạng:
-//  - 'assets/images/bieu_mau/xxx.png' -> ảnh đóng gói sẵn trong app (offline)
-//  - đường dẫn file thật trên máy (do GV chọn ảnh từ máy) -> Image.file
+// HIỂN THỊ ẢNH BIỂU MẪU
 // ==========================================
 Widget widgetAnhBieuMau(String duongDan,
     {BoxFit fit = BoxFit.cover, double? width, double? height}) {
@@ -920,8 +662,6 @@ Widget widgetAnhBieuMau(String duongDan,
   return Image.file(File(duongDan), fit: fit, width: width, height: height);
 }
 
-/// Mở popup xem ảnh biểu mẫu phóng to, kéo/thu phóng được (InteractiveViewer),
-/// có nút đóng ở góc trên phải. Dùng chung cho mọi nơi cần xem ảnh biểu mẫu.
 void moAnhBieuMauPhongTo(BuildContext context, String duongDan) {
   showDialog(
     context: context,
@@ -1537,13 +1277,6 @@ class _KhungChatModalState extends State<_KhungChatModal> {
 // CÁC HÀM CÀI ĐẶT & HỒ SƠ
 // ==========================================
 void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
-  // contextGoc = context của MÀN HÌNH GỐC (nơi bấm nút bánh răng), KHÔNG
-  // phải context của bảng cài đặt (bottom sheet) sắp mở bên dưới. Mọi form
-  // mở SAU KHI đóng bảng cài đặt đều phải dùng contextGoc (luôn còn sống),
-  // TUYỆT ĐỐI không dùng `Navigator.of(...).context` làm context để mở
-  // dialog/bottom sheet mới — đó là context của chính widget Navigator,
-  // không phải context thường, khiến Flutter tìm sai Navigator cha và làm
-  // vỡ cây widget (crash '_dependents.isEmpty').
   showModalBottomSheet(
     context: contextGoc,
     shape: const RoundedRectangleBorder(
@@ -1984,9 +1717,7 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
             await prefs.remove('saved_username');
             await prefs.remove('saved_password');
             await prefs.remove('saved_role');
-            // Xoá luôn cache hash/salt cục bộ của mật khẩu CŨ — lần đăng
-            // nhập tới sẽ xác thực qua Edge Function bằng mật khẩu mới rồi
-            // mới tạo cache mới, tránh cache cũ gây hiểu nhầm khi offline.
+
             await prefs.remove('mat_khau_cua_$taiKhoan');
             await prefs.remove('salt_cua_$taiKhoan');
             await Future.delayed(const Duration(seconds: 2));
@@ -2196,9 +1927,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 } else {
                   await prefs.setString('ma_sv_dang_nhap', taiKhoan);
                   await prefs.setString('ten_sv_dang_nhap', tenNguoiDung);
-                  // Check lại mounted: 2 dòng await phía trên là async gap MỚI,
-                  // lần check context.mounted ở trên (dòng ~1971) không còn
-                  // đảm bảo cho lần dùng context này nữa.
+
                   if (!context.mounted) return;
                   Navigator.pushReplacement(
                       context,
@@ -2227,9 +1956,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     final mkXacNhanController = TextEditingController();
     bool daGuiOTP = false;
     String sdtBaoMat = '';
-    // OTP giả lập, sinh MỚI mỗi lần bấm "Gửi mã OTP" — không còn là hằng số
-    // '123456' cố định cho mọi người mãi mãi (vẫn là OTP DEMO offline, đúng
-    // yêu cầu dữ liệu mock của đề tài, chỉ khác là không cố định nữa).
+
     String otpThat = '';
 
     showDialog(
@@ -2304,9 +2031,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 final tk = taiKhoanKhueyPhucController.text.trim();
                 if (!daGuiOTP) {
                   if (tk.isEmpty) return;
-                  // Tra số điện thoại (đã che) qua Edge Function — server
-                  // đọc bảng "tai_khoan_dang_nhap" bằng service role, KHÔNG
-                  // còn client tự SELECT bằng anon key nữa.
+
                   final ketQua = await goiEdgeFunctionTaiKhoan(
                       {'action': 'lay_sdt_an', 'tai_khoan': tk});
                   if (!context.mounted) return;
@@ -2359,8 +2084,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                         backgroundColor: Colors.red));
                     return;
                   }
-                  // Đặt mật khẩu mới qua Edge Function — server tự hash,
-                  // tự reset số lần sai, không còn client tự tính rồi đẩy.
+
                   final ketQuaDat = await goiEdgeFunctionTaiKhoan({
                     'action': 'dat_mat_khau',
                     'tai_khoan': tk,
@@ -2378,9 +2102,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   await prefs.remove('is_saved_password');
                   await prefs.remove('saved_password');
                   await prefs.remove('sai_pass_count_$tk');
-                  // Xoá cache hash/salt cục bộ của mật khẩu CŨ, để lần đăng
-                  // nhập tới bắt buộc xác thực lại qua Edge Function bằng
-                  // mật khẩu MỚI rồi mới tạo cache offline mới.
+
                   await prefs.remove('mat_khau_cua_$tk');
                   await prefs.remove('salt_cua_$tk');
                   if (!ctx.mounted) return;
@@ -2430,10 +2152,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       return;
     }
 
-    // Xác thực mật khẩu qua Edge Function (server tự so sánh hash + tự đếm
-    // số lần sai) — hash/salt KHÔNG BAO GIỜ về tới máy. Nếu không có mạng,
-    // ketQua sẽ là null, và code rơi xuống nhánh dự phòng offline bên dưới
-    // (dùng cache cục bộ đã lưu từ lần đăng nhập online gần nhất).
     final ketQua = await goiEdgeFunctionTaiKhoan(
         {'action': 'dang_nhap', 'tai_khoan': taiKhoan, 'mat_khau': matKhau});
     if (!mounted) return;
@@ -2452,9 +2170,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         matKhauDung = true;
         await prefs.remove('sai_pass_count_$taiKhoan');
       } else if (ketQuaChuoi == 'chua_co') {
-        // Chưa từng thiết lập mật khẩu trên server -> kiểm tra mật khẩu MẶC
-        // ĐỊNH (quy ước công khai: GV admin là 'admin', SV là chính mã SV
-        // của mình) để cho vào bước bắt buộc đổi mật khẩu lần đầu.
         chuaTungThietLap = true;
         final mkMacDinh = (vaiTroDuocChon == 'Giảng viên') ? 'admin' : taiKhoan;
         matKhauDung = matKhau == mkMacDinh;
