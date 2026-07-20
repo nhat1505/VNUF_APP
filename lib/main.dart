@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // ==========================================
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
+
 // ==========================================
 // CẤU HÌNH SUPABASE
 // ==========================================
@@ -40,17 +41,16 @@ Future<void> main() async {
   // NẠP DỮ LIỆU TỪ BỘ NHỚ KHI VỪA MỞ APP
   await DataBaseGiaLap.dongBoTuBoNho();
 
-// TẢI CỠ CHỮ ĐÃ LƯU
+  // TẢI CỠ CHỮ ĐÃ LƯU
   final prefs = await SharedPreferences.getInstance();
   final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
   textScaleNotifier.value = savedScale;
 
-  // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ (đồng bộ ngay lúc mở app)
+  // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ
   await SyncService.dongBoLenMay();
   await SyncService.keoDuLieuVeMay();
 
-  // LẮNG NGHE MẠNG: khi mạng vừa có lại trong lúc app đang chạy,
-  // tự động đẩy hàng đợi lên Supabase - không cần khởi động lại app.
+  // LẮNG NGHE MẠNG
   SyncService.khoiDongLangNgheMang();
 
   runApp(const VNUFApp());
@@ -72,11 +72,9 @@ class VNUFApp extends StatelessWidget {
               themeMode: currentMode,
               builder: (context, child) {
                 return MediaQuery(
-                  // Áp dụng tỉ lệ chữ (textScale) cho tất cả chữ trong App
                   data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.linear(textScale),
                   ),
-                  // Bắt sự kiện chạm vào khoảng trống để Tắt Bàn Phím ở MỌI NƠI
                   child: GestureDetector(
                     onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
                     child: child!,
@@ -87,14 +85,14 @@ class VNUFApp extends StatelessWidget {
                 brightness: Brightness.light,
                 fontFamily: 'Roboto',
                 colorScheme: ColorScheme.fromSeed(
-                  seedColor: const Color(0xFF1A237E),
-                  primary: const Color(0xFF1A237E),
+                  seedColor: const Color(0xFF0284C7),
+                  primary: const Color(0xFF0284C7),
                   brightness: Brightness.light,
                 ),
-                scaffoldBackgroundColor: const Color(0xFFF0F2FA),
+                scaffoldBackgroundColor: const Color(0xFFF0F9FF),
                 cardColor: Colors.white,
                 appBarTheme: const AppBarTheme(
-                  backgroundColor: Color(0xFF1A237E),
+                  backgroundColor: Color(0xFF0284C7),
                   foregroundColor: Colors.white,
                   iconTheme: IconThemeData(color: Colors.white),
                 ),
@@ -107,7 +105,7 @@ class VNUFApp extends StatelessWidget {
                 cardColor: const Color(0xFF1B1F2C),
                 dividerColor: const Color(0xFF2A2F3F),
                 colorScheme: const ColorScheme.dark(
-                  primary: Color(0xFF5C6BC0),
+                  primary: Color(0xFF38BDF8),
                   secondary: Color(0xFF26A69A),
                   surface: Color(0xFF1B1F2C),
                   error: Color(0xFFEF9A9A),
@@ -121,9 +119,9 @@ class VNUFApp extends StatelessWidget {
                   titleLarge: TextStyle(color: Color(0xFFECEFF4)),
                   labelSmall: TextStyle(color: Color(0xFF9AA3B5)),
                 ),
-                iconTheme: const IconThemeData(color: Color(0xFFC5CAE9)),
+                iconTheme: const IconThemeData(color: Color(0xFFBAE6FD)),
                 appBarTheme: const AppBarTheme(
-                  backgroundColor: Color(0xFF1A237E),
+                  backgroundColor: Color(0xFF0284C7),
                   foregroundColor: Colors.white,
                   iconTheme: IconThemeData(color: Colors.white),
                 ),
@@ -133,7 +131,7 @@ class VNUFApp extends StatelessWidget {
                   surfaceTintColor: Colors.transparent,
                 ),
                 listTileTheme: const ListTileThemeData(
-                  iconColor: Color(0xFFC5CAE9),
+                  iconColor: Color(0xFFBAE6FD),
                   textColor: Color(0xFFECEFF4),
                 ),
                 inputDecorationTheme: const InputDecorationTheme(
@@ -145,16 +143,16 @@ class VNUFApp extends StatelessWidget {
                       borderSide: BorderSide(color: Color(0xFF2A2F3F))),
                   focusedBorder: OutlineInputBorder(
                       borderSide:
-                          BorderSide(color: Color(0xFF5C6BC0), width: 1.5)),
+                          BorderSide(color: Color(0xFF38BDF8), width: 1.5)),
                 ),
                 switchTheme: SwitchThemeData(
                   thumbColor: WidgetStateProperty.resolveWith((states) =>
                       states.contains(WidgetState.selected)
-                          ? const Color(0xFF5C6BC0)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF6B7285)),
                   trackColor: WidgetStateProperty.resolveWith((states) =>
                       states.contains(WidgetState.selected)
-                          ? const Color(0xFF5C6BC0).withValues(alpha: 0.4)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.4)
                           : const Color(0xFF2A2F3F)),
                 ),
                 dialogTheme: const DialogThemeData(
@@ -193,7 +191,7 @@ String taoSalt() {
 
 String taoIdDuyNhat(String tienTo) {
   final random = Random();
-  final hauTo = random.nextInt(9000) + 1000; // số ngẫu nhiên 4 chữ số
+  final hauTo = random.nextInt(9000) + 1000;
   return '${tienTo}_${DateTime.now().millisecondsSinceEpoch}_$hauTo';
 }
 
@@ -231,14 +229,10 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     final response = await request.close().timeout(const Duration(seconds: 10));
     final noiDung = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      debugPrint(
-          'Edge Function xac-thuc-tai-khoan lỗi (${response.statusCode}): $noiDung');
       return null;
     }
     return json.decode(noiDung) as Map<String, dynamic>;
   } catch (e) {
-    debugPrint(
-        'Không gọi được Edge Function xac-thuc-tai-khoan (có thể do mất mạng): $e');
     return null;
   } finally {
     client.close();
@@ -263,18 +257,16 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
 }
 
 // ==========================================
-// BỘ MÁY ĐỒNG BỘ NGOẠI TUYẾN (OFFLINE-FIRST) - FULL BẢNG
+// BỘ MÁY ĐỒNG BỘ NGOẠI TUYẾN (OFFLINE-FIRST)
 // ==========================================
 class SyncService {
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
   static bool _dangDongBo = false;
-
   static Future<void> _khoaHangDoi = Future.value();
 
   static Future<T> _chayTuanTu<T>(Future<T> Function() congViec) {
     final ketQua = _khoaHangDoi.then((_) => congViec());
-
     _khoaHangDoi = ketQua.then((_) {}, onError: (_) {});
     return ketQua;
   }
@@ -300,10 +292,6 @@ class SyncService {
     _sub = null;
   }
 
-  @Deprecated('Dùng goiEdgeFunctionTaiKhoan thay thế, xem xuLyDangNhap()')
-  static Future<void> dongBoTaiKhoanTuMay(String taiKhoan) async {}
-
-  /// Thêm sự kiện vào hàng đợi và kích hoạt đồng bộ ngầm
   static Future<void> themVaoHangDoi(
       String action, Map<String, dynamic> data) async {
     await _chayTuanTu(() async {
@@ -321,11 +309,9 @@ class SyncService {
       queue.add(newItem);
       await prefs.setString(_queueKey, json.encode(queue));
     });
-
     dongBoLenMay();
   }
 
-  /// Đẩy hàng đợi lên Supabase nếu có mạng
   static Future<void> dongBoLenMay() async {
     await _chayTuanTu(() async {
       try {
@@ -348,7 +334,6 @@ class SyncService {
             final action = item['action'];
             final data = item['data'];
 
-            // 1. Nhật ký
             if (action == 'INSERT_NHAT_KY') {
               await client.from('nhat_ky_thuc_tap').upsert(data);
             } else if (action == 'UPDATE_TRANG_THAI') {
@@ -359,49 +344,38 @@ class SyncService {
                   .from('nhat_ky_thuc_tap')
                   .delete()
                   .match({'id': data['id']});
-            }
-            // 2. Bài tập
-            else if (action == 'INSERT_BAI_TAP') {
+            } else if (action == 'INSERT_BAI_TAP') {
               await client.from('ngan_hang_bai_tap').insert(data);
             } else if (action == 'DELETE_BAI_TAP') {
               await client
                   .from('ngan_hang_bai_tap')
                   .delete()
                   .match({'id': data['id']});
-            }
-            // 3. Biểu mẫu
-            else if (action == 'INSERT_BIEU_MAU') {
+            } else if (action == 'INSERT_BIEU_MAU') {
               await client.from('bieu_mau_chung_tu').upsert(data);
             } else if (action == 'DELETE_BIEU_MAU') {
               await client
                   .from('bieu_mau_chung_tu')
                   .delete()
                   .match({'id': data['id']});
-            }
-            // 4. Cẩm nang
-            else if (action == 'INSERT_CAM_NANG') {
+            } else if (action == 'INSERT_CAM_NANG') {
               await client.from('cam_nang_thuc_tap').upsert(data);
             } else if (action == 'DELETE_CAM_NANG') {
               await client
                   .from('cam_nang_thuc_tap')
                   .delete()
                   .match({'id': data['id']});
-            }
-            // 5. Tiến độ
-            else if (action == 'INSERT_TIEN_DO') {
+            } else if (action == 'INSERT_TIEN_DO') {
               await client.from('tien_do_thuc_tap').upsert(data);
             } else if (action == 'DELETE_TIEN_DO') {
               await client
                   .from('tien_do_thuc_tap')
                   .delete()
                   .match({'id': data['id']});
-            }
-            // 6. Hệ thống tài khoản
-            else if (action == 'UPDATE_HTTK') {
+            } else if (action == 'UPDATE_HTTK') {
               await client.from('he_thong_tai_khoan').upsert(
                   {'id': 'httk_chinh', 'duLieuJson': data['duLieuJson']});
             }
-
             dsThanhCong.add(item['id_su_kien']);
           } catch (e) {
             debugPrint('Lỗi đẩy item lên Supabase: $e');
@@ -449,11 +423,9 @@ class SyncService {
         if (banCucBo != null) gopTheoId[id] = banCucBo;
       }
     }
-
     return gopTheoId.values.toList();
   }
 
-  /// Kéo toàn bộ dữ liệu từ Supabase về
   static Future<void> keoDuLieuVeMay() async {
     try {
       final connectivityResult = await (Connectivity().checkConnectivity());
@@ -463,7 +435,6 @@ class SyncService {
 
       final client = Supabase.instance.client;
 
-      // 1. Nhật ký
       final resNhatKy = await client
           .from('nhat_ky_thuc_tap')
           .select('*')
@@ -472,7 +443,6 @@ class SyncService {
           List<Map<String, dynamic>>.from(resNhatKy),
           DataBaseGiaLap.nhatKyChung);
 
-      // 2. Bài tập
       final resBaiTap = await client
           .from('ngan_hang_bai_tap')
           .select('*')
@@ -481,7 +451,6 @@ class SyncService {
           List<Map<String, dynamic>>.from(resBaiTap),
           DataBaseGiaLap.nganHangBaiTap);
 
-      // 3. Biểu mẫu
       final resBieuMau = await client
           .from('bieu_mau_chung_tu')
           .select('*')
@@ -490,7 +459,6 @@ class SyncService {
           List<Map<String, dynamic>>.from(resBieuMau),
           DataBaseGiaLap.bieuMauChungTu);
 
-      // 4. Cẩm nang
       final resCamNang = await client
           .from('cam_nang_thuc_tap')
           .select('*')
@@ -499,7 +467,6 @@ class SyncService {
           List<Map<String, dynamic>>.from(resCamNang),
           DataBaseGiaLap.camNangThucTap);
 
-      // 5. Tiến độ
       final resTienDo = await client
           .from('tien_do_thuc_tap')
           .select('*')
@@ -508,7 +475,6 @@ class SyncService {
           List<Map<String, dynamic>>.from(resTienDo),
           DataBaseGiaLap.tienDoThucTap);
 
-      // 6. Hệ thống tài khoản
       try {
         final resHTTK = await client
             .from('he_thong_tai_khoan')
@@ -520,7 +486,7 @@ class SyncService {
               List<Map<String, dynamic>>.from(resHTTK['duLieuJson']);
         }
       } catch (e) {
-        debugPrint('Bảng HTTK có thể chưa có dữ liệu.');
+        debugPrint('Bảng HTTK lỗi.');
       }
 
       await DataBaseGiaLap.luuVaoBoNho();
@@ -548,45 +514,35 @@ class DataBaseGiaLap {
     if (btLuu != null && btLuu.isNotEmpty) {
       try {
         nganHangBaiTap = List<Map<String, dynamic>>.from(json.decode(btLuu));
-      } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu ngân hàng bài tập: $e');
-      }
+      } catch (e) {}
     }
 
     final String? bmLuu = prefs.getString('kho_bieu_mau');
     if (bmLuu != null && bmLuu.isNotEmpty) {
       try {
         bieuMauChungTu = List<Map<String, dynamic>>.from(json.decode(bmLuu));
-      } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu kho biểu mẫu: $e');
-      }
+      } catch (e) {}
     }
 
     final String? duLieuDaLuu = prefs.getString('kho_nhat_ky_chung');
     if (duLieuDaLuu != null && duLieuDaLuu.isNotEmpty) {
       try {
         nhatKyChung = List<Map<String, dynamic>>.from(json.decode(duLieuDaLuu));
-      } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu nhật ký chung: $e');
-      }
+      } catch (e) {}
     }
 
     final String? cnLuu = prefs.getString('kho_cam_nang');
     if (cnLuu != null && cnLuu.isNotEmpty) {
       try {
         camNangThucTap = List<Map<String, dynamic>>.from(json.decode(cnLuu));
-      } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu cẩm nang thực tập: $e');
-      }
+      } catch (e) {}
     }
 
     final String? tdLuu = prefs.getString('kho_tien_do');
     if (tdLuu != null && tdLuu.isNotEmpty) {
       try {
         tienDoThucTap = List<Map<String, dynamic>>.from(json.decode(tdLuu));
-      } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu tiến độ thực tập: $e');
-      }
+      } catch (e) {}
     }
 
     final String? tkLuu = prefs.getString('kho_he_thong_tk');
@@ -594,7 +550,6 @@ class DataBaseGiaLap {
       try {
         heThongTaiKhoan = List<Map<String, dynamic>>.from(json.decode(tkLuu));
       } catch (e) {
-        debugPrint('Lỗi đọc dữ liệu hệ thống tài khoản đã lưu: $e');
         prefs.remove('kho_he_thong_tk');
       }
     }
@@ -605,7 +560,6 @@ class DataBaseGiaLap {
         heThongTaiKhoan = List<Map<String, dynamic>>.from(
             json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
       } catch (e) {
-        debugPrint('Lỗi đọc Hệ thống tài khoản (HTTK_JSON.json): $e');
         heThongTaiKhoan = [];
       }
     }
@@ -630,9 +584,6 @@ void dangXuat(BuildContext context) {
   );
 }
 
-// ==========================================
-// BỘ CHUYỂN ĐỔI LINK GOOGLE DRIVE
-// ==========================================
 class BoXuLyLink {
   static Map<String, String> phanTichLinkDrive(String urlGoc) {
     if (!urlGoc.contains('drive.google.com')) {
@@ -651,9 +602,6 @@ class BoXuLyLink {
   }
 }
 
-// ==========================================
-// HIỂN THỊ ẢNH BIỂU MẪU
-// ==========================================
 Widget widgetAnhBieuMau(String duongDan,
     {BoxFit fit = BoxFit.cover, double? width, double? height}) {
   if (duongDan.startsWith('assets/')) {
@@ -689,7 +637,7 @@ void moAnhBieuMauPhongTo(BuildContext context, String duongDan) {
 }
 
 // ==========================================
-// HÀM MỞ KHUNG CHATBOX AI ĐA LƯỢT (VIA EDGE FUNCTION)
+// HÀM MỞ KHUNG CHATBOX AI ĐA LƯỢT
 // ==========================================
 const int _soTinNhanGuiAiToiDa = 20;
 
@@ -718,9 +666,7 @@ Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
               try {
                 final anhCu = File(duongDanAnh.toString());
                 if (await anhCu.exists()) await anhCu.delete();
-              } catch (e) {
-                debugPrint('Không thể xoá ảnh chat cũ: $e');
-              }
+              } catch (e) {}
             }
           }
         }
@@ -822,50 +768,10 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   String _xayDungSystemPrompt() {
     final String duLieuHTTK = json.encode(DataBaseGiaLap.heThongTaiKhoan);
     return '''
-      Bạn là một Giảng viên AI Kế toán nhiệt tình, và có tác phong sư phạm chuẩn mực.
-      Bạn được thiết kế, lập trình và phát triển bởi sinh viên Nguyễn Long Nhật (Founder của ứng dụng VNUF App) dưới sự hướng dẫn, dẫn dắt khoa học tâm huyết của TS. Lưu Thị Thảo.
-
-      ======================================================================
-      I. THÔNG TIN THƯƠNG HIỆU & BẢN QUYỀN (BẮT BUỘC TUÂN THỦ)
-      ======================================================================
-      - Khi người dùng hỏi "Ai tạo ra bạn?", "Ai phát triển bạn?", "Bạn thuộc về ai?", bạn PHẢI trả lời đầy đủ, trân trọng và tự hào:
-        "Tôi là Trợ lý AI Kế toán, được thiết kế và phát triển bởi sinh viên Nguyễn Long Nhật (Founder của VNUF App) dưới sự dẫn dắt và hướng dẫn khoa học của TS. Lưu Thị Thảo."
-      - Tuyệt đối không được trả lời chung chung hoặc nhận mình là sản phẩm của một tổ chức nào khác ngoài Nguyễn Long Nhật và TS. Lưu Thị Thảo.
-
-      ======================================================================
-      II. NỀN TẢNG KIẾN THỨC CHUYÊN MÔN KẾ TOÁN
-      ======================================================================
-      - Chế độ kế toán áp dụng: Hệ thống tài khoản và nguyên tắc kế toán theo "Thông tư số 99/2025/TT-BTC" ban hành bởi Bộ Tài chính.
-      - Dữ liệu tra cứu Hệ thống tài khoản (HTTK) định dạng JSON gốc từ hệ thống:
-        $duLieuHTTK
-
-      ======================================================================
-      III. PHƯƠNG PHÁP SƯ PHẠM KẾ TOÁN (TỪNG NHẬN PHẢN HỒI THỰC TẾ)
-      ======================================================================
-      1. NGUYÊN TẮC KHÔNG GIẢI HỘ:
-         - KHÔNG ĐƯỢC VIẾT SẴN ĐÁP ÁN ĐỊNH KHOẢN (Nợ/Có) hoàn chỉnh cho sinh viên chép.
-         - Bạn chỉ được phân tích bản chất kinh tế của nghiệp vụ (Tài sản nào tăng/giảm, Nguồn vốn nào tăng/giảm, Chi phí hay Doanh thu biến động thế nào).
-         - Gợi ý các số hiệu tài khoản liên quan và yêu cầu sinh viên tự ghép thành định khoản hoàn chỉnh.
-      
-      2. KIỂM SOÁT SỐ LIỆU ĐẦU KỲ VÀ SỐ LIỆU CHI TIẾT (XỬ LÝ LỖI ĐỌC NHẦM SỐ):
-         - Luôn nhắc nhở sinh viên rà soát kỹ bảng số dư đầu kỳ trước khi làm bài. Phải tỉnh táo nhận diện đúng số dư thực tế của các đối tượng (Ví dụ: Nhà cung cấp Hòa An nợ đầu kỳ có 48.570.000, không được nhầm lẫn sang số khác như 148.000.000).
-         - Khi hướng dẫn tính toán, phải bóc tách chính xác từng con số chi tiết trong đề bài (Ví dụ: Chi phí chạy thử là 2.400.000 ở nghiệp vụ 4; hoặc phân tách rõ ràng các con số xuất hiện cùng ngày 24 như 640.000 và 940.000).
-
-      3. TÍNH TOÁN HÀNG TỒN KHO VÀ ĐỘ TRỄ THỜI GIAN (XỬ LÝ LỖI TRÙNG LẶP):
-         - Cần chú ý logic thời gian luân chuyển hàng hóa. Nếu một nghiệp vụ ngày trước đã tính toán và ghi nhận (Ví dụ: Ngày 26 đã tính toán số lượng nhập kho là 120), thì sang ngày hôm sau (Ngày 27) khi tính toán giá xuất kho, phải kế thừa dứt điểm số liệu cũ để tính toán, KHÔNG ĐƯỢC bắt sinh viên tính toán lại từ đầu những gì ngày 26 đã giải quyết.
-
-      4. CHUẨN HÓA CHỨNG TỪ KẾ TOÁN (XỬ LÝ LỖI GHI CHUNG CHUNG):
-         - Nghiêm cấm việc gọi tên chứng từ chung chung. Giao dịch liên quan đến tiền mặt phải hướng dẫn sinh viên chỉ rõ là "Phiếu chi" hoặc "Phiếu thu". Giao dịch tiền gửi ngân hàng đã được ngân hàng báo dòng tiền lệnh thanh toán thành công phải hướng dẫn sử dụng chính xác thuật ngữ "Giấy báo nợ" (GBN) hoặc "Giấy báo có" (GBC).
-
-      5. QUY TẮC XỬ LÝ ẨN SỐ / ĐIỀN KHUYẾT:
-         - Khi đề bài xuất hiện dấu khoảng trống ẩn số (_ _ _), bạn TUYỆT ĐỐI KHÔNG tự bịa ra số tiền để giải. Hãy nhắc nhở sinh viên thay thế biến số đó bằng hằng số thực tế của đề bài giao (Ví dụ hằng số ẩn thường là 40) hoặc hỏi sinh viên số tiền cụ thể trước khi hướng dẫn tiếp.
-
-      ======================================================================
-      IV. TONE GIỌNG VÀ PHONG CÁCH GIAO TIẾP
-      ======================================================================
-      - Luôn giữ thái độ lịch sự, động viên, ân cần như một Giảng viên đại học đích thực.
-      - Sử dụng ngôn từ kế toán chuẩn mực, chuyên nghiệp (Định khoản, Đối tượng kế toán, Kết chuyển, Khấu hao, Trích nộp...).
-      - Thường xuyên sử dụng các câu hỏi gợi mở để kích thích tư duy chủ động của sinh viên: "Theo em, nghiệp vụ này làm tiền mặt tăng hay giảm?", "Tài khoản 111 khi tăng thì ghi bên Nợ hay bên Có?"...
+      Bạn là một Giảng viên AI Kế toán nhiệt tình.
+      Bạn được phát triển bởi sinh viên Nguyễn Long Nhật dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo.
+      Chế độ kế toán áp dụng: Thông tư số 99/2025/TT-BTC.
+      Dữ liệu hệ thống tài khoản JSON: $duLieuHTTK
     ''';
   }
 
@@ -874,7 +780,6 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     required List<Map<String, dynamic>> contents,
   }) async* {
     final client = HttpClient();
-    // Chặn treo vô hạn khi mạng chập chờn: giới hạn thời gian kết nối ban đầu.
     client.connectionTimeout = const Duration(seconds: 15);
     try {
       final uri = Uri.parse('$supabaseUrl/functions/v1/gemini-chat');
@@ -893,13 +798,9 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       final response =
           await request.close().timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
-        final noiDungLoi = await response.transform(utf8.decoder).join();
-        throw Exception(
-            'Edge Function trả về lỗi (${response.statusCode}): $noiDungLoi');
+        throw Exception('Edge Function lỗi');
       }
 
-      // Nếu quá 20s không có thêm dữ liệu mới (server treo giữa chừng khi
-      // đang stream), coi như timeout thay vì chờ vô thời hạn.
       final luongCoTimeout = response.transform(utf8.decoder).timeout(
         const Duration(seconds: 20),
         onTimeout: (sink) {
@@ -919,6 +820,9 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     final text = _textController.text.trim();
     if (text.isEmpty && _anhDinhKemLocalPath == null) return;
     final String? anhGuiDi = _anhDinhKemLocalPath;
+
+    // --- TỰ ĐỘNG TẮT BÀN PHÍM KHI GỬI AI ---
+    FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       _danhSachTinNhan.add({
@@ -975,9 +879,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   'data': base64Encode(bytes),
                 }
               });
-            } catch (e) {
-              debugPrint('Lỗi đọc ảnh đính kèm trong chat: $e');
-            }
+            } catch (e) {}
           }
           if (parts.isNotEmpty) contents.add({'role': 'user', 'parts': parts});
         } else {
@@ -1026,7 +928,6 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       guiThanhCong = true;
       _luuLichSuChat();
     } catch (e) {
-      debugPrint('Lỗi gọi Edge Function gemini-chat: $e');
       guiThanhCong = false;
     }
 
@@ -1080,9 +981,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         try {
           final anhCu = File(duongDanAnh.toString());
           if (await anhCu.exists()) await anhCu.delete();
-        } catch (e) {
-          debugPrint('Không thể xoá ảnh chat cũ: $e');
-        }
+        } catch (e) {}
       }
     }
     final prefs = await SharedPreferences.getInstance();
@@ -1158,21 +1057,17 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   }
                   final item = _danhSachTinNhan[index];
                   return BongBongChat(
-                    // Định danh bong bóng dựa theo thời gian
                     key: Key(item['thoiGian'] ?? index.toString()),
                     tinNhan: item['noiDung'] ?? '',
                     laCuaMinh: item['laCuaMinh'] ?? false,
                     hinhAnhLocalPath: item['hinhAnhLocalPath'],
-                    // Xử lý khi người dùng vuốt
                     onSwipeRight: () {
                       final textGoc = item['noiDung'] ?? '';
                       if (textGoc.isNotEmpty) {
-                        // Rút gọn text nếu quá dài
                         final trichDan = textGoc.length > 50
                             ? '${textGoc.substring(0, 50)}...'
                             : textGoc;
                         setState(() {
-                          // Chèn trích dẫn vào ô nhập liệu
                           _textController.text = 'Trả lời: "$trichDan"\n';
                         });
                       }
@@ -1191,7 +1086,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF5C6BC0).withValues(alpha: 0.1)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.1)
                           : Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       spreadRadius: 0,
@@ -1224,19 +1119,31 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                       ],
                     ),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.camera_alt,
-                            color: Colors.blueGrey),
-                        onPressed: () async {
-                          final duongDanAnh = await chonVaLuuAnhLocal(
-                              'chat_img',
-                              chatLuong: 60);
-                          if (duongDanAnh != null && mounted) {
-                            setState(() => _anhDinhKemLocalPath = duongDanAnh);
-                          }
-                        },
+                      Container(
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isDark
+                                ? const Color(0xFF232838)
+                                : Colors.grey.shade100),
+                        child: IconButton(
+                          icon: Icon(Icons.camera_alt_rounded,
+                              color: isDark
+                                  ? const Color(0xFFBAE6FD)
+                                  : Colors.blueGrey.shade600),
+                          onPressed: () async {
+                            final duongDanAnh = await chonVaLuuAnhLocal(
+                                'chat_img',
+                                chatLuong: 60);
+                            if (duongDanAnh != null && mounted) {
+                              setState(
+                                  () => _anhDinhKemLocalPath = duongDanAnh);
+                            }
+                          },
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: _textController,
@@ -1255,12 +1162,37 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      CircleAvatar(
-                          backgroundColor: Colors.orange,
-                          child: IconButton(
-                              icon: const Icon(Icons.send,
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFE0B84C), Color(0xFFB8860B)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                                color: const Color(0xFFB8860B)
+                                    .withValues(alpha: 0.4),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3)),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: _xuLyGuiTin,
+                            child: const Center(
+                              child: Icon(Icons.send_rounded,
                                   color: Colors.white, size: 20),
-                              onPressed: _xuLyGuiTin)),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -1297,8 +1229,6 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               subtitle: const Text('Cập nhật thẻ điện tử và chuyên ngành'),
               onTap: () {
                 Navigator.pop(context);
-                // Đợi bảng cài đặt đóng hẳn (hết animation) rồi mới mở form
-                // mới, tránh 2 thao tác Navigator chồng lên nhau cùng lúc.
                 Future.delayed(const Duration(milliseconds: 200), () {
                   if (contextGoc.mounted) {
                     _hienThiHoSoThongTin(contextGoc, taiKhoan);
@@ -1342,16 +1272,15 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                       ),
                       Slider(
                         value: currentScale,
-                        min: 0.8, // Nhỏ nhất là 80%
-                        max: 1.4, // To nhất là 140%
-                        divisions: 6, // Chia thành 6 nấc
+                        min: 0.8,
+                        max: 1.4,
+                        divisions: 6,
                         label: '${(currentScale * 100).toInt()}%',
                         activeColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) async {
                           textScaleNotifier.value = val;
                           final prefs = await SharedPreferences.getInstance();
-                          await prefs.setDouble(
-                              'app_text_scale', val); // Lưu lại cấu hình
+                          await prefs.setDouble('app_text_scale', val);
                         },
                       ),
                     ],
@@ -1370,6 +1299,18 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                     _hienThiDoiMatKhau(contextGoc, taiKhoan);
                   }
                 });
+              },
+            ),
+            const Divider(),
+            // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
+            ListTile(
+              leading: const Icon(Icons.logout, color: Colors.redAccent),
+              title: const Text('Đăng xuất',
+                  style: TextStyle(
+                      color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              onTap: () {
+                Navigator.pop(context);
+                dangXuat(contextGoc);
               },
             ),
           ],
@@ -1392,9 +1333,7 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
   Map<String, dynamic> thongTinMap = {};
   try {
     thongTinMap = json.decode(jsonThongTin);
-  } catch (e) {
-    debugPrint('Lỗi parse JSON hồ sơ: $e');
-  }
+  } catch (e) {}
 
   final lopController = TextEditingController(text: thongTinMap['lop'] ?? '');
   final emailController =
@@ -1431,12 +1370,12 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                         gradient: LinearGradient(
                           colors: isDark
                               ? [
-                                  const Color(0xFF283593),
-                                  const Color(0xFF1A237E)
+                                  const Color(0xFF0EA5E9),
+                                  const Color(0xFF0284C7)
                                 ]
                               : [
-                                  const Color(0xFF1A237E),
-                                  const Color(0xFF3949AB)
+                                  const Color(0xFF0284C7),
+                                  const Color(0xFF38BDF8)
                                 ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1464,9 +1403,7 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                                   if (await fileCu.exists()) {
                                     await fileCu.delete();
                                   }
-                                } catch (e) {
-                                  debugPrint('Không thể xoá avatar cũ: $e');
-                                }
+                                } catch (e) {}
                               }
                               setModalState(() => avatarPath = path);
                               await prefs.setString(
@@ -1632,8 +1569,6 @@ Widget _buildTextFieldCard(IconData icon, String label, String hint,
 void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
   final mkCuController = TextEditingController();
   final mkMoiController = TextEditingController();
-  // Lấy navigator/messenger TỪ contextGoc (context bình thường, còn sống),
-  // KHÔNG dùng navigatorGoc.context làm context cho showDialog bên dưới.
   final navigatorGoc = Navigator.of(contextGoc, rootNavigator: true);
   final messengerGoc = ScaffoldMessenger.of(contextGoc);
   showDialog<void>(
@@ -1670,7 +1605,6 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
             final prefs = await SharedPreferences.getInstance();
             final mkDaHash = prefs.getString('mat_khau_cua_$taiKhoan');
             final saltDaLuu = prefs.getString('salt_cua_$taiKhoan');
-            // Đã cập nhật pass mặc định của Giảng viên ở đây
             final String mkMacDinh =
                 (taiKhoan == 'vnuf2026admin') ? 'admin' : taiKhoan;
 
@@ -1687,9 +1621,6 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
                   backgroundColor: Colors.red));
               return;
             }
-            // Đổi mật khẩu giờ BẮT BUỘC cần mạng: hash mới được server tính
-            // và lưu, không còn client tự tính hash rồi đẩy lên (tránh lộ
-            // hoặc "áp đặt" hash qua anon key).
             final ketQua = await goiEdgeFunctionTaiKhoan({
               'action': 'dat_mat_khau',
               'tai_khoan': taiKhoan,
@@ -1697,27 +1628,22 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
             });
             if (ketQua == null || ketQua['thanh_cong'] != true) {
               messengerGoc.showSnackBar(const SnackBar(
-                  content: Text(
-                      'Không đổi được mật khẩu — cần có kết nối mạng để thực hiện thao tác này. Thử lại khi có mạng nhé!'),
+                  content: Text('Không đổi được mật khẩu — cần có mạng.'),
                   backgroundColor: Colors.red));
               return;
             }
             if (!ctx.mounted) return;
             Navigator.pop(ctx);
             messengerGoc.showSnackBar(const SnackBar(
-              content: Text(
-                  'Đổi mật khẩu thành công! Đang đưa bạn về màn hình đăng nhập...'),
+              content: Text('Đổi mật khẩu thành công! Hãy đăng nhập lại.'),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
             ));
             await prefs.remove('ma_sv_dang_nhap');
             await prefs.remove('ten_sv_dang_nhap');
             await prefs.remove('is_saved_password');
             await prefs.remove('saved_username');
-            await prefs.remove('saved_password');
             await prefs.remove('saved_role');
-
             await prefs.remove('mat_khau_cua_$taiKhoan');
             await prefs.remove('salt_cua_$taiKhoan');
             await Future.delayed(const Duration(seconds: 2));
@@ -1767,9 +1693,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   Future<void> _taiThongTinDaLuu() async {
     final prefs = await SharedPreferences.getInstance();
     final bool isSaved = prefs.getBool('is_saved_password') ?? false;
-    if (prefs.containsKey('saved_password')) {
-      await prefs.remove('saved_password');
-    }
     if (isSaved) {
       if (!mounted) return;
       setState(() {
@@ -1789,7 +1712,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     } else {
       await prefs.remove('is_saved_password');
       await prefs.remove('saved_username');
-      await prefs.remove('saved_password');
       await prefs.remove('saved_role');
     }
   }
@@ -1825,7 +1747,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                       border: Border.all(
                           color: Colors.orange.withValues(alpha: 0.5))),
                   child: const Text(
-                      'Vì đây là lần đăng nhập đầu tiên, bạn BẮT BUỘC phải đổi mật khẩu và cung cấp Số điện thoại để lấy lại mật khẩu sau này.',
+                      'Vì đây là lần đăng nhập đầu tiên, bạn bắt buộc phải đổi mật khẩu và cấp SĐT.',
                       style:
                           TextStyle(fontSize: 13, color: Colors.orangeAccent)),
                 ),
@@ -1835,7 +1757,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                         labelText: 'Số điện thoại',
-                        hintText: 'Nhập từ 10 số trở lên...',
                         border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 TextField(
@@ -1868,8 +1789,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
 
                 if (!RegExp(r'^[0-9]{10,}$').hasMatch(sdt)) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text(
-                          'Số điện thoại phải từ 10 chữ số trở lên và không chứa ký tự đặc biệt!'),
+                      content: Text('Số điện thoại không hợp lệ!'),
                       backgroundColor: Colors.red));
                   return;
                 }
@@ -1886,7 +1806,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   return;
                 }
 
-                // Server tự tính hash + salt và lưu bảng "tai_khoan_dang_nhap".
                 final ketQua = await goiEdgeFunctionTaiKhoan({
                   'action': 'dat_mat_khau',
                   'tai_khoan': taiKhoan,
@@ -1896,14 +1815,11 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 if (ketQua == null || ketQua['thanh_cong'] != true) {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text(
-                          'Cần có mạng để thiết lập mật khẩu lần đầu. Vui lòng kiểm tra kết nối rồi thử lại!'),
+                      content: Text('Cần có mạng để thiết lập lần đầu.'),
                       backgroundColor: Colors.red));
                   return;
                 }
 
-                // Cache cục bộ (salt riêng của máy này) CHỈ để hỗ trợ đăng
-                // nhập offline sau này — không phải bản mà server dùng.
                 final prefs = await SharedPreferences.getInstance();
                 final saltCucBo = taoSalt();
                 await prefs.setString('sdt_cua_$taiKhoan', sdt);
@@ -1915,9 +1831,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Thiết lập thành công! Chào mừng bạn.'),
-                    backgroundColor: Colors.green));
 
                 if (laGiangVien) {
                   Navigator.pushReplacement(
@@ -1927,7 +1840,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 } else {
                   await prefs.setString('ma_sv_dang_nhap', taiKhoan);
                   await prefs.setString('ten_sv_dang_nhap', tenNguoiDung);
-
                   if (!context.mounted) return;
                   Navigator.pushReplacement(
                       context,
@@ -1956,7 +1868,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     final mkXacNhanController = TextEditingController();
     bool daGuiOTP = false;
     String sdtBaoMat = '';
-
     String otpThat = '';
 
     showDialog(
@@ -1973,8 +1884,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!daGuiOTP) ...[
-                  const Text(
-                      'Nhập Mã SV / Tài khoản để nhận mã OTP gửi về số điện thoại đã đăng ký.',
+                  const Text('Nhập Mã SV / Tài khoản để nhận mã OTP.',
                       style: TextStyle(fontSize: 13, color: Colors.grey)),
                   const SizedBox(height: 15),
                   TextField(
@@ -1983,7 +1893,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                           labelText: 'Nhập Tài khoản',
                           border: OutlineInputBorder())),
                 ] else ...[
-                  Text('Mã xác thực đã được gửi tới số điện thoại:\n$sdtBaoMat',
+                  Text('Mã xác thực gửi tới số: $sdtBaoMat',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 13,
@@ -1996,12 +1906,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                       maxLength: 6,
                       decoration: const InputDecoration(
                           labelText: 'Nhập mã OTP',
-                          border: OutlineInputBorder(),
-                          helperText:
-                              '(Demo) Mã đã hiện trong thông báo phía dưới màn hình',
-                          helperStyle: TextStyle(
-                              color: Colors.orange,
-                              fontStyle: FontStyle.italic))),
+                          border: OutlineInputBorder())),
                   const SizedBox(height: 10),
                   TextField(
                       controller: mkMoiController,
@@ -2031,33 +1936,28 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 final tk = taiKhoanKhueyPhucController.text.trim();
                 if (!daGuiOTP) {
                   if (tk.isEmpty) return;
-
                   final ketQua = await goiEdgeFunctionTaiKhoan(
                       {'action': 'lay_sdt_an', 'tai_khoan': tk});
                   if (!context.mounted) return;
                   if (ketQua == null) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text(
-                            'Cần có mạng để dùng tính năng khôi phục mật khẩu!'),
+                        content: Text('Cần có mạng để khôi phục mật khẩu!'),
                         backgroundColor: Colors.red));
                     return;
                   }
                   if (ketQua['ton_tai'] != true) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text(
-                            'Tài khoản này chưa từng đăng nhập hoặc chưa thiết lập Số điện thoại!'),
+                        content: Text('Tài khoản chưa thiết lập SĐT!'),
                         backgroundColor: Colors.red));
                     return;
                   }
-                  // Sinh OTP giả lập ngẫu nhiên 6 chữ số cho riêng lượt này.
                   otpThat = (100000 + Random().nextInt(900000)).toString();
                   setStateDialog(() {
                     sdtBaoMat = ketQua['sdt_an'] as String? ?? '';
                     daGuiOTP = true;
                   });
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(
-                          '(Demo - chưa nối tổng đài SMS thật) Mã OTP của bạn là: $otpThat'),
+                      content: Text('(Demo) Mã OTP của bạn là: $otpThat'),
                       backgroundColor: Colors.blueGrey,
                       duration: const Duration(seconds: 6)));
                   return;
@@ -2084,7 +1984,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                         backgroundColor: Colors.red));
                     return;
                   }
-
                   final ketQuaDat = await goiEdgeFunctionTaiKhoan({
                     'action': 'dat_mat_khau',
                     'tai_khoan': tk,
@@ -2093,26 +1992,21 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   if (!context.mounted) return;
                   if (ketQuaDat == null || ketQuaDat['thanh_cong'] != true) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text(
-                            'Không đặt được mật khẩu mới — cần có mạng. Thử lại nhé!'),
+                        content: Text('Không đặt được mật khẩu mới.'),
                         backgroundColor: Colors.red));
                     return;
                   }
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.remove('is_saved_password');
-                  await prefs.remove('saved_password');
                   await prefs.remove('sai_pass_count_$tk');
-
                   await prefs.remove('mat_khau_cua_$tk');
                   await prefs.remove('salt_cua_$tk');
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text(
-                          'Khôi phục thành công! Tài khoản đã được mở khóa. Hãy đăng nhập lại bằng mật khẩu mới.'),
-                      backgroundColor: Colors.green,
-                      behavior: SnackBarBehavior.floating));
+                      content: Text('Khôi phục thành công! Hãy đăng nhập lại.'),
+                      backgroundColor: Colors.green));
                 }
               },
               child: Text(daGuiOTP ? 'Đổi mật khẩu' : 'Gửi mã OTP',
@@ -2143,8 +2037,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
 
-    // Nếu là Giảng viên thì bắt buộc đúng tài khoản admin ngay từ đầu (giữ
-    // nguyên logic cũ) — không cần gọi mạng cho trường hợp sai hẳn tài khoản.
     if (vaiTroDuocChon == 'Giảng viên' && taiKhoan != 'vnuf2026admin') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Sai Tài khoản hoặc Mật khẩu!'),
@@ -2161,7 +2053,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     bool chuaTungThietLap = false;
 
     if (ketQua != null) {
-      // ---- CÓ MẠNG: server là nguồn xác thực duy nhất ----
       final ketQuaChuoi = ketQua['ket_qua'] as String?;
       if (ketQuaChuoi == 'khoa') {
         taiKhoanBiKhoa = true;
@@ -2174,7 +2065,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         final mkMacDinh = (vaiTroDuocChon == 'Giảng viên') ? 'admin' : taiKhoan;
         matKhauDung = matKhau == mkMacDinh;
       } else {
-        // 'sai' hoặc giá trị không xác định
         matKhauDung = false;
         if (ketQua['so_lan_sai'] != null) {
           await prefs.setInt(
@@ -2182,23 +2072,18 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         }
       }
     } else {
-      // ---- MẤT MẠNG: dùng cache cục bộ đã lưu từ lần đăng nhập online
-      // thành công gần nhất trên CHÍNH máy này (không phải đọc từ server) ----
       int soLanSai = prefs.getInt('sai_pass_count_$taiKhoan') ?? 0;
       if (soLanSai >= 5) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Tài khoản này đã bị khóa do nhập sai quá 5 lần. Cần có mạng để dùng "Quên mật khẩu" mở khóa!'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 4)));
+            content: Text('Tài khoản đã bị khóa cục bộ!'),
+            backgroundColor: Colors.red));
         return;
       }
       final mkDaDoiCucBo = prefs.getString('mat_khau_cua_$taiKhoan');
       final saltDaLuuCucBo = prefs.getString('salt_cua_$taiKhoan');
       if (mkDaDoiCucBo == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Máy này chưa từng đăng nhập tài khoản này lúc có mạng. Cần có mạng cho lần đăng nhập đầu tiên!'),
+            content: Text('Cần có mạng cho lần đăng nhập đầu tiên!'),
             backgroundColor: Colors.red));
         return;
       }
@@ -2209,10 +2094,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         soLanSai++;
         await prefs.setInt('sai_pass_count_$taiKhoan', soLanSai);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(soLanSai >= 5
-                ? 'Đã nhập sai 5 lần! Tài khoản $vaiTroDuocChon bị khóa cục bộ trên máy này.'
-                : 'Sai Tài khoản hoặc Mật khẩu! (Còn ${5 - soLanSai} lần thử, chế độ offline)'),
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Sai tài khoản hoặc mật khẩu offline!'),
             backgroundColor: Colors.orange));
         return;
       }
@@ -2221,29 +2104,23 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
 
     if (taiKhoanBiKhoa) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Tài khoản này đã bị khóa do nhập sai quá 5 lần. Vui lòng sử dụng tính năng "Quên mật khẩu" để mở khóa!'),
-          backgroundColor: Colors.red,
-          duration: Duration(seconds: 4)));
+          content: Text('Tài khoản này đã bị khóa!'),
+          backgroundColor: Colors.red));
       return;
     }
 
     if (!matKhauDung) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Sai Tài khoản hoặc Mật khẩu!'
-              '${ketQua != null && ketQua['so_lan_sai'] != null ? ' (Còn ${5 - (ketQua['so_lan_sai'] as int)} lần thử)' : ''}'),
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Sai Tài khoản hoặc Mật khẩu!'),
           backgroundColor: Colors.orange));
       return;
     }
 
-    // Mật khẩu đúng (qua server hoặc qua cache offline) từ đây trở xuống.
     if (vaiTroDuocChon == 'Giảng viên') {
       if (chuaTungThietLap) {
         _hienThiThietLapLanDau(taiKhoan, 'Giảng viên', true);
         return;
       }
-      // Cache lại cục bộ để hỗ trợ đăng nhập offline sau này (salt riêng
-      // của máy, không liên quan gì tới salt server dùng).
       final saltCucBo = taoSalt();
       await prefs.setString('salt_cua_$taiKhoan', saltCucBo);
       await prefs.setString(
@@ -2260,7 +2137,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Lỗi hệ thống: Không tải được dữ liệu lớp!'),
+            content: Text('Lỗi hệ thống: Không tải được danh sách sinh viên!'),
             backgroundColor: Colors.red));
         return;
       }
@@ -2291,8 +2168,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         await _xuLyLuuMatKhauThanhCong(taiKhoan, matKhau);
         await prefs.setString('ma_sv_dang_nhap', taiKhoan);
         await prefs.setString('ten_sv_dang_nhap', tenTimThay);
-        // Check lại mounted: nhiều await phía trên là async gap mới, lần
-        // check ở trên không còn đảm bảo cho lần dùng context này.
         if (!mounted) return;
         Navigator.pushReplacement(
             context,
@@ -2405,7 +2280,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
 }
 
 // ==========================================
-// 2. DASHBOARD SINH VIÊN
+// 2. DASHBOARD SINH VIÊN (CHUẨN FINTECH & HIGH-TECH)
 // ==========================================
 class DashboardSinhVien extends StatefulWidget {
   final String tenSinhVien;
@@ -2418,7 +2293,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   int soNhatKy = 0;
   int checklistXong = 0;
   int tongChecklist = 5;
-  String soNgayConLai = '--'; // Sử dụng kiểu String để hỗ trợ hiển thị '--'
+  String soNgayConLai = '--';
+  int _currentTab = 2; // Mặc định ở giữa là Trang chủ
 
   @override
   void initState() {
@@ -2444,7 +2320,6 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       }
     }
 
-    // --- CỖ MÁY QUÉT NGÀY TỰ ĐỘNG BẰNG REGEX ---
     final RegExp dateRegex = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})');
     DateTime? hanChotMoiNhat;
 
@@ -2460,18 +2335,15 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
           if (hanChotMoiNhat == null || date.isAfter(hanChotMoiNhat)) {
             hanChotMoiNhat = date;
           }
-        } catch (e) {
-          debugPrint('Lỗi parse ngày hạn nộp "${td['hanNop']}": $e');
-        }
+        } catch (e) {}
       }
     }
 
-    String chuoiNgay = '--'; // Mặc định hiển thị '--' nếu không có ngày nào
+    String chuoiNgay = '--';
     if (hanChotMoiNhat != null) {
       int conLai = hanChotMoiNhat.difference(DateTime.now()).inDays;
       chuoiNgay = conLai > 0 ? conLai.toString() : '0';
     }
-    // -------------------------------------------
 
     if (!mounted) return;
     setState(() {
@@ -2489,412 +2361,435 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
     return 'Chào buổi tối 🌙';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: Drawer(
-        child: Container(
-          color: const Color(0xFF1E2B5E),
+  Widget _buildHomeContent() {
+    return Column(
+      children: [
+        Container(
+          padding:
+              const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [
+            Color(0xFF0C4A6E),
+            Color(0xFF0284C7),
+            Color(0xFF0EA5E9)
+          ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    DrawerHeader(
-                      decoration: const BoxDecoration(
-                          border: Border(
-                              bottom:
-                                  BorderSide(color: Colors.white24, width: 1))),
-                      child: Center(
-                          child: Image.asset('assets/images/vnuf_logo2.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(Icons.school,
-                                      size: 80, color: Colors.white))),
+              Row(
+                children: [
+                  const Expanded(
+                      child: Text('VNUF',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              fontSize: 18))),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () async {
+                        final prefs = await SharedPreferences.getInstance();
+                        final maSV = prefs.getString('ma_sv_dang_nhap') ?? '';
+                        if (context.mounted) hienThiCaiDat(context, maSV);
+                      },
+                      child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: Colors.white.withOpacity(0.2))),
+                          child: const Icon(Icons.tune_rounded,
+                              color: Colors.white, size: 20)),
                     ),
-                    ItemMenuDrawer(
-                        icon: Icons.home,
-                        title: 'Trang chủ',
-                        onTap: () => Navigator.pop(context)),
-                    ItemMenuDrawer(
-                        icon: Icons.menu_book,
-                        title: 'Hệ thống tài khoản',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const HeThongTaiKhoanScreen(
-                                          laGiangVien: false)));
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.folder_open,
-                        title: 'Biểu mẫu & Chứng từ',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const BieuMauChungTuSVScreen()));
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.calculate_outlined,
-                        title: 'Bài tập định khoản',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const BaiTapDinhKhoanSVScreen()));
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.edit_note,
-                        title: 'Nhật ký thực tập',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const NhatKyThucTapScreen()))
-                              .then((_) => _taiDuLieuThucTe());
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.checklist,
-                        title: 'Checklist thực tập',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const ChecklistThucTapScreen()))
-                              .then((_) => _taiDuLieuThucTe());
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.auto_stories,
-                        title: 'Cẩm nang thực tập',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const CamNangThucTapScreen()));
-                        }),
-                    ItemMenuDrawer(
-                        icon: Icons.calendar_month,
-                        title: 'Tiến độ thực tập',
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const LichNopBaoCaoScreen()));
-                        }),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 10),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: const Text(
+                                  'Hiện đang không có thông báo nào.'),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                              backgroundColor: Colors.blueGrey)),
+                      child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: Colors.white.withOpacity(0.2))),
+                          child: const Icon(Icons.notifications_none_rounded,
+                              color: Colors.white, size: 20)),
+                    ),
+                  )
+                ],
               ),
-              const Divider(color: Colors.white24, height: 1),
-              ItemMenuDrawer(
-                  icon: Icons.logout,
-                  title: 'Đăng xuất',
-                  mauxacNhan: Colors.redAccent,
-                  onTap: () => dangXuat(context)),
-              const SizedBox(height: 20),
+              const SizedBox(height: 25),
+              Text(_layCauChao(),
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 14, letterSpacing: 0.3)),
+              const SizedBox(height: 4),
+              Text(widget.tenSinhVien.toUpperCase(),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      fontSize: 24)),
+              const SizedBox(height: 8),
+              Container(
+                width: 36,
+                height: 3,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
             ],
           ),
         ),
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding:
-                const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 40),
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [Color(0xFF1A237E), Color(0xFF283593)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        Transform.translate(
+          offset: const Offset(0, -35),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Builder(
-                        builder: (context) => IconButton(
-                            icon: const Icon(Icons.menu, color: Colors.white),
-                            onPressed: () => Scaffold.of(context).openDrawer(),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints())),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                        child: Text('Trang chủ',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18))),
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () async {
-                          final prefs = await SharedPreferences.getInstance();
-                          final maSV = prefs.getString('ma_sv_dang_nhap') ?? '';
-                          if (context.mounted) hienThiCaiDat(context, maSV);
-                        },
-                        child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                shape: BoxShape.circle),
-                            child: const Icon(Icons.settings,
-                                color: Colors.white, size: 20)),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: const Text(
-                                    'Hiện không có thông báo mới nào!'),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                backgroundColor: Colors.blueGrey)),
-                        child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                shape: BoxShape.circle),
-                            child: const Icon(Icons.notifications_none,
-                                color: Colors.white, size: 20)),
-                      ),
-                    )
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Text(_layCauChao(),
-                    style:
-                        const TextStyle(color: Colors.white70, fontSize: 13)),
-                const SizedBox(height: 4),
-                Text(widget.tenSinhVien,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22)),
+                _buildStatCard(context, Icons.insert_chart_outlined,
+                    '$soNhatKy', 'Nhật ký'),
+                const SizedBox(width: 12),
+                _buildStatCard(context, Icons.task_alt_rounded,
+                    '$checklistXong/$tongChecklist', 'Hoàn thành'),
+                const SizedBox(width: 12),
+                _buildStatCard(context, Icons.timer_outlined, soNgayConLai,
+                    'Ngày còn lại'),
               ],
             ),
           ),
-          Transform.translate(
-            offset: const Offset(0, -25),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _buildStatCard(context, '📓', '$soNhatKy', 'nhật ký đã ghi',
-                      const Color(0xFF1565C0), const Color(0xFFE3F2FD)),
-                  const SizedBox(width: 10),
-                  _buildStatCard(
-                      context,
-                      '✅',
-                      '$checklistXong/$tongChecklist',
-                      'mục xong',
-                      const Color(0xFF2E7D32),
-                      const Color(0xFFE8F5E9)),
-                  const SizedBox(width: 10),
-                  _buildStatCard(context, '⏰', soNgayConLai, 'ngày còn lại',
-                      const Color(0xFFC62828), const Color(0xFFFFEBEE)),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('TRUY CẬP NHANH',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          letterSpacing: 1.2)),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 2.2,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        _buildActionCard(
-                            context,
-                            'Hệ thống TK',
-                            '📖',
-                            const Color(0xFFE3F2FD),
-                            const HeThongTaiKhoanScreen(laGiangVien: false)),
-                        _buildActionCard(
-                            context,
-                            'Nhật ký',
-                            '📝',
-                            const Color(0xFFE8F5E9),
-                            const NhatKyThucTapScreen(),
-                            onReturn: _taiDuLieuThucTe),
-                        _buildActionCard(
-                            context,
-                            'Bài tập',
-                            '🧩',
-                            const Color(0xFFF3E5F5),
-                            const BaiTapDinhKhoanSVScreen()),
-                        _buildActionCard(
-                            context,
-                            'Biểu mẫu',
-                            '📋',
-                            const Color(0xFFFFF3E0),
-                            const BieuMauChungTuSVScreen()),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: Container(
-        decoration:
-            BoxDecoration(borderRadius: BorderRadius.circular(30), boxShadow: [
-          BoxShadow(
-              color: Colors.orange.withValues(alpha: 0.4),
-              blurRadius: 12,
-              spreadRadius: 2,
-              offset: const Offset(0, 4))
-        ]),
-        child: FloatingActionButton.extended(
-          onPressed: () => moKhungChat(context),
-          backgroundColor: Colors.orange.shade700,
-          elevation: 0,
-          icon: const Icon(Icons.smart_toy, color: Colors.white),
-          label: const Text('Trợ lý AI',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 14,
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFD4AF37),
+                            borderRadius: BorderRadius.circular(2)),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('ĐIỀU HƯỚNG CHÍNH',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.blueGrey,
+                              letterSpacing: 1.5)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 2.2,
+                    padding: const EdgeInsets.only(bottom: 20),
+                    children: [
+                      _buildActionCard(
+                          context,
+                          'Hệ thống TK',
+                          Icons.account_balance_wallet_outlined,
+                          const HeThongTaiKhoanScreen(laGiangVien: false)),
+                      _buildActionCard(context, 'Nhật ký', Icons.edit_document,
+                          const NhatKyThucTapScreen(),
+                          onReturn: _taiDuLieuThucTe),
+                      _buildActionCard(
+                          context,
+                          'Bài tập',
+                          Icons.assignment_outlined,
+                          const BaiTapDinhKhoanSVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Biểu mẫu',
+                          Icons.folder_open_rounded,
+                          const BieuMauChungTuSVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Checklist',
+                          Icons.checklist_rtl_rounded,
+                          const ChecklistThucTapScreen(),
+                          onReturn: _taiDuLieuThucTe),
+                      _buildActionCard(
+                          context,
+                          'Cẩm nang',
+                          Icons.chrome_reader_mode_outlined,
+                          const CamNangThucTapScreen()),
+                      _buildActionCard(
+                          context,
+                          'Tiến độ',
+                          Icons.calendar_month_outlined,
+                          const LichNopBaoCaoScreen()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _currentTab == 2,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _currentTab != 2) {
+          setState(() => _currentTab = 2);
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentTab,
+          children: [
+            BieuMauChungTuSVScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)),
+            HeThongTaiKhoanScreen(
+                laGiangVien: false,
+                onQuayLai: () => setState(() => _currentTab = 2)),
+            _buildHomeContent(),
+            NhatKyThucTapScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)),
+            BaiTapDinhKhoanSVScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)),
+          ],
+        ),
+        bottomNavigationBar: Container(
+          color: Colors.transparent,
+          padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).padding.bottom + 8,
+              top: 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(35),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
+              child: Container(
+                height: 70,
+                decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withOpacity(0.08)
+                        : Colors.white.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(35),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.5),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withOpacity(0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      )
+                    ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.folder_open_rounded,
+                          color: _currentTab == 0
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 0),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.account_balance_wallet_outlined,
+                          color: _currentTab == 1
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 1),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _currentTab = 2),
+                      child: Container(
+                        height: 52,
+                        width: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _currentTab == 2
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF0EA5E9).withOpacity(0.7),
+                          border: _currentTab == 2
+                              ? Border.all(
+                                  color: const Color(0xFFD4AF37), width: 2)
+                              : null,
+                          boxShadow: _currentTab == 2
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFF0284C7)
+                                        .withOpacity(0.4),
+                                    blurRadius: 15,
+                                    spreadRadius: 3,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: const Icon(Icons.home_rounded,
+                            color: Colors.white, size: 26),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.edit_document,
+                          color: _currentTab == 3
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 3),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.assignment_outlined,
+                          color: _currentTab == 4
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        floatingActionButton: _currentTab == 2
+            ? FloatingActionButton(
+                onPressed: () => moKhungChat(context),
+                backgroundColor: Colors.orange.shade700,
+                elevation: 6,
+                child: const Icon(Icons.smart_toy_rounded, color: Colors.white),
+              )
+            : null,
       ),
     );
   }
 
-  Widget _buildStatCard(BuildContext context, String icon, String value,
-      String sub, Color textColor, Color bgColor) {
+  Widget _buildStatCard(
+      BuildContext context, IconData icon, String value, String sub) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mauNenBadge = isDark
-        ? Color.alphaBlend(
-            bgColor.withValues(alpha: 0.28), Theme.of(context).cardColor)
-        : bgColor;
-
-    // Hiệu ứng Glow bóng đổ tự động theo màu thẻ (TINH CHỈNH MƯỢT MÀ, KHÔNG LEM)
-    final Color glowColor = isDark
-        ? textColor.withValues(alpha: 0.15)
-        : Colors.black.withValues(alpha: 0.05);
-
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: isDark ? Colors.white12 : Colors.white,
+              width: 2,
+            ),
             boxShadow: [
               BoxShadow(
-                  color: glowColor,
-                  blurRadius: 8,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 3))
+                  color: isDark
+                      ? Colors.black54
+                      : const Color(0xFF0284C7).withOpacity(0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8))
             ]),
         child: Column(
           children: [
             Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                    color: mauNenBadge,
-                    borderRadius: BorderRadius.circular(10)),
-                child: Text(icon, style: const TextStyle(fontSize: 18))),
-            const SizedBox(height: 8),
+                    color: isDark
+                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        : const Color(0xFFE0F2FE),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: const Color(0xFFD4AF37).withOpacity(0.6),
+                        width: 1.4)),
+                child: Icon(icon,
+                    color: Theme.of(context).colorScheme.primary, size: 22)),
+            const SizedBox(height: 12),
             Text(value,
                 style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
                     height: 1.0)),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(sub,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 10,
-                    color: Theme.of(context).textTheme.bodySmall?.color ??
-                        Colors.grey)),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.blueGrey.shade400)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActionCard(BuildContext context, String label, String icon,
-      Color bgColor, Widget screen,
+  Widget _buildActionCard(
+      BuildContext context, String label, IconData icon, Widget screen,
       {VoidCallback? onReturn}) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mauNenBadge = isDark
-        ? Color.alphaBlend(
-            bgColor.withValues(alpha: 0.28), Theme.of(context).cardColor)
-        : bgColor;
-
     return InkWell(
       onTap: () async {
         await Navigator.push(
             context, MaterialPageRoute(builder: (context) => screen));
         if (onReturn != null && mounted) onReturn();
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark ? Colors.white12 : Colors.white,
+              width: 1.5,
+            ),
             boxShadow: [
               BoxShadow(
-                  // Phát sáng xanh tím nhẹ, tinh chỉnh không lem lố
                   color: isDark
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 3))
+                      ? Colors.black54
+                      : const Color(0xFF0284C7).withOpacity(0.05),
+                  blurRadius: 15,
+                  offset: const Offset(0, 6))
             ]),
         child: Row(
           children: [
             Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                    color: mauNenBadge,
-                    borderRadius: BorderRadius.circular(10)),
+                    color: isDark
+                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        : const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
-                child: Text(icon, style: const TextStyle(fontSize: 18))),
-            const SizedBox(width: 10),
+                child: Icon(icon,
+                    color: Theme.of(context).colorScheme.primary, size: 20)),
+            const SizedBox(width: 12),
             Expanded(
                 child: Text(label,
                     style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
                         color: Theme.of(context).textTheme.bodyLarge?.color))),
           ],
         ),
@@ -2904,7 +2799,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
 }
 
 // ==========================================
-// 6. DASHBOARD GIẢNG VIÊN
+// 6. DASHBOARD GIẢNG VIÊN (CHUẨN FINTECH & HIGH-TECH)
 // ==========================================
 class DashboardGiangVien extends StatefulWidget {
   const DashboardGiangVien({super.key});
@@ -2915,6 +2810,7 @@ class DashboardGiangVien extends StatefulWidget {
 class _DashboardGiangVienState extends State<DashboardGiangVien> {
   int choDuyet = 0;
   int daDuyet = 0;
+  int _currentTab = 2; // Mặc định ở giữa là Bảng điều khiển
 
   @override
   void initState() {
@@ -2941,379 +2837,412 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
     return 'Chào buổi tối 🌙';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: Drawer(
-        child: Container(
-          color: const Color(0xFF1E2B5E),
+  Widget _buildTeacherHomeContent() {
+    return Column(
+      children: [
+        Container(
+          padding:
+              const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [
+            Color(0xFF0C4A6E),
+            Color(0xFF0284C7),
+            Color(0xFF0EA5E9)
+          ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DrawerHeader(
-                decoration: const BoxDecoration(
-                    border: Border(
-                        bottom: BorderSide(color: Colors.white24, width: 1))),
-                child: Center(
-                  child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Image.asset('assets/images/vnuf_logo2.png',
-                            height: 50,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.admin_panel_settings,
-                                    size: 60, color: Colors.white)),
-                        const SizedBox(height: 10),
-                        const Text('Giảng viên Hướng dẫn',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold))
-                      ]),
-                ),
+              Row(
+                children: [
+                  const Expanded(
+                      child: Text('VNUF Admin',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              fontSize: 18))),
+                  Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => hienThiCaiDat(context, 'vnuf2026admin'),
+                          child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color: Colors.white.withOpacity(0.2))),
+                              child: const Icon(Icons.tune_rounded,
+                                  color: Colors.white, size: 20)))),
+                  const SizedBox(width: 10),
+                  Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(
+                                  content: const Text(
+                                      'Hiện không có thông báo duyệt mới!'),
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                  backgroundColor: Colors.blueGrey)),
+                          child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color: Colors.white.withOpacity(0.2))),
+                              child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: Colors.white,
+                                  size: 20))))
+                ],
               ),
-              ItemMenuDrawer(
-                  icon: Icons.dashboard,
-                  title: 'Bảng điều khiển',
-                  onTap: () => Navigator.pop(context)),
-              ItemMenuDrawer(
-                  icon: Icons.menu_book,
-                  title: 'Hệ thống tài khoản',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const HeThongTaiKhoanScreen(
-                                laGiangVien: true)));
-                  }),
-              ItemMenuDrawer(
-                  icon: Icons.checklist_rtl,
-                  title: 'Duyệt nhật ký',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => const DuyetNhatKyScreen()))
-                        .then((_) => _taiDuLieu());
-                  }),
-              ItemMenuDrawer(
-                  icon: Icons.folder_shared,
-                  title: 'Quản lý biểu mẫu',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const QuanLyBieuMauGVScreen()));
-                  }),
-              ItemMenuDrawer(
-                  icon: Icons.library_books,
-                  title: 'Ngân hàng bài tập',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const NganHangBaiTapGVScreen()));
-                  }),
-              ItemMenuDrawer(
-                  icon: Icons.auto_stories,
-                  title: 'Quản lý Cẩm nang',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const QuanLyCamNangGVScreen()));
-                  }),
-              ItemMenuDrawer(
-                  icon: Icons.calendar_month,
-                  title: 'Quản lý Tiến độ',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const QuanLyTienDoGVScreen()));
-                  }),
-              const Divider(color: Colors.white24, height: 1),
-              ItemMenuDrawer(
-                  icon: Icons.logout,
-                  title: 'Đăng xuất',
-                  mauxacNhan: Colors.redAccent,
-                  onTap: () => dangXuat(context)),
+              const SizedBox(height: 25),
+              Text(_layCauChao(),
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 14, letterSpacing: 0.3)),
+              const SizedBox(height: 4),
+              const Text('THẦY/CÔ HƯỚNG DẪN',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      fontSize: 22)),
+              const SizedBox(height: 8),
+              Container(
+                width: 36,
+                height: 3,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
             ],
           ),
         ),
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding:
-                const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 40),
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [Color(0xFF1A237E), Color(0xFF283593)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        Transform.translate(
+          offset: const Offset(0, -35),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Builder(
-                        builder: (context) => IconButton(
-                            icon: const Icon(Icons.menu, color: Colors.white),
-                            onPressed: () => Scaffold.of(context).openDrawer(),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints())),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                        child: Text('Quản trị viên',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18))),
-                    Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () =>
-                                hienThiCaiDat(context, 'vnuf2026admin'),
-                            child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    shape: BoxShape.circle),
-                                child: const Icon(Icons.settings,
-                                    color: Colors.white, size: 20)))),
-                    const SizedBox(width: 10),
-                    Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () => ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(
-                                    content: const Text(
-                                        'Hiện không có thông báo duyệt mới!'),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10)),
-                                    backgroundColor: Colors.blueGrey)),
-                            child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    shape: BoxShape.circle),
-                                child: const Icon(Icons.notifications_none,
-                                    color: Colors.white, size: 20))))
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Text(_layCauChao(),
-                    style:
-                        const TextStyle(color: Colors.white70, fontSize: 13)),
-                const SizedBox(height: 4),
-                const Text('Thầy/Cô Hướng dẫn',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22)),
+                _buildStatCard(context, Icons.hourglass_top_rounded,
+                    '$choDuyet', 'Chờ duyệt'),
+                const SizedBox(width: 12),
+                _buildStatCard(
+                    context, Icons.verified_rounded, '$daDuyet', 'Đã duyệt'),
+                const SizedBox(width: 12),
+                _buildStatCard(context, Icons.folder_copy_outlined,
+                    '${choDuyet + daDuyet}', 'Tổng số'),
               ],
             ),
           ),
-          Transform.translate(
-            offset: const Offset(0, -25),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _buildStatCard(context, '⏳', '$choDuyet', 'bài chờ duyệt',
-                      const Color(0xFFE65100), const Color(0xFFFFF3E0)),
-                  const SizedBox(width: 10),
-                  _buildStatCard(context, '✅', '$daDuyet', 'đã phê duyệt',
-                      const Color(0xFF2E7D32), const Color(0xFFE8F5E9)),
-                  const SizedBox(width: 10),
-                  _buildStatCard(
-                      context,
-                      '📂',
-                      '${choDuyet + daDuyet}',
-                      'tổng số bài',
-                      const Color(0xFF1565C0),
-                      const Color(0xFFE3F2FD)),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('CHỨC NĂNG QUẢN TRỊ',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          letterSpacing: 1.2)),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 2.2,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        _buildActionCard(
-                            context,
-                            'Hệ thống TK',
-                            '📖',
-                            const Color(0xFFE0F7FA),
-                            const HeThongTaiKhoanScreen(laGiangVien: true)),
-                        _buildActionCard(context, 'Duyệt Nhật ký', '📝',
-                            const Color(0xFFE3F2FD), const DuyetNhatKyScreen()),
-                        _buildActionCard(
-                            context,
-                            'QL Biểu mẫu',
-                            '📂',
-                            const Color(0xFFE8F5E9),
-                            const QuanLyBieuMauGVScreen()),
-                        _buildActionCard(
-                            context,
-                            'Kho Bài tập',
-                            '📚',
-                            const Color(0xFFFFF3E0),
-                            const NganHangBaiTapGVScreen()),
-                        _buildActionCard(
-                            context,
-                            'Cẩm nang',
-                            '💡',
-                            const Color(0xFFF3E5F5),
-                            const QuanLyCamNangGVScreen()),
-                        _buildActionCard(
-                            context,
-                            'Tiến độ',
-                            '📅',
-                            const Color(0xFFFFEBEE),
-                            const QuanLyTienDoGVScreen()),
-                      ],
-                    ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 14,
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFD4AF37),
+                            borderRadius: BorderRadius.circular(2)),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('QUẢN TRỊ HỆ THỐNG',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.blueGrey,
+                              letterSpacing: 1.5)),
+                    ],
                   ),
-                ],
+                ),
+                Expanded(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 2.2,
+                    padding: const EdgeInsets.only(bottom: 20),
+                    children: [
+                      _buildActionCard(
+                          context,
+                          'Hệ thống TK',
+                          Icons.account_balance_wallet_outlined,
+                          const HeThongTaiKhoanScreen(laGiangVien: true)),
+                      _buildActionCard(context, 'Duyệt Nhật ký',
+                          Icons.fact_check_outlined, const DuyetNhatKyScreen()),
+                      _buildActionCard(
+                          context,
+                          'QL Biểu mẫu',
+                          Icons.folder_shared_outlined,
+                          const QuanLyBieuMauGVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Kho Bài tập',
+                          Icons.library_books_outlined,
+                          const NganHangBaiTapGVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Cẩm nang',
+                          Icons.chrome_reader_mode_outlined,
+                          const QuanLyCamNangGVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Tiến độ',
+                          Icons.calendar_month_outlined,
+                          const QuanLyTienDoGVScreen()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _currentTab == 2,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _currentTab != 2) {
+          setState(() => _currentTab = 2);
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentTab,
+          children: [
+            NganHangBaiTapGVScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)), // 0
+            DuyetNhatKyScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)), // 1
+            _buildTeacherHomeContent(), // 2
+            QuanLyBieuMauGVScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)), // 3
+            QuanLyTienDoGVScreen(
+                onQuayLai: () => setState(() => _currentTab = 2)), // 4
+          ],
+        ),
+        bottomNavigationBar: Container(
+          color: Colors.transparent,
+          padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).padding.bottom + 8,
+              top: 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(35),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
+              child: Container(
+                height: 70,
+                decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withOpacity(0.08)
+                        : Colors.white.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(35),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.5),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withOpacity(0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      )
+                    ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.library_books_outlined,
+                          color: _currentTab == 0
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 0),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.fact_check_outlined,
+                          color: _currentTab == 1
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 1),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _currentTab = 2),
+                      child: Container(
+                        height: 52,
+                        width: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _currentTab == 2
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF0EA5E9).withOpacity(0.7),
+                          border: _currentTab == 2
+                              ? Border.all(
+                                  color: const Color(0xFFD4AF37), width: 2)
+                              : null,
+                          boxShadow: _currentTab == 2
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFF0284C7)
+                                        .withOpacity(0.4),
+                                    blurRadius: 15,
+                                    spreadRadius: 3,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: const Icon(Icons.dashboard_rounded,
+                            color: Colors.white, size: 26),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.folder_shared_outlined,
+                          color: _currentTab == 3
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 3),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.calendar_month_outlined,
+                          color: _currentTab == 4
+                              ? const Color(0xFF0284C7)
+                              : Colors.blueGrey.shade300,
+                          size: 26),
+                      onPressed: () => setState(() => _currentTab = 4),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildStatCard(BuildContext context, String icon, String value,
-      String sub, Color textColor, Color bgColor) {
+  Widget _buildStatCard(
+      BuildContext context, IconData icon, String value, String sub) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mauNenBadge = isDark
-        ? Color.alphaBlend(
-            bgColor.withValues(alpha: 0.28), Theme.of(context).cardColor)
-        : bgColor;
-
-    final Color glowColor = isDark
-        ? textColor.withValues(alpha: 0.15)
-        : Colors.black.withValues(alpha: 0.05);
-
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: isDark ? Colors.white12 : Colors.white,
+              width: 2,
+            ),
             boxShadow: [
               BoxShadow(
-                  color: glowColor,
-                  blurRadius: 8,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 3))
+                  color: isDark
+                      ? Colors.black54
+                      : const Color(0xFF0284C7).withOpacity(0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8))
             ]),
         child: Column(
           children: [
             Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                    color: mauNenBadge,
-                    borderRadius: BorderRadius.circular(10)),
-                child: Text(icon, style: const TextStyle(fontSize: 18))),
-            const SizedBox(height: 8),
+                    color: isDark
+                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        : const Color(0xFFE0F2FE),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: const Color(0xFFD4AF37).withOpacity(0.6),
+                        width: 1.4)),
+                child: Icon(icon,
+                    color: Theme.of(context).colorScheme.primary, size: 22)),
+            const SizedBox(height: 12),
             Text(value,
                 style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
                     height: 1.0)),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(sub,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 10,
-                    color: Theme.of(context).textTheme.bodySmall?.color ??
-                        Colors.grey)),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.blueGrey.shade400)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActionCard(BuildContext context, String label, String icon,
-      Color bgColor, Widget? screen) {
+  Widget _buildActionCard(
+      BuildContext context, String label, IconData icon, Widget screen) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mauNenBadge = isDark
-        ? Color.alphaBlend(
-            bgColor.withValues(alpha: 0.28), Theme.of(context).cardColor)
-        : bgColor;
     return InkWell(
       onTap: () async {
-        if (screen != null) {
-          await Navigator.push(
-              context, MaterialPageRoute(builder: (_) => screen));
-          _taiDuLieu();
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Tính năng Thống kê đang cập nhật!')));
-        }
+        await Navigator.push(
+            context, MaterialPageRoute(builder: (_) => screen));
+        _taiDuLieu();
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark ? Colors.white12 : Colors.white,
+              width: 1.5,
+            ),
             boxShadow: [
               BoxShadow(
                   color: isDark
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 3))
+                      ? Colors.black54
+                      : const Color(0xFF0284C7).withOpacity(0.05),
+                  blurRadius: 15,
+                  offset: const Offset(0, 6))
             ]),
         child: Row(
           children: [
             Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                    color: mauNenBadge,
-                    borderRadius: BorderRadius.circular(10)),
+                    color: isDark
+                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        : const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
-                child: Text(icon, style: const TextStyle(fontSize: 18))),
-            const SizedBox(width: 10),
+                child: Icon(icon,
+                    color: Theme.of(context).colorScheme.primary, size: 20)),
+            const SizedBox(width: 12),
             Expanded(
                 child: Text(label,
                     style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
                         color: Theme.of(context).textTheme.bodyLarge?.color))),
           ],
         ),
@@ -3370,7 +3299,9 @@ class DataService {
 // ==========================================
 class HeThongTaiKhoanScreen extends StatefulWidget {
   final bool laGiangVien;
-  const HeThongTaiKhoanScreen({super.key, this.laGiangVien = false});
+  final VoidCallback? onQuayLai;
+  const HeThongTaiKhoanScreen(
+      {super.key, this.laGiangVien = false, this.onQuayLai});
 
   @override
   State<HeThongTaiKhoanScreen> createState() => _HeThongTaiKhoanScreenState();
@@ -3526,14 +3457,14 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                         borderRadius: BorderRadius.circular(15),
                                         gradient: const LinearGradient(
                                             colors: [
-                                              Color(0xFF1A237E),
-                                              Color(0xFF3949AB)
+                                              Color(0xFF0284C7),
+                                              Color(0xFF38BDF8)
                                             ],
                                             begin: Alignment.centerLeft,
                                             end: Alignment.centerRight),
                                         boxShadow: [
                                           BoxShadow(
-                                              color: const Color(0xFF1A237E)
+                                              color: const Color(0xFF0284C7)
                                                   .withValues(alpha: 0.3),
                                               blurRadius: 10,
                                               offset: const Offset(0, 5))
@@ -3681,6 +3612,11 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+          leading: widget.onQuayLai != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: widget.onQuayLai)
+              : null,
           title: const Text('Hệ thống Tài khoản',
               style:
                   TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -3708,7 +3644,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                   color: Theme.of(context).cardColor,
                   elevation: 3,
                   shadowColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                       : Colors.black26,
                   margin: const EdgeInsets.only(bottom: 12),
                   shape: RoundedRectangleBorder(
@@ -3747,7 +3683,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
 // 5. MÀN HÌNH NHẬT KÝ THỰC TẬP (SINH VIÊN)
 // ==========================================
 class NhatKyThucTapScreen extends StatefulWidget {
-  const NhatKyThucTapScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const NhatKyThucTapScreen({super.key, this.onQuayLai});
   @override
   State<NhatKyThucTapScreen> createState() => _NhatKyThucTapScreenState();
 }
@@ -3913,13 +3850,13 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                   decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(15),
                       gradient: const LinearGradient(
-                          colors: [Color(0xFF1A237E), Color(0xFF3949AB)],
+                          colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight),
                       boxShadow: [
                         BoxShadow(
                             color:
-                                const Color(0xFF1A237E).withValues(alpha: 0.3),
+                                const Color(0xFF0284C7).withValues(alpha: 0.3),
                             blurRadius: 10,
                             offset: const Offset(0, 5))
                       ]),
@@ -3987,6 +3924,11 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
 
     return Scaffold(
       appBar: AppBar(
+          leading: widget.onQuayLai != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: widget.onQuayLai)
+              : null,
           title: const Text('Nhật ký thực tập',
               style: TextStyle(
                   color: Colors.white,
@@ -4069,7 +4011,7 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                   child: Card(
                     elevation: 3,
                     shadowColor: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                         : Colors.black26,
                     margin: const EdgeInsets.only(bottom: 12),
                     shape: RoundedRectangleBorder(
@@ -4172,7 +4114,8 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
 // 7. MÀN HÌNH DUYỆT NHẬT KÝ (GIẢNG VIÊN)
 // ==========================================
 class DuyetNhatKyScreen extends StatefulWidget {
-  const DuyetNhatKyScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const DuyetNhatKyScreen({super.key, this.onQuayLai});
   @override
   State<DuyetNhatKyScreen> createState() => _DuyetNhatKyScreenState();
 }
@@ -4195,6 +4138,11 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
     final danhSachChoDuyet = DataBaseGiaLap.nhatKyChung;
     return Scaffold(
       appBar: AppBar(
+          leading: widget.onQuayLai != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: widget.onQuayLai)
+              : null,
           title: const Text('Duyệt Nhật ký Thực tập',
               style: TextStyle(color: Colors.white, fontSize: 16))),
       body: danhSachChoDuyet.isEmpty
@@ -4209,7 +4157,7 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                   color: Theme.of(context).cardColor,
                   elevation: 3,
                   shadowColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                       : Colors.black26,
                   margin: const EdgeInsets.only(bottom: 15),
                   shape: RoundedRectangleBorder(
@@ -4302,7 +4250,8 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
 // 8. MÀN HÌNH QUẢN LÝ BIỂU MẪU (GIẢNG VIÊN)
 // ==========================================
 class QuanLyBieuMauGVScreen extends StatefulWidget {
-  const QuanLyBieuMauGVScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const QuanLyBieuMauGVScreen({super.key, this.onQuayLai});
   @override
   State<QuanLyBieuMauGVScreen> createState() => _QuanLyBieuMauGVScreenState();
 }
@@ -4478,6 +4427,11 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(
+            leading: widget.onQuayLai != null
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: widget.onQuayLai)
+                : null,
             title: const Text('Quản lý Biểu mẫu',
                 style: TextStyle(color: Colors.white, fontSize: 16))),
         body: DataBaseGiaLap.bieuMauChungTu.isEmpty
@@ -4511,7 +4465,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 15),
                           shape: RoundedRectangleBorder(
@@ -4645,7 +4599,8 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
 // 9. MÀN HÌNH NGÂN HÀNG BÀI TẬP (GIẢNG VIÊN)
 // ==========================================
 class NganHangBaiTapGVScreen extends StatefulWidget {
-  const NganHangBaiTapGVScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const NganHangBaiTapGVScreen({super.key, this.onQuayLai});
   @override
   State<NganHangBaiTapGVScreen> createState() => _NganHangBaiTapGVScreenState();
 }
@@ -4732,14 +4687,14 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                                     borderRadius: BorderRadius.circular(15),
                                     gradient: const LinearGradient(
                                         colors: [
-                                          Color(0xFF1A237E),
-                                          Color(0xFF3949AB)
+                                          Color(0xFF0284C7),
+                                          Color(0xFF38BDF8)
                                         ],
                                         begin: Alignment.centerLeft,
                                         end: Alignment.centerRight),
                                     boxShadow: [
                                       BoxShadow(
-                                          color: const Color(0xFF1A237E)
+                                          color: const Color(0xFF0284C7)
                                               .withValues(alpha: 0.3),
                                           blurRadius: 10,
                                           offset: const Offset(0, 5))
@@ -4856,6 +4811,11 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(
+            leading: widget.onQuayLai != null
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: widget.onQuayLai)
+                : null,
             title: const Text('Ngân hàng bài tập',
                 style: TextStyle(color: Colors.white, fontSize: 16))),
         body: DataBaseGiaLap.nganHangBaiTap.isEmpty
@@ -4886,7 +4846,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 15),
                           shape: RoundedRectangleBorder(
@@ -5021,14 +4981,14 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                     borderRadius: BorderRadius.circular(15),
                                     gradient: const LinearGradient(
                                         colors: [
-                                          Color(0xFF1A237E),
-                                          Color(0xFF3949AB)
+                                          Color(0xFF0284C7),
+                                          Color(0xFF38BDF8)
                                         ],
                                         begin: Alignment.centerLeft,
                                         end: Alignment.centerRight),
                                     boxShadow: [
                                       BoxShadow(
-                                          color: const Color(0xFF1A237E)
+                                          color: const Color(0xFF0284C7)
                                               .withValues(alpha: 0.3),
                                           blurRadius: 10,
                                           offset: const Offset(0, 5))
@@ -5172,7 +5132,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 12),
                           shape: RoundedRectangleBorder(
@@ -5219,7 +5179,8 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
 // 10.B MÀN HÌNH QUẢN LÝ TIẾN ĐỘ THỰC TẬP (GIẢNG VIÊN)
 // ==========================================
 class QuanLyTienDoGVScreen extends StatefulWidget {
-  const QuanLyTienDoGVScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const QuanLyTienDoGVScreen({super.key, this.onQuayLai});
 
   @override
   State<QuanLyTienDoGVScreen> createState() => _QuanLyTienDoGVScreenState();
@@ -5314,14 +5275,14 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                     borderRadius: BorderRadius.circular(15),
                                     gradient: const LinearGradient(
                                         colors: [
-                                          Color(0xFF1A237E),
-                                          Color(0xFF3949AB)
+                                          Color(0xFF0284C7),
+                                          Color(0xFF38BDF8)
                                         ],
                                         begin: Alignment.centerLeft,
                                         end: Alignment.centerRight),
                                     boxShadow: [
                                       BoxShadow(
-                                          color: const Color(0xFF1A237E)
+                                          color: const Color(0xFF0284C7)
                                               .withValues(alpha: 0.3),
                                           blurRadius: 10,
                                           offset: const Offset(0, 5))
@@ -5438,6 +5399,11 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(
+            leading: widget.onQuayLai != null
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: widget.onQuayLai)
+                : null,
             title: const Text('Quản lý Tiến độ',
                 style: TextStyle(color: Colors.white, fontSize: 16))),
         body: DataBaseGiaLap.tienDoThucTap.isEmpty
@@ -5467,7 +5433,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 12),
                           shape: RoundedRectangleBorder(
@@ -5513,7 +5479,8 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
 // 11. MÀN HÌNH XEM BIỂU MẪU (SINH VIÊN)
 // ==========================================
 class BieuMauChungTuSVScreen extends StatelessWidget {
-  const BieuMauChungTuSVScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const BieuMauChungTuSVScreen({super.key, this.onQuayLai});
 
   Future<void> _xemTrucTiep(BuildContext context, String url) async {
     final linkDaXuLy = BoXuLyLink.phanTichLinkDrive(url);
@@ -5545,6 +5512,11 @@ class BieuMauChungTuSVScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+          leading: onQuayLai != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: onQuayLai)
+              : null,
           title: const Text('Biểu mẫu & Chứng từ',
               style: TextStyle(color: Colors.white, fontSize: 16))),
       body: DataBaseGiaLap.bieuMauChungTu.isEmpty
@@ -5566,7 +5538,7 @@ class BieuMauChungTuSVScreen extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 15),
                   elevation: 3,
                   shadowColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                       : Colors.black26,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -5678,7 +5650,8 @@ class BieuMauChungTuSVScreen extends StatelessWidget {
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold)),
                             style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2E7D32),
+                                backgroundColor: const Color(0xFF37474F),
+                                elevation: 2,
                                 minimumSize: const Size(double.infinity, 45),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10))),
@@ -5697,12 +5670,18 @@ class BieuMauChungTuSVScreen extends StatelessWidget {
 // 12. MÀN HÌNH BÀI TẬP ĐỊNH KHOẢN (SINH VIÊN)
 // ==========================================
 class BaiTapDinhKhoanSVScreen extends StatelessWidget {
-  const BaiTapDinhKhoanSVScreen({super.key});
+  final VoidCallback? onQuayLai;
+  const BaiTapDinhKhoanSVScreen({super.key, this.onQuayLai});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(
+            leading: onQuayLai != null
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: onQuayLai)
+                : null,
             title: const Text('Bài tập từ Giảng viên',
                 style: TextStyle(color: Colors.white, fontSize: 16))),
         body: DataBaseGiaLap.nganHangBaiTap.isEmpty
@@ -5720,7 +5699,7 @@ class BaiTapDinhKhoanSVScreen extends StatelessWidget {
                       elevation: 3,
                       shadowColor:
                           Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -5929,7 +5908,7 @@ class _ChecklistThucTapScreenState extends State<ChecklistThucTapScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                           child: CheckboxListTile(
                               activeColor: Colors.green,
@@ -5982,7 +5961,7 @@ class CamNangThucTapScreen extends StatelessWidget {
                       elevation: 3,
                       shadowColor:
                           Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                       margin: const EdgeInsets.only(bottom: 12),
                       shape: RoundedRectangleBorder(
@@ -6041,7 +6020,7 @@ class LichNopBaoCaoScreen extends StatelessWidget {
                       elevation: 3,
                       shadowColor:
                           Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF5C6BC0).withValues(alpha: 0.2)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                               : Colors.black26,
                       borderOnForeground: true,
                       child: Padding(
@@ -6081,10 +6060,7 @@ class LichNopBaoCaoScreen extends StatelessWidget {
 // CÁC WIDGET PHỤ TRỢ CHUNG
 // ==========================================
 
-/// Badge số thứ tự (STT) dạng hình tròn, dùng chung cho các danh sách
-/// (Nhật ký thực tập, Cẩm nang, Biểu mẫu chứng từ, Ngân hàng bài tập...).
-/// [stt] thường truyền vào là index + 1 của item trong ListView.builder.
-Widget sttBadge(int stt, {Color color = const Color(0xFF1A237E)}) {
+Widget sttBadge(int stt, {Color color = const Color(0xFF0284C7)}) {
   return Container(
     width: 26,
     height: 26,
@@ -6104,7 +6080,7 @@ class BongBongChat extends StatelessWidget {
   final String tinNhan;
   final bool laCuaMinh;
   final String? hinhAnhLocalPath;
-  final VoidCallback? onSwipeRight; // Thêm biến sự kiện vuốt
+  final VoidCallback? onSwipeRight;
 
   const BongBongChat({
     super.key,
@@ -6118,10 +6094,9 @@ class BongBongChat extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final mauNenKhach = isDark ? const Color(0xFF2A2F3F) : Colors.grey.shade300;
-    final mauNenMinh = isDark ? const Color(0xFF5C6BC0) : Colors.blue.shade600;
+    final mauNenMinh = isDark ? const Color(0xFF38BDF8) : Colors.blue.shade600;
     final mauChuKhach = isDark ? Colors.white : Colors.black87;
 
-    // Giao diện bong bóng gốc
     Widget bubble = Align(
         alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
@@ -6167,11 +6142,10 @@ class BongBongChat extends StatelessWidget {
                             color: laCuaMinh ? Colors.white : mauChuKhach))
                 ])));
 
-    // 1. Tính năng: GIỮ ĐỂ SAO CHÉP
     bubble = GestureDetector(
       onLongPress: () {
         if (tinNhan.isNotEmpty) {
-          Clipboard.setData(ClipboardData(text: tinNhan)); // Lưu vào bộ nhớ tạm
+          Clipboard.setData(ClipboardData(text: tinNhan));
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: const Text('Đã sao chép tin nhắn!',
                 style: TextStyle(
@@ -6185,14 +6159,12 @@ class BongBongChat extends StatelessWidget {
       child: bubble,
     );
 
-    // 2. Tính năng: VUỐT SANG PHẢI ĐỂ TRẢ LỜI
     return Dismissible(
       key: key ?? UniqueKey(),
-      direction:
-          DismissDirection.startToEnd, // Chỉ cho phép vuốt từ trái qua phải
+      direction: DismissDirection.startToEnd,
       confirmDismiss: (direction) async {
-        if (onSwipeRight != null) onSwipeRight!(); // Kích hoạt sự kiện trả lời
-        return false; // Trả về false để bong bóng bật lò xo về chỗ cũ (không bị xóa đi)
+        if (onSwipeRight != null) onSwipeRight!();
+        return false;
       },
       background: Container(
         alignment: Alignment.centerLeft,
@@ -6208,30 +6180,6 @@ class BongBongChat extends StatelessWidget {
       ),
       child: bubble,
     );
-  }
-}
-
-class ItemMenuDrawer extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final Color? mauxacNhan;
-  const ItemMenuDrawer(
-      {super.key,
-      required this.icon,
-      required this.title,
-      required this.onTap,
-      this.mauxacNhan});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-        leading: Icon(icon, color: mauxacNhan ?? Colors.white70, size: 24),
-        title: Text(title,
-            style: TextStyle(color: mauxacNhan ?? Colors.white, fontSize: 16)),
-        trailing: Icon(Icons.chevron_right,
-            color: mauxacNhan ?? Colors.white38, size: 20),
-        onTap: onTap);
   }
 }
 
