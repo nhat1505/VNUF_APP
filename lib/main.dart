@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // ==========================================
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
+final ValueNotifier<double> glassBlurNotifier = ValueNotifier(20.0);
 
 // ==========================================
 // CẤU HÌNH SUPABASE
@@ -45,6 +46,10 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
   textScaleNotifier.value = savedScale;
+
+  // TẢI ĐỘ KÍNH MỜ ĐÃ LƯU
+  final savedBlur = prefs.getDouble('app_glass_blur') ?? 20.0;
+  glassBlurNotifier.value = savedBlur;
 
   // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ
   await SyncService.dongBoLenMay();
@@ -260,6 +265,26 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
 // BỘ MÁY ĐỒNG BỘ NGOẠI TUYẾN (OFFLINE-FIRST)
 // ==========================================
 class SyncService {
+  // Trích xuất mốc thời gian (mili-giây) được nhúng sẵn trong id dạng
+  // "tienTo_thoiGianTao_soNgauNhien" (xem hàm taoIdDuyNhat). Dùng để sắp xếp
+  // danh sách một cách NHẤT QUÁN, không phụ thuộc việc đã đồng bộ mạng hay chưa.
+  static int _thoiGianTuId(dynamic id) {
+    if (id == null) return 0;
+    final phan = id.toString().split('_');
+    if (phan.length >= 2) {
+      return int.tryParse(phan[1]) ?? 0;
+    }
+    return 0;
+  }
+
+  static void sapXepMoiNhatLenDau(List<Map<String, dynamic>> ds) {
+    ds.sort((a, b) => _thoiGianTuId(b['id']).compareTo(_thoiGianTuId(a['id'])));
+  }
+
+  static void sapXepCuNhatLenDau(List<Map<String, dynamic>> ds) {
+    ds.sort((a, b) => _thoiGianTuId(a['id']).compareTo(_thoiGianTuId(b['id'])));
+  }
+
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
   static bool _dangDongBo = false;
@@ -392,8 +417,9 @@ class SyncService {
 
   static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
     List<Map<String, dynamic>> dsTuMay,
-    List<Map<String, dynamic>> dsCucBoHienTai,
-  ) async {
+    List<Map<String, dynamic>> dsCucBoHienTai, {
+    bool moiNhatLenDau = true,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final String queueJson = prefs.getString(_queueKey) ?? '[]';
     final List<dynamic> queue = json.decode(queueJson);
@@ -423,7 +449,16 @@ class SyncService {
         if (banCucBo != null) gopTheoId[id] = banCucBo;
       }
     }
-    return gopTheoId.values.toList();
+    final ketQua = gopTheoId.values.toList();
+    // QUAN TRỌNG: luôn sắp xếp tường minh theo thời gian tạo (trích từ id),
+    // KHÔNG dựa vào thứ tự chèn của Map hay thứ tự trả về từ server, để danh
+    // sách hiển thị nhất quán dù đã đồng bộ mạng hay chưa.
+    if (moiNhatLenDau) {
+      sapXepMoiNhatLenDau(ketQua);
+    } else {
+      sapXepCuNhatLenDau(ketQua);
+    }
+    return ketQua;
   }
 
   static Future<void> keoDuLieuVeMay() async {
@@ -473,7 +508,8 @@ class SyncService {
           .order('thoi_gian_tao', ascending: true);
       DataBaseGiaLap.tienDoThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resTienDo),
-          DataBaseGiaLap.tienDoThucTap);
+          DataBaseGiaLap.tienDoThucTap,
+          moiNhatLenDau: false);
 
       try {
         final resHTTK = await client
@@ -563,6 +599,15 @@ class DataBaseGiaLap {
         heThongTaiKhoan = [];
       }
     }
+
+    // Sắp xếp lại ngay sau khi tải từ bộ nhớ máy, đảm bảo thứ tự hiển thị
+    // luôn nhất quán (mới nhất lên đầu) kể cả khi thiết bị chưa có mạng để
+    // đồng bộ với máy chủ.
+    SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
+    SyncService.sapXepMoiNhatLenDau(bieuMauChungTu);
+    SyncService.sapXepMoiNhatLenDau(nhatKyChung);
+    SyncService.sapXepMoiNhatLenDau(camNangThucTap);
+    SyncService.sapXepCuNhatLenDau(tienDoThucTap);
   }
 
   static Future<void> luuVaoBoNho() async {
@@ -1000,11 +1045,19 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final double chieuCaoManHinh = MediaQuery.of(context).size.height;
+    final double chieuCaoBanPhim = MediaQuery.of(context).viewInsets.bottom;
+    // Khi bàn phím mở (đang nhập tin nhắn): giữ tổng chiều cao (khung + bàn phím)
+    // cố định ở mức 85% màn hình, tránh khung chat bị đẩy tràn lên hết màn hình.
+    // Khi bàn phím đóng: giữ nguyên 75% như cũ.
+    final double chieuCaoKhung = chieuCaoBanPhim > 0
+        ? (chieuCaoManHinh * 0.85 - chieuCaoBanPhim)
+            .clamp(chieuCaoManHinh * 0.4, chieuCaoManHinh * 0.85)
+        : chieuCaoManHinh * 0.75;
     return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: chieuCaoBanPhim),
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: chieuCaoKhung,
         decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: const BorderRadius.only(
@@ -1211,109 +1264,155 @@ class _KhungChatModalState extends State<_KhungChatModal> {
 void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
   showModalBottomSheet(
     context: contextGoc,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (context) {
       return Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Cài đặt hệ thống',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Icon(Icons.badge_outlined,
-                  color: Theme.of(context).colorScheme.primary),
-              title: const Text('Hồ sơ thông tin'),
-              subtitle: const Text('Cập nhật thẻ điện tử và chuyên ngành'),
-              onTap: () {
-                Navigator.pop(context);
-                Future.delayed(const Duration(milliseconds: 200), () {
-                  if (contextGoc.mounted) {
-                    _hienThiHoSoThongTin(contextGoc, taiKhoan);
-                  }
-                });
-              },
-            ),
-            const Divider(),
-            ValueListenableBuilder<ThemeMode>(
-              valueListenable: themeNotifier,
-              builder: (context, currentMode, child) {
-                final isDark = currentMode == ThemeMode.dark;
-                return SwitchListTile(
-                  title: const Text('Giao diện tối (Dark Mode)'),
-                  secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
-                      color: isDark ? Colors.orange : Colors.blue),
-                  value: isDark,
-                  onChanged: (value) => themeNotifier.value =
-                      value ? ThemeMode.dark : ThemeMode.light,
-                );
-              },
-            ),
-            const Divider(),
-            ValueListenableBuilder<double>(
-              valueListenable: textScaleNotifier,
-              builder: (context, currentScale, child) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0, vertical: 8.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.format_size,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 15),
-                          const Text('Chỉnh cỡ chữ hiển thị',
-                              style: TextStyle(fontSize: 16)),
-                        ],
-                      ),
-                      Slider(
-                        value: currentScale,
-                        min: 0.8,
-                        max: 1.4,
-                        divisions: 6,
-                        label: '${(currentScale * 100).toInt()}%',
-                        activeColor: Theme.of(context).colorScheme.primary,
-                        onChanged: (val) async {
-                          textScaleNotifier.value = val;
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setDouble('app_text_scale', val);
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.lock_reset, color: Colors.green),
-              title: const Text('Đổi mật khẩu'),
-              onTap: () {
-                Navigator.pop(context);
-                Future.delayed(const Duration(milliseconds: 200), () {
-                  if (contextGoc.mounted) {
-                    _hienThiDoiMatKhau(contextGoc, taiKhoan);
-                  }
-                });
-              },
-            ),
-            const Divider(),
-            // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
-            ListTile(
-              leading: const Icon(Icons.logout, color: Colors.redAccent),
-              title: const Text('Đăng xuất',
-                  style: TextStyle(
-                      color: Colors.redAccent, fontWeight: FontWeight.bold)),
-              onTap: () {
-                Navigator.pop(context);
-                dangXuat(contextGoc);
-              },
-            ),
-          ],
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85),
+        padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Cài đặt hệ thống',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Icon(Icons.badge_outlined,
+                    color: Theme.of(context).colorScheme.primary),
+                title: const Text('Hồ sơ thông tin'),
+                subtitle: const Text('Cập nhật thẻ điện tử và chuyên ngành'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Future.delayed(const Duration(milliseconds: 200), () {
+                    if (contextGoc.mounted) {
+                      _hienThiHoSoThongTin(contextGoc, taiKhoan);
+                    }
+                  });
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: themeNotifier,
+                builder: (context, currentMode, child) {
+                  final isDark = currentMode == ThemeMode.dark;
+                  return SwitchListTile(
+                    title: const Text('Giao diện tối (Dark Mode)'),
+                    secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
+                        color: isDark ? Colors.orange : Colors.blue),
+                    value: isDark,
+                    onChanged: (value) => themeNotifier.value =
+                        value ? ThemeMode.dark : ThemeMode.light,
+                  );
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<double>(
+                valueListenable: textScaleNotifier,
+                builder: (context, currentScale, child) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.format_size,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 15),
+                            const Text('Chỉnh cỡ chữ hiển thị',
+                                style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+                        Slider(
+                          value: currentScale,
+                          min: 0.8,
+                          max: 1.4,
+                          divisions: 6,
+                          label: '${(currentScale * 100).toInt()}%',
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          onChanged: (val) async {
+                            textScaleNotifier.value = val;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setDouble('app_text_scale', val);
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<double>(
+                valueListenable: glassBlurNotifier,
+                builder: (context, currentBlur, child) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.blur_on,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 15),
+                            const Text('Hiệu ứng kính mờ',
+                                style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+                        Slider(
+                          value: currentBlur,
+                          min: 0,
+                          max: 30,
+                          divisions: 6,
+                          label: currentBlur.toInt().toString(),
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          onChanged: (val) async {
+                            glassBlurNotifier.value = val;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setDouble('app_glass_blur', val);
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.lock_reset, color: Colors.green),
+                title: const Text('Đổi mật khẩu'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Future.delayed(const Duration(milliseconds: 200), () {
+                    if (contextGoc.mounted) {
+                      _hienThiDoiMatKhau(contextGoc, taiKhoan);
+                    }
+                  });
+                },
+              ),
+              const Divider(),
+              // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.redAccent),
+                title: const Text('Đăng xuất',
+                    style: TextStyle(
+                        color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                onTap: () {
+                  Navigator.pop(context);
+                  dangXuat(contextGoc);
+                },
+              ),
+            ],
+          ),
         ),
       );
     },
@@ -1699,6 +1798,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         _luuMatKhau = true;
         vaiTroDuocChon = prefs.getString('saved_role') ?? 'Sinh viên';
         _taiKhoanController.text = prefs.getString('saved_username') ?? '';
+        _matKhauController.text = prefs.getString('saved_password') ?? '';
       });
     }
   }
@@ -1709,10 +1809,12 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       await prefs.setBool('is_saved_password', true);
       await prefs.setString('saved_username', taiKhoan);
       await prefs.setString('saved_role', vaiTroDuocChon);
+      await prefs.setString('saved_password', matKhau);
     } else {
       await prefs.remove('is_saved_password');
       await prefs.remove('saved_username');
       await prefs.remove('saved_role');
+      await prefs.remove('saved_password');
     }
   }
 
@@ -2397,10 +2499,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                       child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
+                              color: Colors.white.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                  color: Colors.white.withOpacity(0.2))),
+                                  color: Colors.white.withValues(alpha: 0.2))),
                           child: const Icon(Icons.tune_rounded,
                               color: Colors.white, size: 20)),
                     ),
@@ -2421,10 +2523,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                       child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
+                              color: Colors.white.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                  color: Colors.white.withOpacity(0.2))),
+                                  color: Colors.white.withValues(alpha: 0.2))),
                           child: const Icon(Icons.notifications_none_rounded,
                               color: Colors.white, size: 20)),
                     ),
@@ -2460,13 +2562,18 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
             child: Row(
               children: [
                 _buildStatCard(context, Icons.insert_chart_outlined,
-                    '$soNhatKy', 'Nhật ký'),
+                    '$soNhatKy', 'Nhật ký',
+                    screen: const NhatKyThucTapScreen(),
+                    onReturn: _taiDuLieuThucTe),
                 const SizedBox(width: 12),
                 _buildStatCard(context, Icons.task_alt_rounded,
-                    '$checklistXong/$tongChecklist', 'Hoàn thành'),
+                    '$checklistXong/$tongChecklist', 'Hoàn thành',
+                    screen: const ChecklistThucTapScreen(),
+                    onReturn: _taiDuLieuThucTe),
                 const SizedBox(width: 12),
-                _buildStatCard(context, Icons.timer_outlined, soNgayConLai,
-                    'Ngày còn lại'),
+                _buildStatCard(
+                    context, Icons.timer_outlined, soNgayConLai, 'Ngày còn lại',
+                    screen: const LichNopBaoCaoScreen()),
               ],
             ),
           ),
@@ -2583,96 +2690,104 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               right: 16,
               bottom: MediaQuery.of(context).padding.bottom + 8,
               top: 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(35),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
-              child: Container(
-                height: 70,
-                decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withOpacity(0.08)
-                        : Colors.white.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(35),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.5),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0284C7).withOpacity(0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      )
-                    ]),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.folder_open_rounded,
-                          color: _currentTab == 0
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 0),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.account_balance_wallet_outlined,
-                          color: _currentTab == 1
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 1),
-                    ),
-                    GestureDetector(
-                      onTap: () => setState(() => _currentTab = 2),
-                      child: Container(
-                        height: 52,
-                        width: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _currentTab == 2
-                              ? const Color(0xFF0284C7)
-                              : const Color(0xFF0EA5E9).withOpacity(0.7),
-                          border: _currentTab == 2
-                              ? Border.all(
-                                  color: const Color(0xFFD4AF37), width: 2)
-                              : null,
-                          boxShadow: _currentTab == 2
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(0xFF0284C7)
-                                        .withOpacity(0.4),
-                                    blurRadius: 15,
-                                    spreadRadius: 3,
-                                  ),
-                                ]
-                              : null,
+          child: ValueListenableBuilder<double>(
+            valueListenable: glassBlurNotifier,
+            builder: (context, blurValue, child) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(35),
+                child: BackdropFilter(
+                  filter:
+                      ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
+                  child: Container(
+                    height: 70,
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(35),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          width: 1.2,
                         ),
-                        child: const Icon(Icons.home_rounded,
-                            color: Colors.white, size: 26),
-                      ),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                const Color(0xFF0284C7).withValues(alpha: 0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          )
+                        ]),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          icon: Icon(Icons.folder_open_rounded,
+                              color: _currentTab == 0
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 0),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.account_balance_wallet_outlined,
+                              color: _currentTab == 1
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 1),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() => _currentTab = 2),
+                          child: Container(
+                            height: 52,
+                            width: 52,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _currentTab == 2
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFF0EA5E9)
+                                      .withValues(alpha: 0.7),
+                              border: _currentTab == 2
+                                  ? Border.all(
+                                      color: const Color(0xFFD4AF37), width: 2)
+                                  : null,
+                              boxShadow: _currentTab == 2
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFF0284C7)
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 15,
+                                        spreadRadius: 3,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: const Icon(Icons.home_rounded,
+                                color: Colors.white, size: 26),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.edit_document,
+                              color: _currentTab == 3
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 3),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.assignment_outlined,
+                              color: _currentTab == 4
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 4),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Icon(Icons.edit_document,
-                          color: _currentTab == 3
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 3),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.assignment_outlined,
-                          color: _currentTab == 4
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 4),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
         floatingActionButton: _currentTab == 2
@@ -2688,10 +2803,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   }
 
   Widget _buildStatCard(
-      BuildContext context, IconData icon, String value, String sub) {
+      BuildContext context, IconData icon, String value, String sub,
+      {Widget? screen, VoidCallback? onReturn}) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Container(
+    final Widget noiDung = Container(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
@@ -2704,7 +2819,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withOpacity(0.06),
+                      : const Color(0xFF0284C7).withValues(alpha: 0.06),
                   blurRadius: 24,
                   offset: const Offset(0, 8))
             ]),
@@ -2714,11 +2829,11 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     shape: BoxShape.circle,
                     border: Border.all(
-                        color: const Color(0xFFD4AF37).withOpacity(0.6),
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
                         width: 1.4)),
                 child: Icon(icon,
                     color: Theme.of(context).colorScheme.primary, size: 22)),
@@ -2737,6 +2852,24 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                     fontWeight: FontWeight.w600,
                     color: Colors.blueGrey.shade400)),
           ],
+        ));
+
+    if (screen == null) {
+      return Expanded(child: noiDung);
+    }
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () async {
+            await Navigator.push(
+                context, MaterialPageRoute(builder: (context) => screen));
+            if (onReturn != null && mounted) onReturn();
+          },
+          child: noiDung,
         ),
       ),
     );
@@ -2766,7 +2899,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withOpacity(0.05),
+                      : const Color(0xFF0284C7).withValues(alpha: 0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 6))
             ]),
@@ -2777,7 +2910,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 height: 40,
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
@@ -2869,10 +3002,11 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                           child: Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.15),
+                                  color: Colors.white.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                      color: Colors.white.withOpacity(0.2))),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2))),
                               child: const Icon(Icons.tune_rounded,
                                   color: Colors.white, size: 20)))),
                   const SizedBox(width: 10),
@@ -2891,10 +3025,11 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                           child: Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.15),
+                                  color: Colors.white.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                      color: Colors.white.withOpacity(0.2))),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2))),
                               child: const Icon(
                                   Icons.notifications_none_rounded,
                                   color: Colors.white,
@@ -2930,13 +3065,16 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
             child: Row(
               children: [
                 _buildStatCard(context, Icons.hourglass_top_rounded,
-                    '$choDuyet', 'Chờ duyệt'),
+                    '$choDuyet', 'Chờ duyệt',
+                    screen: const DuyetNhatKyScreen()),
                 const SizedBox(width: 12),
                 _buildStatCard(
-                    context, Icons.verified_rounded, '$daDuyet', 'Đã duyệt'),
+                    context, Icons.verified_rounded, '$daDuyet', 'Đã duyệt',
+                    screen: const DuyetNhatKyScreen()),
                 const SizedBox(width: 12),
                 _buildStatCard(context, Icons.folder_copy_outlined,
-                    '${choDuyet + daDuyet}', 'Tổng số'),
+                    '${choDuyet + daDuyet}', 'Tổng số',
+                    screen: const DuyetNhatKyScreen()),
               ],
             ),
           ),
@@ -3045,96 +3183,104 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               right: 16,
               bottom: MediaQuery.of(context).padding.bottom + 8,
               top: 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(35),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
-              child: Container(
-                height: 70,
-                decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withOpacity(0.08)
-                        : Colors.white.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(35),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.5),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0284C7).withOpacity(0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      )
-                    ]),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.library_books_outlined,
-                          color: _currentTab == 0
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 0),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.fact_check_outlined,
-                          color: _currentTab == 1
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 1),
-                    ),
-                    GestureDetector(
-                      onTap: () => setState(() => _currentTab = 2),
-                      child: Container(
-                        height: 52,
-                        width: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _currentTab == 2
-                              ? const Color(0xFF0284C7)
-                              : const Color(0xFF0EA5E9).withOpacity(0.7),
-                          border: _currentTab == 2
-                              ? Border.all(
-                                  color: const Color(0xFFD4AF37), width: 2)
-                              : null,
-                          boxShadow: _currentTab == 2
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(0xFF0284C7)
-                                        .withOpacity(0.4),
-                                    blurRadius: 15,
-                                    spreadRadius: 3,
-                                  ),
-                                ]
-                              : null,
+          child: ValueListenableBuilder<double>(
+            valueListenable: glassBlurNotifier,
+            builder: (context, blurValue, child) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(35),
+                child: BackdropFilter(
+                  filter:
+                      ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
+                  child: Container(
+                    height: 70,
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(35),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          width: 1.2,
                         ),
-                        child: const Icon(Icons.dashboard_rounded,
-                            color: Colors.white, size: 26),
-                      ),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                const Color(0xFF0284C7).withValues(alpha: 0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          )
+                        ]),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          icon: Icon(Icons.library_books_outlined,
+                              color: _currentTab == 0
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 0),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.fact_check_outlined,
+                              color: _currentTab == 1
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 1),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() => _currentTab = 2),
+                          child: Container(
+                            height: 52,
+                            width: 52,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _currentTab == 2
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFF0EA5E9)
+                                      .withValues(alpha: 0.7),
+                              border: _currentTab == 2
+                                  ? Border.all(
+                                      color: const Color(0xFFD4AF37), width: 2)
+                                  : null,
+                              boxShadow: _currentTab == 2
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFF0284C7)
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 15,
+                                        spreadRadius: 3,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: const Icon(Icons.dashboard_rounded,
+                                color: Colors.white, size: 26),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.folder_shared_outlined,
+                              color: _currentTab == 3
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 3),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.calendar_month_outlined,
+                              color: _currentTab == 4
+                                  ? const Color(0xFF0284C7)
+                                  : Colors.blueGrey.shade300,
+                              size: 26),
+                          onPressed: () => setState(() => _currentTab = 4),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Icon(Icons.folder_shared_outlined,
-                          color: _currentTab == 3
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 3),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.calendar_month_outlined,
-                          color: _currentTab == 4
-                              ? const Color(0xFF0284C7)
-                              : Colors.blueGrey.shade300,
-                          size: 26),
-                      onPressed: () => setState(() => _currentTab = 4),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -3142,10 +3288,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
   }
 
   Widget _buildStatCard(
-      BuildContext context, IconData icon, String value, String sub) {
+      BuildContext context, IconData icon, String value, String sub,
+      {Widget? screen}) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Container(
+    final Widget noiDung = Container(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
@@ -3158,7 +3304,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withOpacity(0.06),
+                      : const Color(0xFF0284C7).withValues(alpha: 0.06),
                   blurRadius: 24,
                   offset: const Offset(0, 8))
             ]),
@@ -3168,11 +3314,11 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     shape: BoxShape.circle,
                     border: Border.all(
-                        color: const Color(0xFFD4AF37).withOpacity(0.6),
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
                         width: 1.4)),
                 child: Icon(icon,
                     color: Theme.of(context).colorScheme.primary, size: 22)),
@@ -3191,6 +3337,24 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                     fontWeight: FontWeight.w600,
                     color: Colors.blueGrey.shade400)),
           ],
+        ));
+
+    if (screen == null) {
+      return Expanded(child: noiDung);
+    }
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () async {
+            await Navigator.push(
+                context, MaterialPageRoute(builder: (_) => screen));
+            _taiDuLieu();
+          },
+          child: noiDung,
         ),
       ),
     );
@@ -3219,7 +3383,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withOpacity(0.05),
+                      : const Color(0xFF0284C7).withValues(alpha: 0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 6))
             ]),
@@ -3230,7 +3394,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 height: 40,
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withOpacity(0.3)
+                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
@@ -3618,9 +3782,11 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                   onPressed: widget.onQuayLai)
               : null,
           title: const Text('Hệ thống Tài khoản',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          backgroundColor: const Color(0xFF4CAF50)),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16)),
+          backgroundColor: Theme.of(context).colorScheme.primary),
       body: Container(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: FutureBuilder<List<LoaiTaiKhoan>>(
@@ -3652,10 +3818,10 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                   child: ExpansionTile(
                     initiallyExpanded: index == 0,
                     title: Text(loai.tenLoai,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
-                            color: Color(0xFF4CAF50))),
+                            color: Theme.of(context).colorScheme.primary)),
                     children: loai.danhSachTaiKhoan
                         .map((tk) => _buildTaiKhoanNode(tk))
                         .toList(),
@@ -3745,7 +3911,7 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
     };
 
     setState(() {
-      DataBaseGiaLap.nhatKyChung.add(dataMoi);
+      DataBaseGiaLap.nhatKyChung.insert(0, dataMoi);
       _noiDungController.clear();
       _chungTuController.clear();
     });
@@ -4372,7 +4538,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                       'hinhAnhLocalPath': hinhAnhLocalPath ?? ''
                                     };
                                     setState(() => DataBaseGiaLap.bieuMauChungTu
-                                        .add(dataMoi));
+                                        .insert(0, dataMoi));
                                     DataBaseGiaLap.luuVaoBoNho();
                                     SyncService.themVaoHangDoi(
                                         'INSERT_BIEU_MAU', dataMoi);
@@ -4714,7 +4880,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                                         };
                                         setState(() => DataBaseGiaLap
                                             .nganHangBaiTap
-                                            .add(dataMoi));
+                                            .insert(0, dataMoi));
                                         DataBaseGiaLap.luuVaoBoNho();
                                         SyncService.themVaoHangDoi(
                                             'INSERT_BAI_TAP', dataMoi);
@@ -5006,7 +5172,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                         };
                                         setState(() => DataBaseGiaLap
                                             .camNangThucTap
-                                            .add(dataMoi));
+                                            .insert(0, dataMoi));
                                         DataBaseGiaLap.luuVaoBoNho();
                                         SyncService.themVaoHangDoi(
                                             'INSERT_CAM_NANG', dataMoi);
@@ -5478,9 +5644,23 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
 // ==========================================
 // 11. MÀN HÌNH XEM BIỂU MẪU (SINH VIÊN)
 // ==========================================
-class BieuMauChungTuSVScreen extends StatelessWidget {
+class BieuMauChungTuSVScreen extends StatefulWidget {
   final VoidCallback? onQuayLai;
   const BieuMauChungTuSVScreen({super.key, this.onQuayLai});
+
+  @override
+  State<BieuMauChungTuSVScreen> createState() => _BieuMauChungTuSVScreenState();
+}
+
+class _BieuMauChungTuSVScreenState extends State<BieuMauChungTuSVScreen> {
+  final _searchController = TextEditingController();
+  String _tuKhoaTimKiem = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _xemTrucTiep(BuildContext context, String url) async {
     final linkDaXuLy = BoXuLyLink.phanTichLinkDrive(url);
@@ -5510,158 +5690,231 @@ class BieuMauChungTuSVScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String tuKhoa = _tuKhoaTimKiem.trim().toLowerCase();
+    final danhSachLoc = tuKhoa.isEmpty
+        ? DataBaseGiaLap.bieuMauChungTu
+        : DataBaseGiaLap.bieuMauChungTu.where((bm) {
+            final ten = (bm['tenBieuMau'] ?? '').toString().toLowerCase();
+            final moTa = (bm['moTa'] ?? '').toString().toLowerCase();
+            return ten.contains(tuKhoa) || moTa.contains(tuKhoa);
+          }).toList();
+
     return Scaffold(
       appBar: AppBar(
-          leading: onQuayLai != null
+          leading: widget.onQuayLai != null
               ? IconButton(
                   icon: const Icon(Icons.arrow_back, color: Colors.white),
-                  onPressed: onQuayLai)
+                  onPressed: widget.onQuayLai)
               : null,
           title: const Text('Biểu mẫu & Chứng từ',
               style: TextStyle(color: Colors.white, fontSize: 16))),
-      body: DataBaseGiaLap.bieuMauChungTu.isEmpty
-          ? const Center(
-              child: Text('Hệ thống chưa cập nhật biểu mẫu nào.',
-                  style: TextStyle(color: Colors.grey)))
-          : ListView.builder(
-              padding: const EdgeInsets.all(15),
-              itemCount: DataBaseGiaLap.bieuMauChungTu.length,
-              itemBuilder: (context, index) {
-                final bm = DataBaseGiaLap.bieuMauChungTu[index];
-                final bool coLink = bm['linkWord'] != null &&
-                    bm['linkWord'].toString().isNotEmpty;
-                final bool coAnh = bm['hinhAnhLocalPath'] != null &&
-                    bm['hinhAnhLocalPath'].toString().isNotEmpty;
-
-                return Card(
-                  color: Theme.of(context).cardColor,
-                  margin: const EdgeInsets.only(bottom: 15),
-                  elevation: 3,
-                  shadowColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
-                      : Colors.black26,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: BorderSide(
-                          color: Colors.blue.withValues(alpha: 0.3))),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(15),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(children: [
-                              const Icon(Icons.description,
-                                  color: Colors.blue, size: 24),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                  child: Text(bm['tenBieuMau'] ?? '',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: Colors.blueAccent)))
-                            ]),
-                            const Divider(),
-                            if (bm['moTa'] != null &&
-                                bm['moTa'].toString().isNotEmpty) ...[
-                              Text(bm['moTa'] ?? '',
-                                  style: const TextStyle(fontSize: 14)),
-                              const SizedBox(height: 10)
-                            ],
-                            Text('Cập nhật: ${bm['ngayCapNhat']}',
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
-                            if (!coLink && !coAnh)
-                              Container(
-                                margin: const EdgeInsets.only(top: 15),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                    color: Colors.orange.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                        color: Colors.orange
-                                            .withValues(alpha: 0.3))),
-                                child: const Row(children: [
-                                  Icon(Icons.warning_amber_rounded,
-                                      color: Colors.orange, size: 20),
-                                  SizedBox(width: 8),
-                                  Expanded(
-                                      child: Text(
-                                          'Giảng viên chưa đính kèm file tài liệu hay hình ảnh cho biểu mẫu này.',
-                                          style: TextStyle(
-                                              color: Colors.orange,
-                                              fontSize: 13,
-                                              fontStyle: FontStyle.italic)))
-                                ]),
-                              ),
-                            if (coLink)
-                              Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                          horizontal: 15, vertical: 5)
-                                      .copyWith(top: 15),
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: OutlinedButton.icon(
-                                            onPressed: () => _xemTrucTiep(
-                                                context, bm['linkWord']!),
-                                            icon: const Icon(Icons.public,
-                                                color: Colors.blue, size: 18),
-                                            label: const Text('Mở Link Web',
-                                                style: TextStyle(
-                                                    color: Colors.blue)),
-                                            style: OutlinedButton.styleFrom(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 12)))),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                        child: ElevatedButton.icon(
-                                            onPressed: () => _taiThangVeMay(
-                                                context, bm['linkWord']!),
-                                            icon: const Icon(Icons.download,
-                                                color: Colors.white, size: 18),
-                                            label: const Text('Tải file',
-                                                style: TextStyle(
-                                                    color: Colors.white)),
-                                            style: ElevatedButton.styleFrom(
-                                                backgroundColor:
-                                                    Theme.of(context)
-                                                        .colorScheme
-                                                        .primary,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 12)))),
-                                  ])),
-                          ],
-                        ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(15, 15, 15, 5),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) => setState(() => _tuKhoaTimKiem = val),
+              decoration: InputDecoration(
+                hintText: 'Tìm biểu mẫu theo tên hoặc mô tả...',
+                prefixIcon: const Icon(Icons.search, color: Colors.blue),
+                suffixIcon: _tuKhoaTimKiem.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear, color: Colors.grey),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _tuKhoaTimKiem = '');
+                        },
                       ),
-                      if (coAnh)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(15, 5, 15, 15),
-                          child: ElevatedButton.icon(
-                            onPressed: () => moAnhBieuMauPhongTo(
-                                context, bm['hinhAnhLocalPath']!),
-                            icon: const Icon(Icons.image_search,
-                                color: Colors.white),
-                            label: const Text('Xem ảnh Biểu mẫu (Offline)',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold)),
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF37474F),
-                                elevation: 2,
-                                minimumSize: const Size(double.infinity, 45),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10))),
-                          ),
-                        )
-                    ],
-                  ),
-                );
-              },
+                filled: true,
+                fillColor: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF232838)
+                    : Colors.grey.shade100,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide.none),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
             ),
+          ),
+          Expanded(
+            child: DataBaseGiaLap.bieuMauChungTu.isEmpty
+                ? const Center(
+                    child: Text('Hệ thống chưa cập nhật biểu mẫu nào.',
+                        style: TextStyle(color: Colors.grey)))
+                : danhSachLoc.isEmpty
+                    ? const Center(
+                        child: Text('Không tìm thấy biểu mẫu phù hợp.',
+                            style: TextStyle(color: Colors.grey)))
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(15, 5, 15, 15),
+                        itemCount: danhSachLoc.length,
+                        itemBuilder: (context, index) {
+                          final bm = danhSachLoc[index];
+                          final bool coLink = bm['linkWord'] != null &&
+                              bm['linkWord'].toString().isNotEmpty;
+                          final bool coAnh = bm['hinhAnhLocalPath'] != null &&
+                              bm['hinhAnhLocalPath'].toString().isNotEmpty;
+
+                          return Card(
+                            color: Theme.of(context).cardColor,
+                            margin: const EdgeInsets.only(bottom: 15),
+                            elevation: 3,
+                            shadowColor: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                                : Colors.black26,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                side: BorderSide(
+                                    color: Colors.blue.withValues(alpha: 0.3))),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(15),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        sttBadge(index + 1),
+                                        const SizedBox(width: 8),
+                                        const Icon(Icons.description,
+                                            color: Colors.blue, size: 24),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                            child: Text(bm['tenBieuMau'] ?? '',
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 16,
+                                                    color: Colors.blueAccent)))
+                                      ]),
+                                      const Divider(),
+                                      if (bm['moTa'] != null &&
+                                          bm['moTa'].toString().isNotEmpty) ...[
+                                        Text(bm['moTa'] ?? '',
+                                            style:
+                                                const TextStyle(fontSize: 14)),
+                                        const SizedBox(height: 10)
+                                      ],
+                                      Text('Cập nhật: ${bm['ngayCapNhat']}',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.grey)),
+                                      if (!coLink && !coAnh)
+                                        Container(
+                                          margin:
+                                              const EdgeInsets.only(top: 15),
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                              color: Colors.orange
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                  color: Colors.orange
+                                                      .withValues(alpha: 0.3))),
+                                          child: const Row(children: [
+                                            Icon(Icons.warning_amber_rounded,
+                                                color: Colors.orange, size: 20),
+                                            SizedBox(width: 8),
+                                            Expanded(
+                                                child: Text(
+                                                    'Giảng viên chưa đính kèm file tài liệu hay hình ảnh cho biểu mẫu này.',
+                                                    style: TextStyle(
+                                                        color: Colors.orange,
+                                                        fontSize: 13,
+                                                        fontStyle:
+                                                            FontStyle.italic)))
+                                          ]),
+                                        ),
+                                      if (coLink)
+                                        Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                    horizontal: 15, vertical: 5)
+                                                .copyWith(top: 15),
+                                            child: Row(children: [
+                                              Expanded(
+                                                  child: OutlinedButton.icon(
+                                                      onPressed: () =>
+                                                          _xemTrucTiep(context,
+                                                              bm['linkWord']!),
+                                                      icon: const Icon(
+                                                          Icons.public,
+                                                          color: Colors.blue,
+                                                          size: 18),
+                                                      label: const Text(
+                                                          'Mở Link Web',
+                                                          style: TextStyle(
+                                                              color:
+                                                                  Colors.blue)),
+                                                      style: OutlinedButton.styleFrom(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                  vertical:
+                                                                      12)))),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                  child: ElevatedButton.icon(
+                                                      onPressed: () =>
+                                                          _taiThangVeMay(
+                                                              context,
+                                                              bm['linkWord']!),
+                                                      icon: const Icon(
+                                                          Icons.download,
+                                                          color: Colors.white,
+                                                          size: 18),
+                                                      label: const Text('Tải file',
+                                                          style: TextStyle(
+                                                              color: Colors
+                                                                  .white)),
+                                                      style: ElevatedButton.styleFrom(
+                                                          backgroundColor:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .primary,
+                                                          padding: const EdgeInsets.symmetric(
+                                                              vertical: 12)))),
+                                            ])),
+                                    ],
+                                  ),
+                                ),
+                                if (coAnh)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        15, 5, 15, 15),
+                                    child: ElevatedButton.icon(
+                                      onPressed: () => moAnhBieuMauPhongTo(
+                                          context, bm['hinhAnhLocalPath']!),
+                                      icon: const Icon(Icons.image_search,
+                                          color: Colors.white),
+                                      label: const Text(
+                                          'Xem ảnh Biểu mẫu (Offline)',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold)),
+                                      style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF37474F),
+                                          elevation: 2,
+                                          minimumSize:
+                                              const Size(double.infinity, 45),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10))),
+                                    ),
+                                  )
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -5711,6 +5964,8 @@ class BaiTapDinhKhoanSVScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(children: [
+                                  sttBadge(index + 1),
+                                  const SizedBox(width: 8),
                                   const Icon(Icons.star,
                                       color: Colors.orange, size: 20),
                                   const SizedBox(width: 8),
