@@ -12,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 // ==========================================
 // BIẾN QUẢN LÝ TRẠNG THÁI GIAO DIỆN SÁNG / TỐI
@@ -26,8 +28,33 @@ final ValueNotifier<double> glassBlurNotifier = ValueNotifier(20.0);
 const String supabaseUrl = 'https://ocuqykkbohdkvbndutlc.supabase.co';
 const String supabaseAnonKey = 'sb_publishable_RLF8h5Srl4M_qc_kkkJaKQ_QZkNanBL';
 
+// ==========================================
+// KÉT SẮT BẢO MẬT (SECURE STORAGE)
+// ==========================================
+// Bọc flutter_secure_storage để lưu các dữ liệu NHẠY CẢM: mật khẩu đã lưu
+// (chức năng "Nhớ mật khẩu"), mật khẩu đã băm + salt dùng cho đăng nhập
+// offline. Dữ liệu được mã hoá AES, lưu trong Android Keystore / iOS
+// Keychain — KHÔNG đọc được bằng cách trích xuất file như SharedPreferences.
+class KetSatBaoMat {
+  static const FlutterSecureStorage _kho = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  static Future<void> luu(String key, String value) =>
+      _kho.write(key: key, value: value);
+
+  static Future<String?> doc(String key) => _kho.read(key: key);
+
+  static Future<void> xoa(String key) => _kho.delete(key: key);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // KHỞI TẠO HIVE (CƠ SỞ DỮ LIỆU CỤC BỘ TỐC ĐỘ CAO)
+  await Hive.initFlutter();
+  await DataBaseGiaLap.moCacHop();
+  await SyncService.moHopHangDoi();
 
   // KHỞI TẠO SUPABASE
   try {
@@ -262,6 +289,56 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
 }
 
 // ==========================================
+// TẢI ẢNH LÊN SUPABASE STORAGE (ĐÁM MÂY)
+// ==========================================
+// Bucket lưu ảnh biểu mẫu / minh chứng dùng chung, phải được tạo sẵn
+// trên Supabase Dashboard (Storage > New bucket), đặt Public để lấy
+// được link ảnh trực tiếp (getPublicUrl).
+const String _bucketAnhDinhKem = 'bieu-mau-anh';
+
+// Tải một tệp ảnh cục bộ lên Supabase Storage và trả về URL công khai.
+// Trả về null nếu không có mạng hoặc xảy ra lỗi (caller nên xử lý fallback
+// bằng cách giữ lại đường dẫn local để không mất trải nghiệm người dùng).
+Future<String?> taiAnhLenSupabaseStorage(
+    String duongDanLocal, String tienTo) async {
+  try {
+    final file = File(duongDanLocal);
+    if (!await file.exists()) return null;
+
+    final connectivityResult = await Connectivity().checkConnectivity();
+    final coMang = connectivityResult.any((r) => r != ConnectivityResult.none);
+    if (!coMang) return null;
+
+    final tenTep = '${tienTo}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final client = Supabase.instance.client;
+    await client.storage.from(_bucketAnhDinhKem).upload(
+          tenTep,
+          file,
+          fileOptions:
+              const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        );
+    return client.storage.from(_bucketAnhDinhKem).getPublicUrl(tenTep);
+  } catch (e) {
+    debugPrint('Lỗi tải ảnh lên Supabase Storage: $e');
+    return null;
+  }
+}
+
+// Xoá một tệp trên Supabase Storage dựa theo URL công khai của nó.
+// Bỏ qua an toàn nếu chuỗi truyền vào không phải URL trên bucket này.
+Future<void> xoaAnhTrenSupabaseStorage(String? urlAnh) async {
+  if (urlAnh == null || !urlAnh.contains('/$_bucketAnhDinhKem/')) return;
+  try {
+    final tenTep = urlAnh.split('/$_bucketAnhDinhKem/').last;
+    await Supabase.instance.client.storage
+        .from(_bucketAnhDinhKem)
+        .remove([tenTep]);
+  } catch (e) {
+    debugPrint('Lỗi xoá ảnh trên Supabase Storage: $e');
+  }
+}
+
+// ==========================================
 // BỘ MÁY ĐỒNG BỘ NGOẠI TUYẾN (OFFLINE-FIRST)
 // ==========================================
 class SyncService {
@@ -285,10 +362,47 @@ class SyncService {
     ds.sort((a, b) => _thoiGianTuId(a['id']).compareTo(_thoiGianTuId(b['id'])));
   }
 
+  // Hộp Hive lưu hàng đợi đồng bộ — mỗi sự kiện là MỘT entry (khoá =
+  // id_su_kien). Trước đây cả hàng đợi được encode/decode thành 1 chuỗi
+  // JSON và ghi lại toàn bộ mỗi khi có 1 hành động mới — với hàng trăm sự
+  // kiện tồn đọng lúc offline, việc này rất chậm. Giờ chỉ thêm/xoá đúng 1
+  // entry mỗi lần, không đụng tới các sự kiện còn lại.
+  static const String _tenHopHangDoi = 'hop_hang_doi_dong_bo';
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
   static bool _dangDongBo = false;
   static Future<void> _khoaHangDoi = Future.value();
+
+  static Future<void> moHopHangDoi() async {
+    await Hive.openBox(_tenHopHangDoi);
+    await _diChuyenHangDoiTuSharedPreferencesNeuCan();
+  }
+
+  // Di chuyển hàng đợi cũ (nếu còn) từ SharedPreferences sang Hive — chỉ
+  // chạy một lần duy nhất cho mỗi máy, không làm mất các sự kiện đang chờ
+  // đồng bộ khi người dùng cập nhật app.
+  static Future<void> _diChuyenHangDoiTuSharedPreferencesNeuCan() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('da_di_chuyen_hang_doi_sang_hive') == true) return;
+
+    final String? queueJsonCu = prefs.getString(_queueKey);
+    if (queueJsonCu != null && queueJsonCu.isNotEmpty) {
+      try {
+        final List<dynamic> queueCu = json.decode(queueJsonCu);
+        final box = Hive.box(_tenHopHangDoi);
+        if (box.isEmpty) {
+          for (final item in queueCu) {
+            final id = item['id_su_kien']?.toString();
+            if (id != null) await box.put(id, item);
+          }
+        }
+      } catch (e) {
+        debugPrint('Lỗi di chuyển hàng đợi đồng bộ cũ sang Hive: $e');
+      }
+    }
+    await prefs.setBool('da_di_chuyen_hang_doi_sang_hive', true);
+    await prefs.remove(_queueKey);
+  }
 
   static Future<T> _chayTuanTu<T>(Future<T> Function() congViec) {
     final ketQua = _khoaHangDoi.then((_) => congViec());
@@ -320,19 +434,14 @@ class SyncService {
   static Future<void> themVaoHangDoi(
       String action, Map<String, dynamic> data) async {
     await _chayTuanTu(() async {
-      final prefs = await SharedPreferences.getInstance();
-      final String queueJson = prefs.getString(_queueKey) ?? '[]';
-      List<dynamic> queue = json.decode(queueJson);
-
+      final box = Hive.box(_tenHopHangDoi);
       final newItem = {
         'id_su_kien': taoIdDuyNhat('sk'),
         'action': action,
         'data': data,
         'thoi_gian_tao': DateTime.now().toIso8601String(),
       };
-
-      queue.add(newItem);
-      await prefs.setString(_queueKey, json.encode(queue));
+      await box.put(newItem['id_su_kien'], newItem);
     });
     dongBoLenMay();
   }
@@ -345,16 +454,14 @@ class SyncService {
             connectivityResult.any((r) => r != ConnectivityResult.none);
         if (!coMang) return;
 
-        final prefs = await SharedPreferences.getInstance();
-        final String queueJson = prefs.getString(_queueKey) ?? '[]';
-        List<dynamic> queue = json.decode(queueJson);
+        final box = Hive.box(_tenHopHangDoi);
+        if (box.isEmpty) return;
 
-        if (queue.isEmpty) return;
-
-        List<String> dsThanhCong = [];
+        List<dynamic> dsThanhCong = [];
         final client = Supabase.instance.client;
 
-        for (var item in queue) {
+        for (final key in box.keys.toList()) {
+          final item = Map<String, dynamic>.from(box.get(key) as Map);
           try {
             final action = item['action'];
             final data = item['data'];
@@ -401,14 +508,15 @@ class SyncService {
               await client.from('he_thong_tai_khoan').upsert(
                   {'id': 'httk_chinh', 'duLieuJson': data['duLieuJson']});
             }
-            dsThanhCong.add(item['id_su_kien']);
+            dsThanhCong.add(key);
           } catch (e) {
             debugPrint('Lỗi đẩy item lên Supabase: $e');
           }
         }
 
-        queue.removeWhere((item) => dsThanhCong.contains(item['id_su_kien']));
-        await prefs.setString(_queueKey, json.encode(queue));
+        for (final key in dsThanhCong) {
+          await box.delete(key);
+        }
       } catch (e) {
         debugPrint('Lỗi tiến trình đồng bộ: $e');
       }
@@ -420,9 +528,9 @@ class SyncService {
     List<Map<String, dynamic>> dsCucBoHienTai, {
     bool moiNhatLenDau = true,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final String queueJson = prefs.getString(_queueKey) ?? '[]';
-    final List<dynamic> queue = json.decode(queueJson);
+    final box = Hive.box(_tenHopHangDoi);
+    final List<Map<String, dynamic>> queue =
+        box.values.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
     final Map<String, Map<String, dynamic>> gopTheoId = {};
     for (final item in dsTuMay) {
@@ -543,58 +651,107 @@ class DataBaseGiaLap {
   static List<Map<String, dynamic>> heThongTaiKhoan = [];
   static List<Map<String, dynamic>> tienDoThucTap = [];
 
-  static Future<void> dongBoTuBoNho() async {
+  // Tên các hộp (box) Hive — mỗi loại dữ liệu một hộp riêng, mỗi bản ghi
+  // là MỘT entry trong hộp (khoá = id của bản ghi). Nhờ vậy khi có 1 bản ghi
+  // thay đổi, chỉ hộp đó được ghi lại — không phải encode/decode lại toàn bộ
+  // JSON của cả 6 danh mục như khi dùng SharedPreferences trước đây.
+  static const _tenHopBaiTap = 'hop_bai_tap';
+  static const _tenHopBieuMau = 'hop_bieu_mau';
+  static const _tenHopNhatKy = 'hop_nhat_ky';
+  static const _tenHopCamNang = 'hop_cam_nang';
+  static const _tenHopTienDo = 'hop_tien_do';
+  static const _tenHopHeThongTK = 'hop_he_thong_tk';
+
+  static Future<void> moCacHop() async {
+    await Hive.openBox(_tenHopBaiTap);
+    await Hive.openBox(_tenHopBieuMau);
+    await Hive.openBox(_tenHopNhatKy);
+    await Hive.openBox(_tenHopCamNang);
+    await Hive.openBox(_tenHopTienDo);
+    await Hive.openBox(_tenHopHeThongTK);
+  }
+
+  static Map<String, dynamic> _chuanHoa(dynamic item) =>
+      Map<String, dynamic>.from(item as Map);
+
+  static List<Map<String, dynamic>> _docHop(String tenHop) {
+    final box = Hive.box(tenHop);
+    return box.values.map((e) => _chuanHoa(e)).toList();
+  }
+
+  // Ghi đè toàn bộ nội dung một hộp bằng danh sách hiện tại trong bộ nhớ,
+  // dùng id của từng bản ghi làm khoá để có thể upsert/xoá đúng phần tử.
+  static Future<void> _ghiHop(
+      String tenHop, List<Map<String, dynamic>> danhSach) async {
+    final box = Hive.box(tenHop);
+    await box.clear();
+    final Map<String, Map<String, dynamic>> theoId = {};
+    for (var i = 0; i < danhSach.length; i++) {
+      final item = danhSach[i];
+      final id = item['id']?.toString() ?? 'i$i';
+      theoId[id] = item;
+    }
+    await box.putAll(theoId);
+  }
+
+  // Di chuyển dữ liệu cũ còn nằm trong SharedPreferences (bản trước khi
+  // chuyển sang Hive) sang Hive, chỉ chạy MỘT LẦN DUY NHẤT cho mỗi máy.
+  static Future<void> _diChuyenTuSharedPreferencesNeuCan() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('da_di_chuyen_sang_hive') == true) return;
 
-    final String? btLuu = prefs.getString('kho_bai_tap');
-    if (btLuu != null && btLuu.isNotEmpty) {
-      try {
-        nganHangBaiTap = List<Map<String, dynamic>>.from(json.decode(btLuu));
-      } catch (e) {}
-    }
-
-    final String? bmLuu = prefs.getString('kho_bieu_mau');
-    if (bmLuu != null && bmLuu.isNotEmpty) {
-      try {
-        bieuMauChungTu = List<Map<String, dynamic>>.from(json.decode(bmLuu));
-      } catch (e) {}
-    }
-
-    final String? duLieuDaLuu = prefs.getString('kho_nhat_ky_chung');
-    if (duLieuDaLuu != null && duLieuDaLuu.isNotEmpty) {
-      try {
-        nhatKyChung = List<Map<String, dynamic>>.from(json.decode(duLieuDaLuu));
-      } catch (e) {}
-    }
-
-    final String? cnLuu = prefs.getString('kho_cam_nang');
-    if (cnLuu != null && cnLuu.isNotEmpty) {
-      try {
-        camNangThucTap = List<Map<String, dynamic>>.from(json.decode(cnLuu));
-      } catch (e) {}
-    }
-
-    final String? tdLuu = prefs.getString('kho_tien_do');
-    if (tdLuu != null && tdLuu.isNotEmpty) {
-      try {
-        tienDoThucTap = List<Map<String, dynamic>>.from(json.decode(tdLuu));
-      } catch (e) {}
-    }
-
-    final String? tkLuu = prefs.getString('kho_he_thong_tk');
-    if (tkLuu != null && tkLuu.isNotEmpty) {
-      try {
-        heThongTaiKhoan = List<Map<String, dynamic>>.from(json.decode(tkLuu));
-      } catch (e) {
-        prefs.remove('kho_he_thong_tk');
+    void diChuyen(String key, String tenHop) {
+      final String? daLuu = prefs.getString(key);
+      if (daLuu != null && daLuu.isNotEmpty) {
+        try {
+          final ds = List<Map<String, dynamic>>.from(json.decode(daLuu));
+          final box = Hive.box(tenHop);
+          if (box.isEmpty) {
+            for (var i = 0; i < ds.length; i++) {
+              final id = ds[i]['id']?.toString() ?? 'i$i';
+              box.put(id, ds[i]);
+            }
+          }
+        } catch (e) {
+          debugPrint('Lỗi di chuyển dữ liệu cũ ($key) sang Hive: $e');
+        }
       }
     }
+
+    diChuyen('kho_bai_tap', _tenHopBaiTap);
+    diChuyen('kho_bieu_mau', _tenHopBieuMau);
+    diChuyen('kho_nhat_ky_chung', _tenHopNhatKy);
+    diChuyen('kho_cam_nang', _tenHopCamNang);
+    diChuyen('kho_tien_do', _tenHopTienDo);
+    diChuyen('kho_he_thong_tk', _tenHopHeThongTK);
+
+    await prefs.setBool('da_di_chuyen_sang_hive', true);
+    // Dọn rác dữ liệu cũ sau khi đã chắc chắn chuyển thành công.
+    await prefs.remove('kho_bai_tap');
+    await prefs.remove('kho_bieu_mau');
+    await prefs.remove('kho_nhat_ky_chung');
+    await prefs.remove('kho_cam_nang');
+    await prefs.remove('kho_tien_do');
+    await prefs.remove('kho_he_thong_tk');
+  }
+
+  static Future<void> dongBoTuBoNho() async {
+    await _diChuyenTuSharedPreferencesNeuCan();
+
+    nganHangBaiTap = _docHop(_tenHopBaiTap);
+    bieuMauChungTu = _docHop(_tenHopBieuMau);
+    nhatKyChung = _docHop(_tenHopNhatKy);
+    camNangThucTap = _docHop(_tenHopCamNang);
+    tienDoThucTap = _docHop(_tenHopTienDo);
+    heThongTaiKhoan = _docHop(_tenHopHeThongTK);
+
     if (heThongTaiKhoan.isEmpty) {
       try {
         final String response =
             await rootBundle.loadString('assets/data/HTTK_JSON.json');
         heThongTaiKhoan = List<Map<String, dynamic>>.from(
             json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
       } catch (e) {
         heThongTaiKhoan = [];
       }
@@ -610,14 +767,37 @@ class DataBaseGiaLap {
     SyncService.sapXepCuNhatLenDau(tienDoThucTap);
   }
 
-  static Future<void> luuVaoBoNho() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('kho_bai_tap', json.encode(nganHangBaiTap));
-    await prefs.setString('kho_bieu_mau', json.encode(bieuMauChungTu));
-    await prefs.setString('kho_nhat_ky_chung', json.encode(nhatKyChung));
-    await prefs.setString('kho_cam_nang', json.encode(camNangThucTap));
-    await prefs.setString('kho_tien_do', json.encode(tienDoThucTap));
-    await prefs.setString('kho_he_thong_tk', json.encode(heThongTaiKhoan));
+  // [chiMuc] cho biết CHỈ danh mục nào vừa thay đổi, để chỉ hộp Hive tương
+  // ứng được ghi lại (nhanh hơn nhiều). Không truyền gì (null) = ghi lại
+  // toàn bộ 6 hộp — dùng khi vừa kéo dữ liệu tổng từ máy chủ về.
+  static Future<void> luuVaoBoNho([String? chiMuc]) async {
+    switch (chiMuc) {
+      case 'bai_tap':
+        await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        return;
+      case 'bieu_mau':
+        await _ghiHop(_tenHopBieuMau, bieuMauChungTu);
+        return;
+      case 'nhat_ky':
+        await _ghiHop(_tenHopNhatKy, nhatKyChung);
+        return;
+      case 'cam_nang':
+        await _ghiHop(_tenHopCamNang, camNangThucTap);
+        return;
+      case 'tien_do':
+        await _ghiHop(_tenHopTienDo, tienDoThucTap);
+        return;
+      case 'he_thong_tk':
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        return;
+      default:
+        await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        await _ghiHop(_tenHopBieuMau, bieuMauChungTu);
+        await _ghiHop(_tenHopNhatKy, nhatKyChung);
+        await _ghiHop(_tenHopCamNang, camNangThucTap);
+        await _ghiHop(_tenHopTienDo, tienDoThucTap);
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+    }
   }
 }
 
@@ -652,7 +832,37 @@ Widget widgetAnhBieuMau(String duongDan,
   if (duongDan.startsWith('assets/')) {
     return Image.asset(duongDan, fit: fit, width: width, height: height);
   }
-  return Image.file(File(duongDan), fit: fit, width: width, height: height);
+  if (duongDan.startsWith('http://') || duongDan.startsWith('https://')) {
+    return Image.network(
+      duongDan,
+      fit: fit,
+      width: width,
+      height: height,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return Container(
+            color: Colors.grey.shade200,
+            width: width,
+            height: height,
+            child:
+                const Center(child: CircularProgressIndicator(strokeWidth: 2)));
+      },
+      errorBuilder: (context, error, stack) => Container(
+          color: Colors.grey.shade200,
+          width: width,
+          height: height,
+          child: const Icon(Icons.broken_image, color: Colors.grey)),
+    );
+  }
+  return Image.file(File(duongDan),
+      fit: fit,
+      width: width,
+      height: height,
+      errorBuilder: (context, error, stack) => Container(
+          color: Colors.grey.shade200,
+          width: width,
+          height: height,
+          child: const Icon(Icons.broken_image, color: Colors.grey)));
 }
 
 void moAnhBieuMauPhongTo(BuildContext context, String duongDan) {
@@ -1702,8 +1912,8 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
               backgroundColor: Theme.of(ctx).colorScheme.primary),
           onPressed: () async {
             final prefs = await SharedPreferences.getInstance();
-            final mkDaHash = prefs.getString('mat_khau_cua_$taiKhoan');
-            final saltDaLuu = prefs.getString('salt_cua_$taiKhoan');
+            final mkDaHash = await KetSatBaoMat.doc('mat_khau_cua_$taiKhoan');
+            final saltDaLuu = await KetSatBaoMat.doc('salt_cua_$taiKhoan');
             final String mkMacDinh =
                 (taiKhoan == 'vnuf2026admin') ? 'admin' : taiKhoan;
 
@@ -1740,11 +1950,12 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
             ));
             await prefs.remove('ma_sv_dang_nhap');
             await prefs.remove('ten_sv_dang_nhap');
-            await prefs.remove('is_saved_password');
-            await prefs.remove('saved_username');
-            await prefs.remove('saved_role');
-            await prefs.remove('mat_khau_cua_$taiKhoan');
-            await prefs.remove('salt_cua_$taiKhoan');
+            await KetSatBaoMat.xoa('is_saved_password');
+            await KetSatBaoMat.xoa('saved_username');
+            await KetSatBaoMat.xoa('saved_role');
+            await KetSatBaoMat.xoa('saved_password');
+            await KetSatBaoMat.xoa('mat_khau_cua_$taiKhoan');
+            await KetSatBaoMat.xoa('salt_cua_$taiKhoan');
             await Future.delayed(const Duration(seconds: 2));
             navigatorGoc.pushAndRemoveUntil(
                 MaterialPageRoute(builder: (context) => const TrangDangNhap()),
@@ -1790,31 +2001,32 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   }
 
   Future<void> _taiThongTinDaLuu() async {
-    final prefs = await SharedPreferences.getInstance();
-    final bool isSaved = prefs.getBool('is_saved_password') ?? false;
+    final bool isSaved = (await KetSatBaoMat.doc('is_saved_password')) == '1';
     if (isSaved) {
+      final vaiTroDaLuu = await KetSatBaoMat.doc('saved_role');
+      final taiKhoanDaLuu = await KetSatBaoMat.doc('saved_username');
+      final matKhauDaLuu = await KetSatBaoMat.doc('saved_password');
       if (!mounted) return;
       setState(() {
         _luuMatKhau = true;
-        vaiTroDuocChon = prefs.getString('saved_role') ?? 'Sinh viên';
-        _taiKhoanController.text = prefs.getString('saved_username') ?? '';
-        _matKhauController.text = prefs.getString('saved_password') ?? '';
+        vaiTroDuocChon = vaiTroDaLuu ?? 'Sinh viên';
+        _taiKhoanController.text = taiKhoanDaLuu ?? '';
+        _matKhauController.text = matKhauDaLuu ?? '';
       });
     }
   }
 
   Future<void> _xuLyLuuMatKhauThanhCong(String taiKhoan, String matKhau) async {
-    final prefs = await SharedPreferences.getInstance();
     if (_luuMatKhau) {
-      await prefs.setBool('is_saved_password', true);
-      await prefs.setString('saved_username', taiKhoan);
-      await prefs.setString('saved_role', vaiTroDuocChon);
-      await prefs.setString('saved_password', matKhau);
+      await KetSatBaoMat.luu('is_saved_password', '1');
+      await KetSatBaoMat.luu('saved_username', taiKhoan);
+      await KetSatBaoMat.luu('saved_role', vaiTroDuocChon);
+      await KetSatBaoMat.luu('saved_password', matKhau);
     } else {
-      await prefs.remove('is_saved_password');
-      await prefs.remove('saved_username');
-      await prefs.remove('saved_role');
-      await prefs.remove('saved_password');
+      await KetSatBaoMat.xoa('is_saved_password');
+      await KetSatBaoMat.xoa('saved_username');
+      await KetSatBaoMat.xoa('saved_role');
+      await KetSatBaoMat.xoa('saved_password');
     }
   }
 
@@ -1925,8 +2137,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 final prefs = await SharedPreferences.getInstance();
                 final saltCucBo = taoSalt();
                 await prefs.setString('sdt_cua_$taiKhoan', sdt);
-                await prefs.setString('salt_cua_$taiKhoan', saltCucBo);
-                await prefs.setString(
+                await KetSatBaoMat.luu('salt_cua_$taiKhoan', saltCucBo);
+                await KetSatBaoMat.luu(
                     'mat_khau_cua_$taiKhoan', hashMatKhau(mkMoi, saltCucBo));
                 await _xuLyLuuMatKhauThanhCong(taiKhoan, mkMoi);
 
@@ -2099,10 +2311,10 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                     return;
                   }
                   final prefs = await SharedPreferences.getInstance();
-                  await prefs.remove('is_saved_password');
+                  await KetSatBaoMat.xoa('is_saved_password');
                   await prefs.remove('sai_pass_count_$tk');
-                  await prefs.remove('mat_khau_cua_$tk');
-                  await prefs.remove('salt_cua_$tk');
+                  await KetSatBaoMat.xoa('mat_khau_cua_$tk');
+                  await KetSatBaoMat.xoa('salt_cua_$tk');
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                   if (!context.mounted) return;
@@ -2181,8 +2393,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
             backgroundColor: Colors.red));
         return;
       }
-      final mkDaDoiCucBo = prefs.getString('mat_khau_cua_$taiKhoan');
-      final saltDaLuuCucBo = prefs.getString('salt_cua_$taiKhoan');
+      final mkDaDoiCucBo = await KetSatBaoMat.doc('mat_khau_cua_$taiKhoan');
+      final saltDaLuuCucBo = await KetSatBaoMat.doc('salt_cua_$taiKhoan');
       if (mkDaDoiCucBo == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Cần có mạng cho lần đăng nhập đầu tiên!'),
@@ -2224,8 +2436,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         return;
       }
       final saltCucBo = taoSalt();
-      await prefs.setString('salt_cua_$taiKhoan', saltCucBo);
-      await prefs.setString(
+      await KetSatBaoMat.luu('salt_cua_$taiKhoan', saltCucBo);
+      await KetSatBaoMat.luu(
           'mat_khau_cua_$taiKhoan', hashMatKhau(matKhau, saltCucBo));
       await _xuLyLuuMatKhauThanhCong(taiKhoan, matKhau);
       if (!mounted) return;
@@ -2264,8 +2476,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           return;
         }
         final saltCucBo = taoSalt();
-        await prefs.setString('salt_cua_$taiKhoan', saltCucBo);
-        await prefs.setString(
+        await KetSatBaoMat.luu('salt_cua_$taiKhoan', saltCucBo);
+        await KetSatBaoMat.luu(
             'mat_khau_cua_$taiKhoan', hashMatKhau(matKhau, saltCucBo));
         await _xuLyLuuMatKhauThanhCong(taiKhoan, matKhau);
         await prefs.setString('ma_sv_dang_nhap', taiKhoan);
@@ -3664,7 +3876,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                                 break;
                                               }
                                             }
-                                            DataBaseGiaLap.luuVaoBoNho();
+                                            DataBaseGiaLap.luuVaoBoNho(
+                                                'he_thong_tk');
                                             SyncService.themVaoHangDoi(
                                                 'UPDATE_HTTK', {
                                               'duLieuJson':
@@ -3916,7 +4129,7 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
       _chungTuController.clear();
     });
 
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('nhat_ky');
     SyncService.themVaoHangDoi('INSERT_NHAT_KY', dataMoi);
 
     Navigator.pop(context);
@@ -4169,7 +4382,7 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                   onDismissed: (direction) {
                     final itemBiXoa = Map<String, dynamic>.from(item);
                     setState(() => DataBaseGiaLap.nhatKyChung.remove(item));
-                    DataBaseGiaLap.luuVaoBoNho();
+                    DataBaseGiaLap.luuVaoBoNho('nhat_ky');
                     SyncService.themVaoHangDoi('DELETE_NHAT_KY', itemBiXoa);
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                         content: Text('Đã xóa nhật ký thành công!')));
@@ -4291,7 +4504,7 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
     setState(() {
       item['trangThai'] = laDuyet ? 'Đã duyệt' : 'Yêu cầu sửa';
     });
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('nhat_ky');
     SyncService.themVaoHangDoi('UPDATE_TRANG_THAI', item);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content:
@@ -4437,6 +4650,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
 
   void _hienThiFormThemBieuMau() {
     String? hinhAnhLocalPath;
+    bool dangTaiAnhLen = false;
     showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -4525,61 +4739,110 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                             ),
                             const SizedBox(height: 20),
                             ElevatedButton(
-                                onPressed: () {
-                                  if (_tenController.text.isNotEmpty) {
-                                    final dataMoi = {
-                                      'id': taoIdDuyNhat('bm'),
-                                      'tenBieuMau': _tenController.text.trim(),
-                                      'moTa': _moTaController.text.trim(),
-                                      'ngayCapNhat':
-                                          '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-                                      'linkWord':
-                                          _linkWordController.text.trim(),
-                                      'hinhAnhLocalPath': hinhAnhLocalPath ?? ''
-                                    };
-                                    setState(() => DataBaseGiaLap.bieuMauChungTu
-                                        .insert(0, dataMoi));
-                                    DataBaseGiaLap.luuVaoBoNho();
-                                    SyncService.themVaoHangDoi(
-                                        'INSERT_BIEU_MAU', dataMoi);
+                                onPressed: dangTaiAnhLen
+                                    ? null
+                                    : () async {
+                                        if (_tenController.text.isNotEmpty) {
+                                          String duongDanAnhCuoi =
+                                              hinhAnhLocalPath ?? '';
 
-                                    _tenController.clear();
-                                    _moTaController.clear();
-                                    _linkWordController.clear();
-                                    Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                            content:
-                                                Text('Đã cập nhật biểu mẫu!'),
-                                            backgroundColor: Colors.green));
-                                  }
-                                },
+                                          if (hinhAnhLocalPath != null &&
+                                              hinhAnhLocalPath!.isNotEmpty) {
+                                            setModalState(
+                                                () => dangTaiAnhLen = true);
+                                            final urlAnh =
+                                                await taiAnhLenSupabaseStorage(
+                                                    hinhAnhLocalPath!,
+                                                    'bieu_mau');
+                                            if (urlAnh != null) {
+                                              duongDanAnhCuoi = urlAnh;
+                                            }
+                                            setModalState(
+                                                () => dangTaiAnhLen = false);
+                                          }
+
+                                          final dataMoi = {
+                                            'id': taoIdDuyNhat('bm'),
+                                            'tenBieuMau':
+                                                _tenController.text.trim(),
+                                            'moTa': _moTaController.text.trim(),
+                                            'ngayCapNhat':
+                                                '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                                            'linkWord':
+                                                _linkWordController.text.trim(),
+                                            'hinhAnhLocalPath': duongDanAnhCuoi
+                                          };
+                                          setState(() => DataBaseGiaLap
+                                              .bieuMauChungTu
+                                              .insert(0, dataMoi));
+                                          DataBaseGiaLap.luuVaoBoNho(
+                                              'bieu_mau');
+                                          SyncService.themVaoHangDoi(
+                                              'INSERT_BIEU_MAU', dataMoi);
+
+                                          _tenController.clear();
+                                          _moTaController.clear();
+                                          _linkWordController.clear();
+                                          if (!context.mounted) return;
+                                          Navigator.pop(context);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(const SnackBar(
+                                                  content: Text(
+                                                      'Đã cập nhật biểu mẫu!'),
+                                                  backgroundColor:
+                                                      Colors.green));
+                                        }
+                                      },
                                 style: ElevatedButton.styleFrom(
                                     backgroundColor:
                                         Theme.of(context).colorScheme.primary,
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 15)),
-                                child: const Text('Cập nhật lên hệ thống',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16)))
+                                child: dangTaiAnhLen
+                                    ? const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white)),
+                                          SizedBox(width: 10),
+                                          Text('Đang tải ảnh lên...',
+                                              style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16)),
+                                        ],
+                                      )
+                                    : const Text('Cập nhật lên hệ thống',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16)))
                           ])));
             }));
   }
 
   void _thucHienXoa(Map<String, dynamic> bm) async {
-    final duongDanAnh = bm['hinhAnhLocalPath'];
-    if (duongDanAnh != null && duongDanAnh.toString().isNotEmpty) {
-      try {
-        final anhCu = File(duongDanAnh.toString());
-        if (await anhCu.exists()) await anhCu.delete();
-      } catch (e) {
-        debugPrint('Không thể xoá ảnh biểu mẫu cũ: $e');
+    final duongDanAnh = bm['hinhAnhLocalPath']?.toString();
+    if (duongDanAnh != null && duongDanAnh.isNotEmpty) {
+      if (duongDanAnh.startsWith('http://') ||
+          duongDanAnh.startsWith('https://')) {
+        await xoaAnhTrenSupabaseStorage(duongDanAnh);
+      } else {
+        try {
+          final anhCu = File(duongDanAnh);
+          if (await anhCu.exists()) await anhCu.delete();
+        } catch (e) {
+          debugPrint('Không thể xoá ảnh biểu mẫu cũ: $e');
+        }
       }
     }
     setState(() => DataBaseGiaLap.bieuMauChungTu.remove(bm));
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('bieu_mau');
     if (bm['id'] != null) {
       SyncService.themVaoHangDoi('DELETE_BIEU_MAU', bm);
     }
@@ -4881,7 +5144,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                                         setState(() => DataBaseGiaLap
                                             .nganHangBaiTap
                                             .insert(0, dataMoi));
-                                        DataBaseGiaLap.luuVaoBoNho();
+                                        DataBaseGiaLap.luuVaoBoNho('bai_tap');
                                         SyncService.themVaoHangDoi(
                                             'INSERT_BAI_TAP', dataMoi);
 
@@ -4965,7 +5228,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
 
   void _thucHienXoa(Map<String, dynamic> bt) {
     setState(() => DataBaseGiaLap.nganHangBaiTap.remove(bt));
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('bai_tap');
     if (bt['id'] != null) {
       SyncService.themVaoHangDoi('DELETE_BAI_TAP', bt);
     }
@@ -5173,7 +5436,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                         setState(() => DataBaseGiaLap
                                             .camNangThucTap
                                             .insert(0, dataMoi));
-                                        DataBaseGiaLap.luuVaoBoNho();
+                                        DataBaseGiaLap.luuVaoBoNho('cam_nang');
                                         SyncService.themVaoHangDoi(
                                             'INSERT_CAM_NANG', dataMoi);
 
@@ -5257,7 +5520,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
 
   void _thucHienXoa(Map<String, dynamic> cn) {
     setState(() => DataBaseGiaLap.camNangThucTap.remove(cn));
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('cam_nang');
     if (cn['id'] != null) {
       SyncService.themVaoHangDoi('DELETE_CAM_NANG', cn);
     }
@@ -5468,7 +5731,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                         setState(() => DataBaseGiaLap
                                             .tienDoThucTap
                                             .add(dataMoi));
-                                        DataBaseGiaLap.luuVaoBoNho();
+                                        DataBaseGiaLap.luuVaoBoNho('tien_do');
                                         SyncService.themVaoHangDoi(
                                             'INSERT_TIEN_DO', dataMoi);
 
@@ -5553,7 +5816,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
 
   void _thucHienXoa(Map<String, dynamic> td) {
     setState(() => DataBaseGiaLap.tienDoThucTap.remove(td));
-    DataBaseGiaLap.luuVaoBoNho();
+    DataBaseGiaLap.luuVaoBoNho('tien_do');
     if (td['id'] != null) {
       SyncService.themVaoHangDoi('DELETE_TIEN_DO', td);
     }

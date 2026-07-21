@@ -17,6 +17,9 @@ dependencies:
   crypto: ^3.0.3
   supabase_flutter: ^2.16.0
   connectivity_plus: ^7.3.0
+  flutter_secure_storage: ^9.2.2
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -33,4 +36,4 @@ flutter:
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo_app.png"    
+  image_path: "assets/images/logo_app.png"
