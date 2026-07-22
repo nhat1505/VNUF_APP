@@ -944,8 +944,23 @@ class DataBaseGiaLap {
     await Hive.openBox(_tenHopHeThongTK);
   }
 
+  // Ép kiểu ĐỆ QUY cho cả các Map/List lồng bên trong (ví dụ danh sách
+  // "tai_khoan" và "chi_tiet" trong hệ thống tài khoản). Hive không giữ
+  // nguyên kiểu Map<String, dynamic> cho các tầng lồng nhau — nếu chỉ ép
+  // kiểu tầng ngoài cùng như trước, các tầng bên trong sẽ là
+  // Map<dynamic, dynamic> và làm vỡ TaiKhoan.fromJson (mất bảng HTTK).
+  static dynamic _chuanHoaSau(dynamic value) {
+    if (value is Map) {
+      return value
+          .map((key, val) => MapEntry(key.toString(), _chuanHoaSau(val)));
+    } else if (value is List) {
+      return value.map((e) => _chuanHoaSau(e)).toList();
+    }
+    return value;
+  }
+
   static Map<String, dynamic> _chuanHoa(dynamic item) =>
-      Map<String, dynamic>.from(item as Map);
+      _chuanHoaSau(item) as Map<String, dynamic>;
 
   static List<Map<String, dynamic>> _docHop(String tenHop) {
     final box = Hive.box(tenHop);
@@ -3164,6 +3179,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
         }
       },
       child: Scaffold(
+        extendBody: true,
         body: IndexedStack(
           index: _currentTab,
           children: [
@@ -3665,6 +3681,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
         }
       },
       child: Scaffold(
+        extendBody: true,
         body: IndexedStack(
           index: _currentTab,
           children: [
@@ -4022,7 +4039,9 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
             StatefulBuilder(builder: (context, setModalState) {
               final isDark = Theme.of(context).brightness == Brightness.dark;
               return BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                  filter: ImageFilter.blur(
+                      sigmaX: glassBlurNotifier.value,
+                      sigmaY: glassBlurNotifier.value),
                   child: Padding(
                       padding: EdgeInsets.only(
                           bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -4448,7 +4467,8 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        filter: ImageFilter.blur(
+            sigmaX: glassBlurNotifier.value, sigmaY: glassBlurNotifier.value),
         child: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -5364,7 +5384,9 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              filter: ImageFilter.blur(
+                  sigmaX: glassBlurNotifier.value,
+                  sigmaY: glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -5658,7 +5680,9 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              filter: ImageFilter.blur(
+                  sigmaX: glassBlurNotifier.value,
+                  sigmaY: glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -5947,7 +5971,9 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              filter: ImageFilter.blur(
+                  sigmaX: glassBlurNotifier.value,
+                  sigmaY: glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
