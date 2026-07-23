@@ -64,6 +64,12 @@ final ValueNotifier<int> bieuMauPhienBanNotifier = ValueNotifier<int>(0);
 final ValueNotifier<int> camNangPhienBanNotifier = ValueNotifier<int>(0);
 final ValueNotifier<int> tienDoPhienBanNotifier = ValueNotifier<int>(0);
 
+// Tăng lên mỗi khi danh sách thông báo của SV/GV thay đổi (có thông báo
+// mới hoặc vừa được đánh dấu đã đọc), để icon chuông và Trang thông báo
+// tự cập nhật ngay không cần thoát vào lại.
+final ValueNotifier<int> thongBaoSVPhienBanNotifier = ValueNotifier<int>(0);
+final ValueNotifier<int> thongBaoGVPhienBanNotifier = ValueNotifier<int>(0);
+
 // ==========================================
 // CẤU HÌNH SUPABASE
 // ==========================================
@@ -439,6 +445,11 @@ class DichVuThongBaoRealtime {
               nhatKyPhienBanNotifier.value++;
             }
             final tenSV = banGhiMoi['tenSV']?.toString() ?? 'Một sinh viên';
+            DataBaseGiaLap.themThongBao(
+                choSinhVien: false,
+                loai: 'nop_moi',
+                tieuDe: 'Nhật ký thực tập mới',
+                noiDung: '$tenSV vừa nộp nhật ký thực tập mới');
             _hienThiThongBao('📥 $tenSV vừa nộp nhật ký thực tập mới',
                 const Color(0xFF0284C7));
           },
@@ -488,6 +499,16 @@ class DichVuThongBaoRealtime {
             }
             final trangThai = banGhiMoi['trangThai']?.toString();
             final laDuyet = trangThai == 'Đã duyệt';
+            final ngayNhatKy = banGhiMoi['ngay']?.toString();
+            DataBaseGiaLap.themThongBao(
+                choSinhVien: true,
+                loai: laDuyet ? 'duyet' : 'yeu_cau_sua',
+                tieuDe: laDuyet
+                    ? 'Nhật ký đã được duyệt'
+                    : 'Yêu cầu chỉnh sửa nhật ký',
+                noiDung: laDuyet
+                    ? 'Nhật ký ngày ${ngayNhatKy ?? ''} của bạn vừa được giảng viên duyệt.'
+                    : 'Giảng viên yêu cầu bạn sửa lại nhật ký ngày ${ngayNhatKy ?? ''}.');
             _hienThiThongBao(
                 laDuyet
                     ? '✅ Nhật ký của bạn vừa được duyệt'
@@ -518,6 +539,8 @@ class DichVuThongBaoRealtime {
     String chiMuc,
     ValueNotifier<int> phienBan, {
     bool moiNhatLenDau = true,
+    String? tieuDeThongBao,
+    String? noiDungThongBao,
   }) async {
     final id = banGhi['id']?.toString();
     if (danhSach.any((e) => e['id']?.toString() == id)) return;
@@ -530,6 +553,13 @@ class DichVuThongBaoRealtime {
     }
     await DataBaseGiaLap.luuVaoBoNho(chiMuc);
     phienBan.value++;
+    if (tieuDeThongBao != null) {
+      DataBaseGiaLap.themThongBao(
+          choSinhVien: true,
+          loai: 'noi_dung_moi',
+          tieuDe: tieuDeThongBao,
+          noiDung: noiDungThongBao ?? '');
+    }
   }
 
   static Future<void> _xuLyXoa(
@@ -556,11 +586,14 @@ class DichVuThongBaoRealtime {
       event: PostgresChangeEvent.insert,
       schema: 'public',
       table: 'ngan_hang_bai_tap',
-      callback: (payload) => _xuLyThem(
-          Map<String, dynamic>.from(payload.newRecord),
-          DataBaseGiaLap.nganHangBaiTap,
-          'bai_tap',
-          baiTapPhienBanNotifier),
+      callback: (payload) {
+        final banGhi = Map<String, dynamic>.from(payload.newRecord);
+        _xuLyThem(banGhi, DataBaseGiaLap.nganHangBaiTap, 'bai_tap',
+            baiTapPhienBanNotifier,
+            tieuDeThongBao: 'Bài tập mới',
+            noiDungThongBao:
+                'Giảng viên vừa thêm bài tập: ${banGhi['tieuDe'] ?? ''}');
+      },
     );
     kenh = kenh.onPostgresChanges(
       event: PostgresChangeEvent.delete,
@@ -577,11 +610,14 @@ class DichVuThongBaoRealtime {
       event: PostgresChangeEvent.insert,
       schema: 'public',
       table: 'bieu_mau_chung_tu',
-      callback: (payload) => _xuLyThem(
-          Map<String, dynamic>.from(payload.newRecord),
-          DataBaseGiaLap.bieuMauChungTu,
-          'bieu_mau',
-          bieuMauPhienBanNotifier),
+      callback: (payload) {
+        final banGhi = Map<String, dynamic>.from(payload.newRecord);
+        _xuLyThem(banGhi, DataBaseGiaLap.bieuMauChungTu, 'bieu_mau',
+            bieuMauPhienBanNotifier,
+            tieuDeThongBao: 'Biểu mẫu mới',
+            noiDungThongBao:
+                'Giảng viên vừa thêm biểu mẫu: ${banGhi['tenBieuMau'] ?? ''}');
+      },
     );
     kenh = kenh.onPostgresChanges(
       event: PostgresChangeEvent.delete,
@@ -598,11 +634,14 @@ class DichVuThongBaoRealtime {
       event: PostgresChangeEvent.insert,
       schema: 'public',
       table: 'cam_nang_thuc_tap',
-      callback: (payload) => _xuLyThem(
-          Map<String, dynamic>.from(payload.newRecord),
-          DataBaseGiaLap.camNangThucTap,
-          'cam_nang',
-          camNangPhienBanNotifier),
+      callback: (payload) {
+        final banGhi = Map<String, dynamic>.from(payload.newRecord);
+        _xuLyThem(banGhi, DataBaseGiaLap.camNangThucTap, 'cam_nang',
+            camNangPhienBanNotifier,
+            tieuDeThongBao: 'Cẩm nang mới',
+            noiDungThongBao:
+                'Giảng viên vừa thêm cẩm nang: ${banGhi['tieuDe'] ?? ''}');
+      },
     );
     kenh = kenh.onPostgresChanges(
       event: PostgresChangeEvent.delete,
@@ -619,12 +658,15 @@ class DichVuThongBaoRealtime {
       event: PostgresChangeEvent.insert,
       schema: 'public',
       table: 'tien_do_thuc_tap',
-      callback: (payload) => _xuLyThem(
-          Map<String, dynamic>.from(payload.newRecord),
-          DataBaseGiaLap.tienDoThucTap,
-          'tien_do',
-          tienDoPhienBanNotifier,
-          moiNhatLenDau: false),
+      callback: (payload) {
+        final banGhi = Map<String, dynamic>.from(payload.newRecord);
+        _xuLyThem(banGhi, DataBaseGiaLap.tienDoThucTap, 'tien_do',
+            tienDoPhienBanNotifier,
+            moiNhatLenDau: false,
+            tieuDeThongBao: 'Cập nhật tiến độ thực tập',
+            noiDungThongBao:
+                'Giảng viên vừa cập nhật tiến độ tuần: ${banGhi['tuan'] ?? ''}');
+      },
     );
     kenh = kenh.onPostgresChanges(
       event: PostgresChangeEvent.delete,
@@ -960,6 +1002,10 @@ class DataBaseGiaLap {
   static List<Map<String, dynamic>> camNangThucTap = [];
   static List<Map<String, dynamic>> heThongTaiKhoan = [];
   static List<Map<String, dynamic>> tienDoThucTap = [];
+  // Thông báo hiển thị trong trang Thông báo — tách riêng theo đối tượng
+  // xem (SV / GV) vì mỗi bên chỉ quan tâm tới thông báo của phía mình.
+  static List<Map<String, dynamic>> thongBaoSV = [];
+  static List<Map<String, dynamic>> thongBaoGV = [];
 
   // Tên các hộp (box) Hive — mỗi loại dữ liệu một hộp riêng, mỗi bản ghi
   // là MỘT entry trong hộp (khoá = id của bản ghi). Nhờ vậy khi có 1 bản ghi
@@ -971,6 +1017,8 @@ class DataBaseGiaLap {
   static const _tenHopCamNang = 'hop_cam_nang';
   static const _tenHopTienDo = 'hop_tien_do';
   static const _tenHopHeThongTK = 'hop_he_thong_tk';
+  static const _tenHopThongBaoSV = 'hop_thong_bao_sv';
+  static const _tenHopThongBaoGV = 'hop_thong_bao_gv';
 
   static Future<void> moCacHop() async {
     await Hive.openBox(_tenHopBaiTap);
@@ -979,6 +1027,8 @@ class DataBaseGiaLap {
     await Hive.openBox(_tenHopCamNang);
     await Hive.openBox(_tenHopTienDo);
     await Hive.openBox(_tenHopHeThongTK);
+    await Hive.openBox(_tenHopThongBaoSV);
+    await Hive.openBox(_tenHopThongBaoGV);
   }
 
   // Ép kiểu ĐỆ QUY cho cả các Map/List lồng bên trong (ví dụ danh sách
@@ -1069,6 +1119,41 @@ class DataBaseGiaLap {
     camNangThucTap = _docHop(_tenHopCamNang);
     tienDoThucTap = _docHop(_tenHopTienDo);
     heThongTaiKhoan = _docHop(_tenHopHeThongTK);
+    thongBaoSV = _docHop(_tenHopThongBaoSV);
+    thongBaoGV = _docHop(_tenHopThongBaoGV);
+
+    // Lần đầu mở app (chưa từng có thông báo nào) — gieo sẵn vài thông báo
+    // "cập nhật hệ thống" cho cả 2 phía để trang Thông báo không trống trơn.
+    if (thongBaoSV.isEmpty && thongBaoGV.isEmpty) {
+      final capNhat = [
+        {
+          'tieuDe': 'Giao diện đăng nhập được làm mới',
+          'noiDung':
+              'VNUF đã tinh chỉnh lại trang đăng nhập và thanh điều hướng cho gọn gàng, dễ dùng hơn.',
+        },
+        {
+          'tieuDe': 'Trang Thông báo chính thức ra mắt',
+          'noiDung':
+              'Từ nay mọi cập nhật của hệ thống cũng như các phản hồi giữa Sinh viên và Giảng viên sẽ được lưu lại tại đây.',
+        },
+      ];
+      for (final cn in capNhat) {
+        themThongBao(
+            choSinhVien: true,
+            loai: 'he_thong',
+            tieuDe: cn['tieuDe']!,
+            noiDung: cn['noiDung']!,
+            luuNgay: false);
+        themThongBao(
+            choSinhVien: false,
+            loai: 'he_thong',
+            tieuDe: cn['tieuDe']!,
+            noiDung: cn['noiDung']!,
+            luuNgay: false);
+      }
+      await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+      await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+    }
 
     if (heThongTaiKhoan.isEmpty) {
       try {
@@ -1115,6 +1200,12 @@ class DataBaseGiaLap {
       case 'he_thong_tk':
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
         return;
+      case 'thong_bao_sv':
+        await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+        return;
+      case 'thong_bao_gv':
+        await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+        return;
       default:
         await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
         await _ghiHop(_tenHopBieuMau, bieuMauChungTu);
@@ -1122,6 +1213,39 @@ class DataBaseGiaLap {
         await _ghiHop(_tenHopCamNang, camNangThucTap);
         await _ghiHop(_tenHopTienDo, tienDoThucTap);
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+        await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+    }
+  }
+
+  // Thêm 1 thông báo mới vào danh sách của SV hoặc GV (mới nhất lên đầu).
+  // [luuNgay]=false dùng khi gọi hàng loạt lúc khởi tạo (seed dữ liệu), để
+  // tự ghi Hive 1 lần ở ngoài thay vì ghi lặp lại nhiều lần liên tiếp.
+  static void themThongBao({
+    required bool choSinhVien,
+    required String loai,
+    required String tieuDe,
+    required String noiDung,
+    bool luuNgay = true,
+  }) {
+    final banGhi = {
+      'id': taoIdDuyNhat('tb'),
+      'loai': loai,
+      'tieuDe': tieuDe,
+      'noiDung': noiDung,
+      'thoiGian': DateTime.now().toIso8601String(),
+      'daDoc': false,
+    };
+    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
+    danhSach.insert(0, banGhi);
+    SyncService.sapXepMoiNhatLenDau(danhSach);
+    if (luuNgay) {
+      luuVaoBoNho(choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
+    }
+    if (choSinhVien) {
+      thongBaoSVPhienBanNotifier.value++;
+    } else {
+      thongBaoGVPhienBanNotifier.value++;
     }
   }
 }
@@ -1812,7 +1936,7 @@ Widget? boSungKhoangCachFAB(BuildContext context, Widget? fab,
   if (!coThanhDieuHuongDuoi) return fab;
   return Padding(
     padding:
-        EdgeInsets.only(bottom: 62 + MediaQuery.of(context).padding.bottom),
+        EdgeInsets.only(bottom: 30 + MediaQuery.of(context).padding.bottom),
     child: fab,
   );
 }
@@ -3126,6 +3250,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                         ),
                         const SizedBox(height: 8),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
                               height: 24,
@@ -3140,24 +3265,30 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            GestureDetector(
-                                onTap: () =>
-                                    setState(() => _luuMatKhau = !_luuMatKhau),
-                                child: const Text('Lưu thông tin đăng nhập',
-                                    style: TextStyle(
-                                        fontSize: 13, color: Colors.white))),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: GestureDetector(
+                                  onTap: () => setState(
+                                      () => _luuMatKhau = !_luuMatKhau),
+                                  child: const Text('Lưu thông tin đăng nhập',
+                                      style: TextStyle(
+                                          fontSize: 13, color: Colors.white))),
+                            ),
                             const Spacer(),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(10, 10)),
-                              onPressed: () => _hienThiQuenMatKhau(context),
-                              child: const Text('Quên mật khẩu?',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      fontStyle: FontStyle.italic)),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(10, 10)),
+                                onPressed: () => _hienThiQuenMatKhau(context),
+                                child: const Text('Quên mật khẩu?',
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle: FontStyle.italic)),
+                              ),
                             ),
                           ],
                         ),
@@ -3248,6 +3379,209 @@ class _o_TextFieldKinhMoState extends State<_o_TextFieldKinhMo> {
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
+    );
+  }
+}
+
+// ==========================================
+// TRANG THÔNG BÁO (DÙNG CHUNG CHO SV & GV)
+// ==========================================
+// [choSinhVien] = true  -> hiển thị thông báo hệ thống + thông báo từ phía
+//                           Giảng viên (duyệt, yêu cầu sửa, nội dung mới...).
+// [choSinhVien] = false -> hiển thị thông báo hệ thống + thông báo từ phía
+//                           Sinh viên (nộp nhật ký mới...).
+class TrangThongBao extends StatefulWidget {
+  final bool choSinhVien;
+  const TrangThongBao({super.key, required this.choSinhVien});
+
+  @override
+  State<TrangThongBao> createState() => _TrangThongBaoState();
+}
+
+class _TrangThongBaoState extends State<TrangThongBao> {
+  IconData _iconTheoLoai(String loai) {
+    switch (loai) {
+      case 'he_thong':
+        return Icons.campaign_rounded;
+      case 'duyet':
+        return Icons.check_circle_rounded;
+      case 'yeu_cau_sua':
+        return Icons.edit_note_rounded;
+      case 'nop_moi':
+        return Icons.inbox_rounded;
+      case 'noi_dung_moi':
+        return Icons.new_releases_rounded;
+      default:
+        return Icons.notifications_rounded;
+    }
+  }
+
+  Color _mauTheoLoai(String loai) {
+    switch (loai) {
+      case 'he_thong':
+        return Colors.purple;
+      case 'duyet':
+        return Colors.green;
+      case 'yeu_cau_sua':
+        return Colors.orange;
+      case 'nop_moi':
+        return const Color(0xFF0284C7);
+      case 'noi_dung_moi':
+        return Colors.teal;
+      default:
+        return Colors.blueGrey;
+    }
+  }
+
+  String _thoiGianTruocDay(String? isoString) {
+    if (isoString == null) return '';
+    final t = DateTime.tryParse(isoString);
+    if (t == null) return '';
+    final chenhLech = DateTime.now().difference(t);
+    if (chenhLech.inMinutes < 1) return 'Vừa xong';
+    if (chenhLech.inMinutes < 60) return '${chenhLech.inMinutes} phút trước';
+    if (chenhLech.inHours < 24) return '${chenhLech.inHours} giờ trước';
+    if (chenhLech.inDays < 30) return '${chenhLech.inDays} ngày trước';
+    return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+  }
+
+  void _danhDauDaDoc(Map<String, dynamic> thongBao) {
+    if (thongBao['daDoc'] == true) return;
+    setState(() => thongBao['daDoc'] = true);
+    DataBaseGiaLap.luuVaoBoNho(
+        widget.choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
+    if (widget.choSinhVien) {
+      thongBaoSVPhienBanNotifier.value++;
+    } else {
+      thongBaoGVPhienBanNotifier.value++;
+    }
+  }
+
+  void _danhDauTatCaDaDoc(List<Map<String, dynamic>> danhSach) {
+    setState(() {
+      for (final tb in danhSach) {
+        tb['daDoc'] = true;
+      }
+    });
+    DataBaseGiaLap.luuVaoBoNho(
+        widget.choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
+    if (widget.choSinhVien) {
+      thongBaoSVPhienBanNotifier.value++;
+    } else {
+      thongBaoGVPhienBanNotifier.value++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notifier = widget.choSinhVien
+        ? thongBaoSVPhienBanNotifier
+        : thongBaoGVPhienBanNotifier;
+    return ValueListenableBuilder<int>(
+      valueListenable: notifier,
+      builder: (context, _, __) {
+        final danhSach = widget.choSinhVien
+            ? DataBaseGiaLap.thongBaoSV
+            : DataBaseGiaLap.thongBaoGV;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Thông báo',
+                style: TextStyle(color: Colors.white, fontSize: 16)),
+            actions: [
+              if (danhSach.any((e) => e['daDoc'] != true))
+                TextButton(
+                  onPressed: () => _danhDauTatCaDaDoc(danhSach),
+                  child: const Text('Đọc tất cả',
+                      style: TextStyle(color: Colors.white, fontSize: 13)),
+                ),
+            ],
+          ),
+          body: danhSach.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.notifications_off_outlined,
+                          size: 56, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      const Text('Chưa có thông báo nào.',
+                          style: TextStyle(color: Colors.grey)),
+                    ],
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(15),
+                  itemCount: danhSach.length,
+                  itemBuilder: (context, index) {
+                    final tb = danhSach[index];
+                    final bool daDoc = tb['daDoc'] == true;
+                    final Color mau = _mauTheoLoai(tb['loai'] ?? '');
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _danhDauDaDoc(tb),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: daDoc
+                              ? Theme.of(context).cardColor
+                              : mau.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: daDoc
+                                  ? Colors.grey.withValues(alpha: 0.2)
+                                  : mau.withValues(alpha: 0.35)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                  color: mau.withValues(alpha: 0.15),
+                                  shape: BoxShape.circle),
+                              child: Icon(_iconTheoLoai(tb['loai'] ?? ''),
+                                  color: mau, size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tb['tieuDe'] ?? '',
+                                      style: TextStyle(
+                                          fontWeight: daDoc
+                                              ? FontWeight.w600
+                                              : FontWeight.bold,
+                                          fontSize: 14.5)),
+                                  const SizedBox(height: 4),
+                                  Text(tb['noiDung'] ?? '',
+                                      style: const TextStyle(
+                                          fontSize: 13, color: Colors.grey)),
+                                  const SizedBox(height: 6),
+                                  Text(_thoiGianTruocDay(tb['thoiGian']),
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Colors.grey.shade500)),
+                                ],
+                              ),
+                            ),
+                            if (!daDoc)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6, top: 4),
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                    color: mau, shape: BoxShape.circle),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
     );
   }
 }
@@ -3392,23 +3726,62 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: const Text(
-                                  'Hiện đang không có thông báo nào.'),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                              backgroundColor: Colors.blueGrey)),
-                      child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.2))),
-                          child: const Icon(Icons.notifications_none_rounded,
-                              color: Colors.white, size: 20)),
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) =>
+                                  const TrangThongBao(choSinhVien: true))),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2))),
+                              child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: Colors.white,
+                                  size: 20)),
+                          Positioned(
+                            top: -2,
+                            right: -2,
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: thongBaoSVPhienBanNotifier,
+                              builder: (context, _, __) {
+                                final soChuaDoc = DataBaseGiaLap.thongBaoSV
+                                    .where((e) => e['daDoc'] != true)
+                                    .length;
+                                if (soChuaDoc == 0) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                      color: Colors.redAccent,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: Colors.white, width: 1.2)),
+                                  constraints: const BoxConstraints(
+                                      minWidth: 16, minHeight: 16),
+                                  child: Text(
+                                    soChuaDoc > 9 ? '9+' : '$soChuaDoc',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 ],
@@ -3867,26 +4240,64 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                       color: Colors.transparent,
                       child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () => ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(
-                                  content: const Text(
-                                      'Hiện không có thông báo duyệt mới!'),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  backgroundColor: Colors.blueGrey)),
-                          child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
+                          onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const TrangThongBao(choSinhVien: false))),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
                                       color:
-                                          Colors.white.withValues(alpha: 0.2))),
-                              child: const Icon(
-                                  Icons.notifications_none_rounded,
-                                  color: Colors.white,
-                                  size: 20))))
+                                          Colors.white.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.2))),
+                                  child: const Icon(
+                                      Icons.notifications_none_rounded,
+                                      color: Colors.white,
+                                      size: 20)),
+                              Positioned(
+                                top: -2,
+                                right: -2,
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: thongBaoGVPhienBanNotifier,
+                                  builder: (context, _, __) {
+                                    final soChuaDoc = DataBaseGiaLap.thongBaoGV
+                                        .where((e) => e['daDoc'] != true)
+                                        .length;
+                                    if (soChuaDoc == 0) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                          color: Colors.redAccent,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                              color: Colors.white, width: 1.2)),
+                                      constraints: const BoxConstraints(
+                                          minWidth: 16, minHeight: 16),
+                                      child: Text(
+                                        soChuaDoc > 9 ? '9+' : '$soChuaDoc',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          )))
                 ],
               ),
               const SizedBox(height: 25),
@@ -6633,30 +7044,53 @@ class _BieuMauChungTuSVScreenState extends State<BieuMauChungTuSVScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(15, 15, 15, 5),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) => setState(() => _tuKhoaTimKiem = val),
-                  decoration: InputDecoration(
-                    hintText: 'Tìm biểu mẫu theo tên hoặc mô tả...',
-                    prefixIcon: const Icon(Icons.search, color: Colors.blue),
-                    suffixIcon: _tuKhoaTimKiem.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.clear, color: Colors.grey),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _tuKhoaTimKiem = '');
-                            },
+                child: ValueListenableBuilder<double>(
+                  valueListenable: glassBlurNotifier,
+                  builder: (context, blurValue, child) {
+                    final bool isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(
+                            sigmaX: blurValue, sigmaY: blurValue),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.5),
+                                width: 1.2),
                           ),
-                    filled: true,
-                    fillColor: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF232838)
-                        : Colors.grey.shade100,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) => setState(() => _tuKhoaTimKiem = val),
+                    decoration: InputDecoration(
+                      hintText: 'Tìm biểu mẫu theo tên hoặc mô tả...',
+                      prefixIcon: const Icon(Icons.search, color: Colors.blue),
+                      suffixIcon: _tuKhoaTimKiem.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear, color: Colors.grey),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _tuKhoaTimKiem = '');
+                              },
+                            ),
+                      filled: false,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                    ),
                   ),
                 ),
               ),
