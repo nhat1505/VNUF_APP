@@ -22,6 +22,20 @@ final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
 final ValueNotifier<double> glassBlurNotifier = ValueNotifier(20.0);
 
+/// Trả về trắng hoặc đen (tùy độ sáng của [nen]) để chữ/icon luôn đọc được
+/// dù người dùng đổi accent color trong Cài đặt sang bất kỳ tông nào.
+Color mauChuTuongPhan(Color nen) =>
+    nen.computeLuminance() > 0.55 ? Colors.black87 : Colors.white;
+
+/// Làm tối bớt [mau] nếu nó quá sáng - dùng cho chữ màu accent đặt trên nền
+/// trắng (ví dụ chữ trong nút bấm) để luôn đủ độ tương phản để đọc.
+Color mauDamHoaNeuQuaSang(Color mau) {
+  if (mau.computeLuminance() > 0.6) {
+    return Color.lerp(mau, Colors.black, 0.45)!;
+  }
+  return mau;
+}
+
 // Màu nhấn (accent color) chính của toàn app — người dùng tự chọn ở màn hình
 // Cài đặt (hàm bánh răng). Do ColorScheme được dựng từ biến này (fromSeed),
 // mọi nơi trong app đang dùng Theme.of(context).colorScheme.primary (nút
@@ -2601,6 +2615,174 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
 // ==========================================
 // 1. TRANG ĐĂNG NHẬP
 // ==========================================
+// Khung "huy hiệu kính" bọc lấy ảnh logo trường: nền kính mờ + viền trắng
+// mảnh + quầng sáng lan tỏa phía sau, dùng đúng chất liệu (blur, alpha,
+// border) như card đăng nhập bên dưới, để logo hòa vào nền gradient thay
+// vì là một tấm ảnh dán đè lên trên.
+// Vẽ mặt nước gợn sóng bên trong khung tròn - dùng cho hiệu ứng "chất lỏng
+// đang đầy dần" phía sau logo.
+class _VeMatNuoc extends CustomPainter {
+  final double mucNuoc; // 0..1, tỉ lệ nước dâng từ đáy lên
+  final double phaSong; // pha sóng, chạy liên tục để mặt nước gợn sóng
+  final Color mauNuoc;
+
+  _VeMatNuoc(
+      {required this.mucNuoc, required this.phaSong, required this.mauNuoc});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double bienDoSong = 5.0;
+    final double yNen = size.height * (1 - mucNuoc);
+    final Path duong = Path()..moveTo(0, yNen);
+    const double buoc = 4.0;
+    for (double x = 0; x <= size.width; x += buoc) {
+      final double y = yNen +
+          sin((x / size.width * 2 * pi) + phaSong) * bienDoSong * mucNuoc;
+      duong.lineTo(x, y);
+    }
+    duong
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(duong, Paint()..color = mauNuoc);
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeMatNuoc oldDelegate) =>
+      oldDelegate.mucNuoc != mucNuoc || oldDelegate.phaSong != phaSong;
+}
+
+class _KhungLogoKinhMo extends StatefulWidget {
+  const _KhungLogoKinhMo();
+  @override
+  State<_KhungLogoKinhMo> createState() => _KhungLogoKinhMoState();
+}
+
+class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
+    with TickerProviderStateMixin {
+  late final AnimationController _dangDay; // mực nước dâng từ 0 -> 1, lặp
+  late final AnimationController _gonSong; // chuyển động gợn sóng liên tục
+
+  @override
+  void initState() {
+    super.initState();
+    _dangDay = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3400),
+    )..repeat();
+    _gonSong = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _dangDay.dispose();
+    _gonSong.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color mauChinh = Theme.of(context).colorScheme.primary;
+    return ValueListenableBuilder<double>(
+      valueListenable: glassBlurNotifier,
+      builder: (context, blurValue, child) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Quầng sáng mờ lan tỏa phía sau, làm mềm biên giữa logo và nền.
+            Container(
+              width: 190,
+              height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0.28),
+                    Colors.white.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+            // Huy hiệu kính mờ - dùng đúng độ trong suốt như card form bên
+            // dưới (0.08 dark / 0.18 light) để thấy xuyên được gradient nền.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(100),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                    sigmaX: blurValue * 0.6, sigmaY: blurValue * 0.6),
+                child: Container(
+                  width: 132,
+                  height: 132,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.18),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Lớp chất lỏng đang dâng lên, gợn sóng liên tục.
+                      Positioned.fill(
+                        child: ClipOval(
+                          child: AnimatedBuilder(
+                            animation: Listenable.merge([_dangDay, _gonSong]),
+                            builder: (context, _) {
+                              return CustomPaint(
+                                painter: _VeMatNuoc(
+                                  mucNuoc: _dangDay.value,
+                                  phaSong: _gonSong.value * 2 * pi,
+                                  mauNuoc: (mauChinh.computeLuminance() > 0.5
+                                          ? Color.lerp(
+                                              mauChinh, Colors.black, 0.2)!
+                                          : Color.lerp(
+                                              mauChinh, Colors.white, 0.2)!)
+                                      .withValues(alpha: 0.4),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      // Logo luôn hiển thị rõ trên lớp nước.
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Image.asset(
+                          'assets/images/vnuf_logo-removebg-preview.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.account_balance,
+                              size: 60,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class TrangDangNhap extends StatefulWidget {
   const TrangDangNhap({super.key});
   @override
@@ -3126,6 +3308,11 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   Widget build(BuildContext context) {
     final mainColor = Theme.of(context).colorScheme.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Màu chữ/icon luôn tương phản tốt với accent color hiện tại, dù người
+    // dùng đổi accent thành tông sáng hay tối trong Cài đặt.
+    final Color mauChu = mauChuTuongPhan(mainColor);
+    final Color mauChuDauTich = mauChuTuongPhan(mauChu);
+    final Color mauChuNutDangNhap = mauDamHoaNeuQuaSang(mainColor);
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -3148,27 +3335,13 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+              padding: const EdgeInsets.fromLTRB(28, 20, 28, 56),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Image.asset('assets/images/vnuf_logo.png',
-                      height: 90,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.account_balance,
-                          size: 72,
-                          color: Colors.white)),
-                  const SizedBox(height: 14),
-                  const Text('VNUF KẾ TOÁN THỰC TẬP',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          letterSpacing: 1.2)),
-                  const SizedBox(height: 40),
+                  const _KhungLogoKinhMo(),
+                  const SizedBox(height: 22),
                   // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
                   ValueListenableBuilder<double>(
                     valueListenable: glassBlurNotifier,
@@ -3208,9 +3381,9 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 15),
                           decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
+                              color: mauChu.withValues(alpha: 0.12),
                               border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.4)),
+                                  color: mauChu.withValues(alpha: 0.4)),
                               borderRadius: BorderRadius.circular(12)),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
@@ -3218,19 +3391,19 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                               isExpanded: true,
                               dropdownColor:
                                   isDark ? const Color(0xFF1B1F2C) : mainColor,
-                              icon: const Icon(Icons.expand_more,
-                                  color: Colors.white),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600),
+                              icon: Icon(Icons.expand_more, color: mauChu),
+                              style: TextStyle(
+                                  color: mauChu, fontWeight: FontWeight.w600),
                               onChanged: (val) =>
                                   setState(() => vaiTroDuocChon = val!),
                               items: ['Sinh viên', 'Giảng viên']
                                   .map((e) => DropdownMenuItem(
                                       value: e,
                                       child: Text(e,
-                                          style: const TextStyle(
-                                              color: Colors.white))))
+                                          style: TextStyle(
+                                              color: mauChuTuongPhan(isDark
+                                                  ? const Color(0xFF1B1F2C)
+                                                  : mainColor)))))
                                   .toList(),
                             ),
                           ),
@@ -3240,6 +3413,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                           controller: _taiKhoanController,
                           nhan: 'Tài khoản',
                           icon: Icons.person_outline_rounded,
+                          mauChu: mauChu,
                         ),
                         const SizedBox(height: 16),
                         _o_TextFieldKinhMo(
@@ -3247,6 +3421,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                           nhan: 'Mật khẩu',
                           icon: Icons.lock_outline_rounded,
                           an: true,
+                          mauChu: mauChu,
                         ),
                         const SizedBox(height: 8),
                         Row(
@@ -3257,9 +3432,10 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                               width: 24,
                               child: Checkbox(
                                 value: _luuMatKhau,
-                                activeColor: Colors.white,
-                                checkColor: mainColor,
-                                side: const BorderSide(color: Colors.white70),
+                                activeColor: mauChu,
+                                checkColor: mauChuDauTich,
+                                side: BorderSide(
+                                    color: mauChu.withValues(alpha: 0.7)),
                                 onChanged: (bool? value) => setState(
                                     () => _luuMatKhau = value ?? false),
                               ),
@@ -3270,9 +3446,9 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                               child: GestureDetector(
                                   onTap: () => setState(
                                       () => _luuMatKhau = !_luuMatKhau),
-                                  child: const Text('Lưu thông tin đăng nhập',
+                                  child: Text('Lưu thông tin đăng nhập',
                                       style: TextStyle(
-                                          fontSize: 13, color: Colors.white))),
+                                          fontSize: 13, color: mauChu))),
                             ),
                             const Spacer(),
                             Padding(
@@ -3282,9 +3458,9 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                                     padding: EdgeInsets.zero,
                                     minimumSize: const Size(10, 10)),
                                 onPressed: () => _hienThiQuenMatKhau(context),
-                                child: const Text('Quên mật khẩu?',
+                                child: Text('Quên mật khẩu?',
                                     style: TextStyle(
-                                        color: Colors.white,
+                                        color: mauChu,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         fontStyle: FontStyle.italic)),
@@ -3299,7 +3475,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                             onPressed: xuLyDangNhap,
                             style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: mainColor,
+                                foregroundColor: mauChuNutDangNhap,
                                 elevation: 0,
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 18),
@@ -3324,17 +3500,20 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   }
 }
 
-// Ô nhập liệu kiểu "kính mờ" dùng riêng cho trang đăng nhập: nền trắng mờ,
-// viền mảnh bán trong suốt, chữ và icon màu trắng để nổi trên nền gradient.
+// Ô nhập liệu kiểu "kính mờ" dùng riêng cho trang đăng nhập: nền mờ, viền
+// mảnh bán trong suốt, chữ và icon dùng [mauChu] - màu tự động tương phản
+// với accent color hiện tại để luôn đọc được dù người dùng đổi màu giao diện.
 class _o_TextFieldKinhMo extends StatefulWidget {
   final TextEditingController controller;
   final String nhan;
   final IconData icon;
   final bool an;
+  final Color mauChu;
   const _o_TextFieldKinhMo({
     required this.controller,
     required this.nhan,
     required this.icon,
+    required this.mauChu,
     this.an = false,
   });
 
@@ -3347,35 +3526,35 @@ class _o_TextFieldKinhMoState extends State<_o_TextFieldKinhMo> {
 
   @override
   Widget build(BuildContext context) {
+    final Color mauChu = widget.mauChu;
     return TextField(
       controller: widget.controller,
       obscureText: widget.an && !_hienMatKhau,
-      style: const TextStyle(color: Colors.white),
-      cursorColor: Colors.white,
+      style: TextStyle(color: mauChu),
+      cursorColor: mauChu,
       decoration: InputDecoration(
         labelText: widget.nhan,
-        labelStyle: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
-        prefixIcon:
-            Icon(widget.icon, color: Colors.white.withValues(alpha: 0.85)),
+        labelStyle: TextStyle(color: mauChu.withValues(alpha: 0.85)),
+        prefixIcon: Icon(widget.icon, color: mauChu.withValues(alpha: 0.85)),
         suffixIcon: widget.an
             ? IconButton(
                 icon: Icon(
                     _hienMatKhau
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
-                    color: Colors.white.withValues(alpha: 0.85)),
+                    color: mauChu.withValues(alpha: 0.85)),
                 onPressed: () => setState(() => _hienMatKhau = !_hienMatKhau),
               )
             : null,
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.12),
+        fillColor: mauChu.withValues(alpha: 0.12),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+          borderSide: BorderSide(color: mauChu.withValues(alpha: 0.4)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.white, width: 1.5),
+          borderSide: BorderSide(color: mauChu, width: 1.5),
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
