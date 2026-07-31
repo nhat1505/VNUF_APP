@@ -14,13 +14,61 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // ==========================================
-// BIẾN QUẢN LÝ TRẠNG THÁI GIAO DIỆN SÁNG / TỐI
+// TRẠNG THÁI TOÀN CỤC CỦA ỨNG DỤNG (gom về 1 nơi)
 // ==========================================
-final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
-final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
-final ValueNotifier<double> glassBlurNotifier = ValueNotifier(20.0);
+// Trước đây các biến dưới đây là các "biến toàn cục" nằm rời rạc bên ngoài
+// mọi class (top-level). Điều đó khiến chúng tồn tại vĩnh viễn trong RAM
+// trong suốt vòng đời app và tạo phụ thuộc chéo khó kiểm soát giữa các màn
+// hình (bất kỳ file/hàm nào cũng có thể đọc/ghi mà không rõ nguồn gốc).
+//
+// Gom chúng vào 1 class `TrangThaiUngDung` không loại bỏ hoàn toàn nhược
+// điểm của biến toàn cục (bản chất vẫn là state dùng chung), nhưng giúp:
+//   - Dễ tìm: chỉ cần đọc 1 class là biết app có bao nhiêu trạng thái dùng
+//     chung, thay vì rải rác khắp file.
+//   - Có "chủ sở hữu" rõ ràng thay vì các biến rời nằm tự do trong global
+//     namespace, hạn chế đặt trùng tên / ghi đè nhầm.
+//   - Là bước đệm an toàn để sau này migrate sang Provider/Riverpod/BLoC:
+//     lúc đó chỉ cần chuyển nội dung class này thành các Provider tương ứng
+//     mà không phải lùng sục biến toàn cục khắp 8000 dòng code.
+//
+// Về lâu dài (dự án lớn hơn), nên thay hẳn bằng Riverpod hoặc BLoC để có
+// vòng đời (lifecycle) gắn với widget tree thay vì sống mãi trong RAM.
+class TrangThaiUngDung {
+  TrangThaiUngDung._();
+
+  // --- Giao diện sáng / tối, cỡ chữ, độ mờ kính ---
+  static final ValueNotifier<ThemeMode> themeNotifier =
+      ValueNotifier(ThemeMode.light);
+  static final ValueNotifier<double> textScaleNotifier = ValueNotifier(1.0);
+  static final ValueNotifier<double> glassBlurNotifier = ValueNotifier(20.0);
+
+  // --- Màu nhấn (accent color) chính của toàn app ---
+  static final ValueNotifier<Color> accentColorNotifier =
+      ValueNotifier(const Color(0xFF0EA5E9));
+
+  // --- Cho phép hiển thị SnackBar từ bất kỳ đâu, kể cả lớp Dart thuần ---
+  static final GlobalKey<ScaffoldMessengerState> khoaThongBaoToanCuc =
+      GlobalKey<ScaffoldMessengerState>();
+
+  // --- Đếm số lần thay đổi dữ liệu để các màn hình tự vẽ lại qua Realtime ---
+  static final ValueNotifier<int> nhatKyPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> baiTapPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> bieuMauPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> camNangPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> tienDoPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> thongBaoSVPhienBanNotifier =
+      ValueNotifier<int>(0);
+  static final ValueNotifier<int> thongBaoGVPhienBanNotifier =
+      ValueNotifier<int>(0);
+}
 
 /// Trả về trắng hoặc đen (tùy độ sáng của [nen]) để chữ/icon luôn đọc được
 /// dù người dùng đổi accent color trong Cài đặt sang bất kỳ tông nào.
@@ -36,17 +84,9 @@ Color mauDamHoaNeuQuaSang(Color mau) {
   return mau;
 }
 
-// Màu nhấn (accent color) chính của toàn app — người dùng tự chọn ở màn hình
-// Cài đặt (hàm bánh răng). Do ColorScheme được dựng từ biến này (fromSeed),
-// mọi nơi trong app đang dùng Theme.of(context).colorScheme.primary (nút
-// bấm, icon đang chọn, viền focus, thanh điều hướng...) sẽ tự đổi màu ngay
-// khi người dùng chọn màu khác, kể cả ở trang đăng nhập.
-final ValueNotifier<Color> accentColorNotifier =
-    ValueNotifier(const Color(0xFF0EA5E9));
-
 // Tạo gradient 3 tông (đậm -> chính -> nhạt) từ MỘT màu nhấn (accent) đang
 // được chọn trong Cài đặt, dùng cho khối header phía trên trang chủ (cả SV
-// và GV). Nhờ vậy khi người dùng đổi accentColorNotifier, phần header sẽ
+// và GV). Nhờ vậy khi người dùng đổi TrangThaiUngDung.accentColorNotifier, phần header sẽ
 // đổi màu theo ngay thay vì bị khoá cứng với tông xanh nước biển mặc định.
 LinearGradient layGradientHeaderTheoAccent(Color accent) {
   return LinearGradient(
@@ -73,38 +113,15 @@ const List<Color> boGamMauTuongPhan = [
   Color(0xFF14B8A6), // Xanh ngọc (turquoise)
 ];
 
-// Cho phép hiển thị thông báo (SnackBar) từ BẤT KỲ ĐÂU trong app — kể cả từ
-// DichVuThongBaoRealtime, một lớp Dart thuần không có BuildContext riêng —
-// mà không cần truyền context qua nhiều tầng widget.
-final GlobalKey<ScaffoldMessengerState> khoaThongBaoToanCuc =
-    GlobalKey<ScaffoldMessengerState>();
-
-// Tăng lên mỗi khi DataBaseGiaLap.nhatKyChung bị thay đổi BỞI SỰ KIỆN REALTIME
-// (không phải do chính màn hình đó tự sửa). Các màn hình hiển thị danh sách
-// nhật ký bọc trong ValueListenableBuilder lắng nghe biến này để tự vẽ lại
-// ngay khi có dữ liệu mới, không cần thoát ra vào lại màn hình.
-final ValueNotifier<int> nhatKyPhienBanNotifier = ValueNotifier<int>(0);
-
-// Tương tự nhatKyPhienBanNotifier, nhưng cho 4 danh mục nội dung do Giảng
-// viên tạo và Sinh viên chỉ xem (một chiều): bài tập, biểu mẫu, cẩm nang,
-// tiến độ. Tăng lên khi có thay đổi từ Realtime để các màn hình SV tương
-// ứng tự vẽ lại ngay, không cần thoát vào lại hoặc khởi động lại app.
-final ValueNotifier<int> baiTapPhienBanNotifier = ValueNotifier<int>(0);
-final ValueNotifier<int> bieuMauPhienBanNotifier = ValueNotifier<int>(0);
-final ValueNotifier<int> camNangPhienBanNotifier = ValueNotifier<int>(0);
-final ValueNotifier<int> tienDoPhienBanNotifier = ValueNotifier<int>(0);
-
-// Tăng lên mỗi khi danh sách thông báo của SV/GV thay đổi (có thông báo
-// mới hoặc vừa được đánh dấu đã đọc), để icon chuông và Trang thông báo
-// tự cập nhật ngay không cần thoát vào lại.
-final ValueNotifier<int> thongBaoSVPhienBanNotifier = ValueNotifier<int>(0);
-final ValueNotifier<int> thongBaoGVPhienBanNotifier = ValueNotifier<int>(0);
-
 // ==========================================
 // CẤU HÌNH SUPABASE
 // ==========================================
-const String supabaseUrl = 'https://ocuqykkbohdkvbndutlc.supabase.co';
-const String supabaseAnonKey = 'sb_publishable_RLF8h5Srl4M_qc_kkkJaKQ_QZkNanBL';
+// KHÔNG hardcode key trực tiếp trong mã nguồn (dễ bị dịch ngược file APK để
+// lấy lại). Giá trị thật được nạp từ file `.env` (KHÔNG đẩy lên Github, đã
+// thêm vào .gitignore) thông qua gói `flutter_dotenv`. Xem `.env.example`
+// để biết các biến cần khai báo và hướng dẫn thiết lập trong README.
+String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
+String get supabaseAnonKey => dotenv.env['SUPABASE_ANON_KEY'] ?? '';
 
 // ==========================================
 // KÉT SẮT BẢO MẬT (SECURE STORAGE)
@@ -129,6 +146,15 @@ class KetSatBaoMat {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // NẠP BIẾN MÔI TRƯỜNG (.env) - PHẢI CHẠY TRƯỚC KHI DÙNG supabaseUrl/Key
+  // File .env KHÔNG được đẩy lên Github (đã thêm vào .gitignore). Xem
+  // .env.example để biết cách tạo file .env của riêng bạn.
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('Cảnh báo: Không tìm thấy/không đọc được file .env - $e');
+  }
+
   // KHỞI TẠO HIVE (CƠ SỞ DỮ LIỆU CỤC BỘ TỐC ĐỘ CAO)
   await Hive.initFlutter();
   await DataBaseGiaLap.moCacHop();
@@ -150,16 +176,16 @@ Future<void> main() async {
   // TẢI CỠ CHỮ ĐÃ LƯU
   final prefs = await SharedPreferences.getInstance();
   final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
-  textScaleNotifier.value = savedScale;
+  TrangThaiUngDung.textScaleNotifier.value = savedScale;
 
   // TẢI ĐỘ KÍNH MỜ ĐÃ LƯU
   final savedBlur = prefs.getDouble('app_glass_blur') ?? 20.0;
-  glassBlurNotifier.value = savedBlur;
+  TrangThaiUngDung.glassBlurNotifier.value = savedBlur;
 
   // TẢI MÀU NHẤN (ACCENT COLOR) ĐÃ LƯU
   final savedAccent = prefs.getInt('app_accent_color');
   if (savedAccent != null) {
-    accentColorNotifier.value = Color(savedAccent);
+    TrangThaiUngDung.accentColorNotifier.value = Color(savedAccent);
   }
 
   // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ
@@ -178,20 +204,20 @@ class VNUFApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeNotifier,
+      valueListenable: TrangThaiUngDung.themeNotifier,
       builder: (_, ThemeMode currentMode, __) {
         return ValueListenableBuilder<double>(
-          valueListenable: textScaleNotifier,
+          valueListenable: TrangThaiUngDung.textScaleNotifier,
           builder: (_, double textScale, __) {
             return ValueListenableBuilder<Color>(
-              valueListenable: accentColorNotifier,
+              valueListenable: TrangThaiUngDung.accentColorNotifier,
               builder: (_, Color accent, __) {
                 // Với giao diện tối, đôn màu nhấn sáng hơn một chút để vẫn nổi
                 // rõ và dễ đọc trên nền tối, thay vì dùng y nguyên màu đã chọn.
                 final Color accentChoNenToi =
                     Color.lerp(accent, Colors.white, 0.22)!;
                 return MaterialApp(
-                  scaffoldMessengerKey: khoaThongBaoToanCuc,
+                  scaffoldMessengerKey: TrangThaiUngDung.khoaThongBaoToanCuc,
                   debugShowCheckedModeBanner: false,
                   themeMode: currentMode,
                   builder: (context, child) {
@@ -446,7 +472,7 @@ class DichVuThongBaoRealtime {
   static RealtimeChannel? _kenh;
 
   static void _hienThiThongBao(String noiDung, Color mau) {
-    khoaThongBaoToanCuc.currentState?.showSnackBar(SnackBar(
+    TrangThaiUngDung.khoaThongBaoToanCuc.currentState?.showSnackBar(SnackBar(
       content: Text(noiDung),
       backgroundColor: mau,
       behavior: SnackBarBehavior.floating,
@@ -472,7 +498,7 @@ class DichVuThongBaoRealtime {
               DataBaseGiaLap.nhatKyChung.insert(0, banGhiMoi);
               SyncService.sapXepMoiNhatLenDau(DataBaseGiaLap.nhatKyChung);
               await DataBaseGiaLap.luuVaoBoNho('nhat_ky');
-              nhatKyPhienBanNotifier.value++;
+              TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
             }
             final tenSV = banGhiMoi['tenSV']?.toString() ?? 'Một sinh viên';
             DataBaseGiaLap.themThongBao(
@@ -499,7 +525,7 @@ class DichVuThongBaoRealtime {
                 .removeWhere((e) => e['id']?.toString() == id);
             if (DataBaseGiaLap.nhatKyChung.length != soLuongTruoc) {
               await DataBaseGiaLap.luuVaoBoNho('nhat_ky');
-              nhatKyPhienBanNotifier.value++;
+              TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
             }
           },
         )
@@ -525,7 +551,7 @@ class DichVuThongBaoRealtime {
             if (idx != -1) {
               DataBaseGiaLap.nhatKyChung[idx] = banGhiMoi;
               await DataBaseGiaLap.luuVaoBoNho('nhat_ky');
-              nhatKyPhienBanNotifier.value++;
+              TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
             }
             final trangThai = banGhiMoi['trangThai']?.toString();
             final laDuyet = trangThai == 'Đã duyệt';
@@ -619,7 +645,7 @@ class DichVuThongBaoRealtime {
       callback: (payload) {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.nganHangBaiTap, 'bai_tap',
-            baiTapPhienBanNotifier,
+            TrangThaiUngDung.baiTapPhienBanNotifier,
             tieuDeThongBao: 'Bài tập mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm bài tập: ${banGhi['tieuDe'] ?? ''}');
@@ -633,7 +659,7 @@ class DichVuThongBaoRealtime {
           Map<String, dynamic>.from(payload.oldRecord),
           DataBaseGiaLap.nganHangBaiTap,
           'bai_tap',
-          baiTapPhienBanNotifier),
+          TrangThaiUngDung.baiTapPhienBanNotifier),
     );
 
     kenh = kenh.onPostgresChanges(
@@ -643,7 +669,7 @@ class DichVuThongBaoRealtime {
       callback: (payload) {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.bieuMauChungTu, 'bieu_mau',
-            bieuMauPhienBanNotifier,
+            TrangThaiUngDung.bieuMauPhienBanNotifier,
             tieuDeThongBao: 'Biểu mẫu mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm biểu mẫu: ${banGhi['tenBieuMau'] ?? ''}');
@@ -657,7 +683,7 @@ class DichVuThongBaoRealtime {
           Map<String, dynamic>.from(payload.oldRecord),
           DataBaseGiaLap.bieuMauChungTu,
           'bieu_mau',
-          bieuMauPhienBanNotifier),
+          TrangThaiUngDung.bieuMauPhienBanNotifier),
     );
 
     kenh = kenh.onPostgresChanges(
@@ -667,7 +693,7 @@ class DichVuThongBaoRealtime {
       callback: (payload) {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.camNangThucTap, 'cam_nang',
-            camNangPhienBanNotifier,
+            TrangThaiUngDung.camNangPhienBanNotifier,
             tieuDeThongBao: 'Cẩm nang mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm cẩm nang: ${banGhi['tieuDe'] ?? ''}');
@@ -681,7 +707,7 @@ class DichVuThongBaoRealtime {
           Map<String, dynamic>.from(payload.oldRecord),
           DataBaseGiaLap.camNangThucTap,
           'cam_nang',
-          camNangPhienBanNotifier),
+          TrangThaiUngDung.camNangPhienBanNotifier),
     );
 
     kenh = kenh.onPostgresChanges(
@@ -691,7 +717,7 @@ class DichVuThongBaoRealtime {
       callback: (payload) {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.tienDoThucTap, 'tien_do',
-            tienDoPhienBanNotifier,
+            TrangThaiUngDung.tienDoPhienBanNotifier,
             moiNhatLenDau: false,
             tieuDeThongBao: 'Cập nhật tiến độ thực tập',
             noiDungThongBao:
@@ -706,7 +732,7 @@ class DichVuThongBaoRealtime {
           Map<String, dynamic>.from(payload.oldRecord),
           DataBaseGiaLap.tienDoThucTap,
           'tien_do',
-          tienDoPhienBanNotifier),
+          TrangThaiUngDung.tienDoPhienBanNotifier),
     );
 
     _kenhNoiDung = kenh..subscribe();
@@ -1273,9 +1299,9 @@ class DataBaseGiaLap {
       luuVaoBoNho(choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
     }
     if (choSinhVien) {
-      thongBaoSVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoSVPhienBanNotifier.value++;
     } else {
-      thongBaoGVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoGVPhienBanNotifier.value++;
     }
   }
 }
@@ -1402,7 +1428,9 @@ Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
               try {
                 final anhCu = File(duongDanAnh.toString());
                 if (await anhCu.exists()) await anhCu.delete();
-              } catch (e) {}
+              } catch (e) {
+                debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
+              }
             }
           }
         }
@@ -1615,7 +1643,9 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   'data': base64Encode(bytes),
                 }
               });
-            } catch (e) {}
+            } catch (e) {
+              debugPrint('Lỗi khi đọc/mã hóa ảnh đính kèm gửi AI: $e');
+            }
           }
           if (parts.isNotEmpty) contents.add({'role': 'user', 'parts': parts});
         } else {
@@ -1717,7 +1747,9 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         try {
           final anhCu = File(duongDanAnh.toString());
           if (await anhCu.exists()) await anhCu.delete();
-        } catch (e) {}
+        } catch (e) {
+          debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
+        }
       }
     }
     final prefs = await SharedPreferences.getInstance();
@@ -2022,6 +2054,119 @@ Widget dieuHuongMucBieuTuong(
   );
 }
 
+// ==========================================
+// WIDGET DÙNG CHUNG (tách ra để tránh copy-paste giữa nhiều màn hình)
+// ==========================================
+// Trước đây hàm này (`_buildModernTextField`) được copy y hệt vào bên trong
+// HeThongTaiKhoanScreen, NhatKyThucTapScreen, NganHangBaiTapGVScreen,
+// QuanLyCamNangGVScreen, QuanLyTienDoGVScreen... (5 bản giống hệt nhau).
+// Nay tách thành 1 hàm top-level dùng chung, gọi ở đâu cũng ra cùng 1 kết
+// quả và chỉ cần sửa 1 chỗ nếu muốn đổi giao diện ô nhập liệu sau này.
+Widget xayTruongNhapLieuHienDai(
+  BuildContext context, {
+  required TextEditingController controller,
+  required String label,
+  required IconData icon,
+  bool readOnly = false,
+  VoidCallback? onTap,
+  int maxLines = 1,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return TextField(
+    controller: controller,
+    readOnly: readOnly,
+    onTap: onTap,
+    maxLines: maxLines,
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: Colors.blueAccent),
+      filled: true,
+      fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    ),
+  );
+}
+
+// Trước đây toàn bộ khối "thanh điều hướng nổi hiệu ứng kính mờ" (khung
+// kính, BackdropFilter, bóng đổ...) được copy y hệt giữa DashboardSinhVien
+// và DashboardGiangVien, chỉ khác nhau ở danh sách icon. Nay tách thành 1
+// widget dùng chung, mỗi Dashboard chỉ truyền vào danh sách icon của mình.
+class ThanhDieuHuongKinhMo extends StatelessWidget {
+  final int currentTab;
+  final List<IconData> danhSachIcon;
+  final ValueChanged<int> onChonTab;
+
+  const ThanhDieuHuongKinhMo({
+    super.key,
+    required this.currentTab,
+    required this.danhSachIcon,
+    required this.onChonTab,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.transparent,
+      padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          bottom: MediaQuery.of(context).padding.bottom + 8,
+          top: 8),
+      child: ValueListenableBuilder<double>(
+        valueListenable: TrangThaiUngDung.glassBlurNotifier,
+        builder: (context, blurValue, child) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(35),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
+              child: Container(
+                height: 70,
+                decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(35),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      )
+                    ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(
+                    danhSachIcon.length,
+                    (index) => dieuHuongMucBieuTuong(
+                      context,
+                      icon: danhSachIcon[index],
+                      index: index,
+                      currentTab: currentTab,
+                      onTap: () => onChonTab(index),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
   showModalBottomSheet(
     context: contextGoc,
@@ -2060,7 +2205,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               ),
               const Divider(),
               ValueListenableBuilder<ThemeMode>(
-                valueListenable: themeNotifier,
+                valueListenable: TrangThaiUngDung.themeNotifier,
                 builder: (context, currentMode, child) {
                   final isDark = currentMode == ThemeMode.dark;
                   return SwitchListTile(
@@ -2068,14 +2213,14 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                     secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
                         color: isDark ? Colors.orange : Colors.blue),
                     value: isDark,
-                    onChanged: (value) => themeNotifier.value =
+                    onChanged: (value) => TrangThaiUngDung.themeNotifier.value =
                         value ? ThemeMode.dark : ThemeMode.light,
                   );
                 },
               ),
               const Divider(),
               ValueListenableBuilder<double>(
-                valueListenable: textScaleNotifier,
+                valueListenable: TrangThaiUngDung.textScaleNotifier,
                 builder: (context, currentScale, child) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(
@@ -2100,7 +2245,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                           label: '${(currentScale * 100).toInt()}%',
                           activeColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) async {
-                            textScaleNotifier.value = val;
+                            TrangThaiUngDung.textScaleNotifier.value = val;
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.setDouble('app_text_scale', val);
                           },
@@ -2112,7 +2257,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               ),
               const Divider(),
               ValueListenableBuilder<double>(
-                valueListenable: glassBlurNotifier,
+                valueListenable: TrangThaiUngDung.glassBlurNotifier,
                 builder: (context, currentBlur, child) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(
@@ -2137,7 +2282,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                           label: currentBlur.toInt().toString(),
                           activeColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) async {
-                            glassBlurNotifier.value = val;
+                            TrangThaiUngDung.glassBlurNotifier.value = val;
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.setDouble('app_glass_blur', val);
                           },
@@ -2149,7 +2294,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               ),
               const Divider(),
               ValueListenableBuilder<Color>(
-                valueListenable: accentColorNotifier,
+                valueListenable: TrangThaiUngDung.accentColorNotifier,
                 builder: (context, currentAccent, child) {
                   final hsv = HSVColor.fromColor(currentAccent);
                   return Padding(
@@ -2181,7 +2326,8 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                                   mau.toARGB32() == currentAccent.toARGB32();
                               return GestureDetector(
                                 onTap: () async {
-                                  accentColorNotifier.value = mau;
+                                  TrangThaiUngDung.accentColorNotifier.value =
+                                      mau;
                                   final prefs =
                                       await SharedPreferences.getInstance();
                                   await prefs.setInt(
@@ -2241,7 +2387,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                                 .withSaturation(0.72)
                                 .withValue(0.82)
                                 .toColor();
-                            accentColorNotifier.value = mauMoi;
+                            TrangThaiUngDung.accentColorNotifier.value = mauMoi;
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.setInt(
                                 'app_accent_color', mauMoi.toARGB32());
@@ -2298,7 +2444,9 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
   Map<String, dynamic> thongTinMap = {};
   try {
     thongTinMap = json.decode(jsonThongTin);
-  } catch (e) {}
+  } catch (e) {
+    debugPrint('Lỗi khi giải mã JSON thông tin tài khoản đã lưu: $e');
+  }
 
   final lopController = TextEditingController(text: thongTinMap['lop'] ?? '');
   final emailController =
@@ -2368,7 +2516,9 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                                   if (await fileCu.exists()) {
                                     await fileCu.delete();
                                   }
-                                } catch (e) {}
+                                } catch (e) {
+                                  debugPrint('Lỗi khi xóa ảnh đại diện cũ: $e');
+                                }
                               }
                               setModalState(() => avatarPath = path);
                               await prefs.setString(
@@ -2906,7 +3056,7 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return ValueListenableBuilder<double>(
-      valueListenable: glassBlurNotifier,
+      valueListenable: TrangThaiUngDung.glassBlurNotifier,
       builder: (context, blurValue, child) {
         return Stack(
           alignment: Alignment.center,
@@ -3068,7 +3218,7 @@ class _ChonVaiTroKinhMoState extends State<_ChonVaiTroKinhMo> {
                 child: SizedBox(
                   width: rong,
                   child: ValueListenableBuilder<double>(
-                    valueListenable: glassBlurNotifier,
+                    valueListenable: TrangThaiUngDung.glassBlurNotifier,
                     builder: (context, blurValue, child) {
                       return ClipRRect(
                         borderRadius: BorderRadius.circular(18),
@@ -3769,7 +3919,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   const SizedBox(height: 22),
                   // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
                   ValueListenableBuilder<double>(
-                    valueListenable: glassBlurNotifier,
+                    valueListenable: TrangThaiUngDung.glassBlurNotifier,
                     builder: (context, blurValue, child) {
                       return ClipRRect(
                         borderRadius: BorderRadius.circular(28),
@@ -4032,9 +4182,9 @@ class _TrangThongBaoState extends State<TrangThongBao> {
     DataBaseGiaLap.luuVaoBoNho(
         widget.choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
     if (widget.choSinhVien) {
-      thongBaoSVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoSVPhienBanNotifier.value++;
     } else {
-      thongBaoGVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoGVPhienBanNotifier.value++;
     }
   }
 
@@ -4047,17 +4197,17 @@ class _TrangThongBaoState extends State<TrangThongBao> {
     DataBaseGiaLap.luuVaoBoNho(
         widget.choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
     if (widget.choSinhVien) {
-      thongBaoSVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoSVPhienBanNotifier.value++;
     } else {
-      thongBaoGVPhienBanNotifier.value++;
+      TrangThaiUngDung.thongBaoGVPhienBanNotifier.value++;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final notifier = widget.choSinhVien
-        ? thongBaoSVPhienBanNotifier
-        : thongBaoGVPhienBanNotifier;
+        ? TrangThaiUngDung.thongBaoSVPhienBanNotifier
+        : TrangThaiUngDung.thongBaoGVPhienBanNotifier;
     return ValueListenableBuilder<int>(
       valueListenable: notifier,
       builder: (context, _, __) {
@@ -4232,7 +4382,9 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
           if (hanChotMoiNhat == null || date.isAfter(hanChotMoiNhat)) {
             hanChotMoiNhat = date;
           }
-        } catch (e) {}
+        } catch (e) {
+          debugPrint('Lỗi khi phân tích ngày hạn chót từ chuỗi văn bản: $e');
+        }
       }
     }
 
@@ -4328,7 +4480,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                             top: -2,
                             right: -2,
                             child: ValueListenableBuilder<int>(
-                              valueListenable: thongBaoSVPhienBanNotifier,
+                              valueListenable:
+                                  TrangThaiUngDung.thongBaoSVPhienBanNotifier,
                               builder: (context, _, __) {
                                 final soChuaDoc = DataBaseGiaLap.thongBaoSV
                                     .where((e) => e['daDoc'] != true)
@@ -4515,77 +4668,16 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 onQuayLai: () => setState(() => _currentTab = 2)),
           ],
         ),
-        bottomNavigationBar: Container(
-          color: Colors.transparent,
-          padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).padding.bottom + 8,
-              top: 8),
-          child: ValueListenableBuilder<double>(
-            valueListenable: glassBlurNotifier,
-            builder: (context, blurValue, child) {
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(35),
-                child: BackdropFilter(
-                  filter:
-                      ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
-                  child: Container(
-                    height: 70,
-                    decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(35),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          )
-                        ]),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.folder_open_rounded,
-                            index: 0,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 0)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.account_balance_wallet_outlined,
-                            index: 1,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 1)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.home_rounded,
-                            index: 2,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 2)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.edit_document,
-                            index: 3,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 3)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.assignment_outlined,
-                            index: 4,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 4)),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+        bottomNavigationBar: ThanhDieuHuongKinhMo(
+          currentTab: _currentTab,
+          danhSachIcon: const [
+            Icons.folder_open_rounded,
+            Icons.account_balance_wallet_outlined,
+            Icons.home_rounded,
+            Icons.edit_document,
+            Icons.assignment_outlined,
+          ],
+          onChonTab: (i) => setState(() => _currentTab = i),
         ),
         floatingActionButton: _currentTab == 2
             ? FloatingActionButton(
@@ -4852,7 +4944,8 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                                 top: -2,
                                 right: -2,
                                 child: ValueListenableBuilder<int>(
-                                  valueListenable: thongBaoGVPhienBanNotifier,
+                                  valueListenable: TrangThaiUngDung
+                                      .thongBaoGVPhienBanNotifier,
                                   builder: (context, _, __) {
                                     final soChuaDoc = DataBaseGiaLap.thongBaoGV
                                         .where((e) => e['daDoc'] != true)
@@ -5028,77 +5121,16 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 onQuayLai: () => setState(() => _currentTab = 2)), // 4
           ],
         ),
-        bottomNavigationBar: Container(
-          color: Colors.transparent,
-          padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).padding.bottom + 8,
-              top: 8),
-          child: ValueListenableBuilder<double>(
-            valueListenable: glassBlurNotifier,
-            builder: (context, blurValue, child) {
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(35),
-                child: BackdropFilter(
-                  filter:
-                      ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
-                  child: Container(
-                    height: 70,
-                    decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(35),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          )
-                        ]),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.library_books_outlined,
-                            index: 0,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 0)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.fact_check_outlined,
-                            index: 1,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 1)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.dashboard_rounded,
-                            index: 2,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 2)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.folder_shared_outlined,
-                            index: 3,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 3)),
-                        dieuHuongMucBieuTuong(context,
-                            icon: Icons.calendar_month_outlined,
-                            index: 4,
-                            currentTab: _currentTab,
-                            onTap: () => setState(() => _currentTab = 4)),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+        bottomNavigationBar: ThanhDieuHuongKinhMo(
+          currentTab: _currentTab,
+          danhSachIcon: const [
+            Icons.library_books_outlined,
+            Icons.fact_check_outlined,
+            Icons.dashboard_rounded,
+            Icons.folder_shared_outlined,
+            Icons.calendar_month_outlined,
+          ],
+          onChonTab: (i) => setState(() => _currentTab = i),
         ),
       ),
     );
@@ -5349,8 +5381,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
               final isDark = Theme.of(context).brightness == Brightness.dark;
               return BackdropFilter(
                   filter: ImageFilter.blur(
-                      sigmaX: glassBlurNotifier.value,
-                      sigmaY: glassBlurNotifier.value),
+                      sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
+                      sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
                   child: Padding(
                       padding: EdgeInsets.only(
                           bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -5437,12 +5469,12 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                       setModalState(() => loaiDuocChon = val!),
                                 ),
                                 const SizedBox(height: 16),
-                                _buildModernTextField(context,
+                                xayTruongNhapLieuHienDai(context,
                                     controller: soHieuController,
                                     label: 'Số hiệu (VD: 111, 1111)',
                                     icon: Icons.numbers),
                                 const SizedBox(height: 16),
-                                _buildModernTextField(context,
+                                xayTruongNhapLieuHienDai(context,
                                     controller: tenController,
                                     label: 'Tên tài khoản',
                                     icon: Icons.text_fields),
@@ -5534,36 +5566,6 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
       soHieuController.dispose();
       tenController.dispose();
     });
-  }
-
-  Widget _buildModernTextField(BuildContext context,
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      bool readOnly = false,
-      VoidCallback? onTap,
-      int maxLines = 1}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      onTap: onTap,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.blueAccent),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      ),
-    );
   }
 
   Widget _buildTaiKhoanNode(TaiKhoan tk, {double leftPadding = 0.0}) {
@@ -5781,7 +5783,8 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => BackdropFilter(
         filter: ImageFilter.blur(
-            sigmaX: glassBlurNotifier.value, sigmaY: glassBlurNotifier.value),
+            sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
+            sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
         child: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -5831,20 +5834,20 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                   ],
                 ),
                 const SizedBox(height: 25),
-                _buildModernTextField(context,
+                xayTruongNhapLieuHienDai(context,
                     controller: _ngayController,
                     label: 'Ngày thực tập',
                     icon: Icons.calendar_month_rounded,
                     readOnly: true,
                     onTap: chonNgay),
                 const SizedBox(height: 16),
-                _buildModernTextField(context,
+                xayTruongNhapLieuHienDai(context,
                     controller: _noiDungController,
                     label: 'Nội dung chi tiết',
                     icon: Icons.notes_rounded,
                     maxLines: 3),
                 const SizedBox(height: 16),
-                _buildModernTextField(context,
+                xayTruongNhapLieuHienDai(context,
                     controller: _chungTuController,
                     label: 'Đính kèm chứng từ (Nếu có)',
                     icon: Icons.attachment_rounded),
@@ -5886,40 +5889,10 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
     );
   }
 
-  Widget _buildModernTextField(BuildContext context,
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      bool readOnly = false,
-      VoidCallback? onTap,
-      int maxLines = 1}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      onTap: onTap,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.blueAccent),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: nhatKyPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.nhatKyPhienBanNotifier,
       builder: (context, _, __) {
         final nhatKyCuaToi = DataBaseGiaLap.nhatKyChung
             .where((nk) => nk['maSV'] == _maSV)
@@ -6154,7 +6127,7 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: nhatKyPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.nhatKyPhienBanNotifier,
       builder: (context, _, __) {
         final danhSachChoDuyet = DataBaseGiaLap.nhatKyChung;
         return Scaffold(
@@ -6705,8 +6678,8 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
               filter: ImageFilter.blur(
-                  sigmaX: glassBlurNotifier.value,
-                  sigmaY: glassBlurNotifier.value),
+                  sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
+                  sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -6755,12 +6728,12 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                                       letterSpacing: 0.5)),
                             ]),
                             const SizedBox(height: 25),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _tieuDeController,
                                 label: 'Tiêu đề bài tập',
                                 icon: Icons.title),
                             const SizedBox(height: 16),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _noiDungController,
                                 label: 'Nội dung nghiệp vụ / Câu hỏi',
                                 icon: Icons.description,
@@ -6827,36 +6800,6 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen> {
                                             fontSize: 16))))
                           ]))),
             ));
-  }
-
-  Widget _buildModernTextField(BuildContext context,
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      bool readOnly = false,
-      VoidCallback? onTap,
-      int maxLines = 1}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      onTap: onTap,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.blueAccent),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      ),
-    );
   }
 
   Future<bool?> _xacNhanXoa(BuildContext context) {
@@ -7004,8 +6947,8 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
               filter: ImageFilter.blur(
-                  sigmaX: glassBlurNotifier.value,
-                  sigmaY: glassBlurNotifier.value),
+                  sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
+                  sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -7054,12 +6997,12 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                       letterSpacing: 0.5)),
                             ]),
                             const SizedBox(height: 25),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _tieuDeController,
                                 label: 'Tiêu đề ngắn gọn',
                                 icon: Icons.title),
                             const SizedBox(height: 16),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _noiDungController,
                                 label: 'Chi tiết lời khuyên / Yêu cầu',
                                 icon: Icons.description,
@@ -7124,36 +7067,6 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                             fontSize: 16))))
                           ]))),
             ));
-  }
-
-  Widget _buildModernTextField(BuildContext context,
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      bool readOnly = false,
-      VoidCallback? onTap,
-      int maxLines = 1}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      onTap: onTap,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.blueAccent),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      ),
-    );
   }
 
   Future<bool?> _xacNhanXoa(BuildContext context) {
@@ -7295,8 +7208,8 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
         backgroundColor: Colors.transparent,
         builder: (context) => BackdropFilter(
               filter: ImageFilter.blur(
-                  sigmaX: glassBlurNotifier.value,
-                  sigmaY: glassBlurNotifier.value),
+                  sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
+                  sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
               child: Padding(
                   padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -7345,18 +7258,18 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                       letterSpacing: 0.5)),
                             ]),
                             const SizedBox(height: 25),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _tuanController,
                                 label: 'Giai đoạn (VD: Tuần 1 - Tuần 2)',
                                 icon: Icons.view_week),
                             const SizedBox(height: 16),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _viecController,
                                 label: 'Công việc cần làm',
                                 icon: Icons.work_outline,
                                 maxLines: 2),
                             const SizedBox(height: 16),
-                            _buildModernTextField(context,
+                            xayTruongNhapLieuHienDai(context,
                                 controller: _hanNopController,
                                 label: 'Hạn nộp (VD: 30/06/2026)',
                                 icon: Icons.event_available),
@@ -7422,36 +7335,6 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                             fontSize: 16))))
                           ]))),
             ));
-  }
-
-  Widget _buildModernTextField(BuildContext context,
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      bool readOnly = false,
-      VoidCallback? onTap,
-      int maxLines = 1}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      onTap: onTap,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.blueAccent),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      ),
-    );
   }
 
   Future<bool?> _xacNhanXoa(BuildContext context) {
@@ -7619,7 +7502,7 @@ class _BieuMauChungTuSVScreenState extends State<BieuMauChungTuSVScreen> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: bieuMauPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.bieuMauPhienBanNotifier,
       builder: (context, _, __) {
         final String tuKhoa = _tuKhoaTimKiem.trim().toLowerCase();
         final danhSachLoc = tuKhoa.isEmpty
@@ -7644,7 +7527,7 @@ class _BieuMauChungTuSVScreenState extends State<BieuMauChungTuSVScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(15, 15, 15, 5),
                 child: ValueListenableBuilder<double>(
-                  valueListenable: glassBlurNotifier,
+                  valueListenable: TrangThaiUngDung.glassBlurNotifier,
                   builder: (context, blurValue, child) {
                     final bool isDark =
                         Theme.of(context).brightness == Brightness.dark;
@@ -7903,7 +7786,7 @@ class BaiTapDinhKhoanSVScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: baiTapPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.baiTapPhienBanNotifier,
       builder: (context, _, __) {
         return Scaffold(
             appBar: AppBar(
@@ -8182,7 +8065,7 @@ class CamNangThucTapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: camNangPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.camNangPhienBanNotifier,
       builder: (context, _, __) {
         final camNang = DataBaseGiaLap.camNangThucTap;
         return Scaffold(
@@ -8244,7 +8127,7 @@ class LichNopBaoCaoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: tienDoPhienBanNotifier,
+      valueListenable: TrangThaiUngDung.tienDoPhienBanNotifier,
       builder: (context, _, __) {
         final mieuTaTienDo = DataBaseGiaLap.tienDoThucTap;
 
