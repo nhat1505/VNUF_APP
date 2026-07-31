@@ -44,6 +44,22 @@ Color mauDamHoaNeuQuaSang(Color mau) {
 final ValueNotifier<Color> accentColorNotifier =
     ValueNotifier(const Color(0xFF0EA5E9));
 
+// Tạo gradient 3 tông (đậm -> chính -> nhạt) từ MỘT màu nhấn (accent) đang
+// được chọn trong Cài đặt, dùng cho khối header phía trên trang chủ (cả SV
+// và GV). Nhờ vậy khi người dùng đổi accentColorNotifier, phần header sẽ
+// đổi màu theo ngay thay vì bị khoá cứng với tông xanh nước biển mặc định.
+LinearGradient layGradientHeaderTheoAccent(Color accent) {
+  return LinearGradient(
+    colors: [
+      Color.lerp(accent, Colors.black, 0.45)!,
+      accent,
+      Color.lerp(accent, Colors.white, 0.25)!,
+    ],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+}
+
 // Bộ màu tương phản TƯƠI - TRẺ TRUNG gợi ý sẵn để người dùng chọn nhanh
 // trong Cài đặt (độ bão hoà cao, tươi sáng hơn thay vì tông trầm/công sở).
 const List<Color> boGamMauTuongPhan = [
@@ -2205,11 +2221,11 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                         const SizedBox(height: 6),
                         // Thanh kéo tinh chỉnh sắc độ (hue) tự do, giống kiểu
                         // thanh kéo cỡ chữ và kính mờ ở trên
-                        Row(
+                        const Row(
                           children: [
-                            const Icon(Icons.tune, color: Colors.grey),
-                            const SizedBox(width: 15),
-                            const Text('Tinh chỉnh sắc độ',
+                            Icon(Icons.tune, color: Colors.grey),
+                            SizedBox(width: 15),
+                            Text('Tinh chỉnh sắc độ',
                                 style: TextStyle(fontSize: 13)),
                           ],
                         ),
@@ -2619,37 +2635,238 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
 // mảnh + quầng sáng lan tỏa phía sau, dùng đúng chất liệu (blur, alpha,
 // border) như card đăng nhập bên dưới, để logo hòa vào nền gradient thay
 // vì là một tấm ảnh dán đè lên trên.
-// Vẽ mặt nước gợn sóng bên trong khung tròn - dùng cho hiệu ứng "chất lỏng
-// đang đầy dần" phía sau logo.
-class _VeMatNuoc extends CustomPainter {
-  final double mucNuoc; // 0..1, tỉ lệ nước dâng từ đáy lên
-  final double phaSong; // pha sóng, chạy liên tục để mặt nước gợn sóng
-  final Color mauNuoc;
+// ---- Các mốc thời gian (0..1) chia vòng lặp hoạt hình thành từng giai
+// đoạn: nước dâng đầy -> người bơi xuống mở nắp -> nước thoát hết -> người
+// bơi vào đóng nắp -> nghỉ một nhịp ngắn rồi lặp lại từ đầu. Giai đoạn dâng
+// và thoát nước được kéo dài tỉ lệ (so với các giai đoạn còn lại) để chuyển
+// động chậm rãi, dễ quan sát hơn thay vì trôi qua quá nhanh. ----
+const double _tDayXong = 0.50; // nước dâng đầy xong (chậm hơn trước)
+const double _tToiNap = 0.56; // người bơi xuống tới nắp
+const double _tMoNapXong = 0.60; // mở nắp xong, nước bắt đầu thoát
+const double _tThoatXong = 0.90; // nước thoát hết (chậm hơn trước)
+const double _tToiNapLanHai = 0.95; // người bơi vào lại tới nắp
+const double _tDongNapXong = 0.99; // đóng nắp xong
 
-  _VeMatNuoc(
-      {required this.mucNuoc, required this.phaSong, required this.mauNuoc});
+// Hàm làm mượt chuyển động (smoothstep) thay cho chuyển động tuyến tính khô
+// cứng, dùng chung cho cả mực nước lẫn góc mở nắp và vị trí người bơi.
+double _lamMuot(double x) {
+  final double c = x.clamp(0.0, 1.0);
+  return c * c * (3 - 2 * c);
+}
+
+// Mực nước (0..1) tại thời điểm t trong vòng lặp.
+double _mucNuocTaiT(double t) {
+  if (t <= _tDayXong) return _lamMuot(t / _tDayXong);
+  if (t <= _tMoNapXong) return 1.0; // đầy, giữ nguyên trong lúc mở nắp
+  if (t <= _tThoatXong) {
+    return 1.0 - _lamMuot((t - _tMoNapXong) / (_tThoatXong - _tMoNapXong));
+  }
+  return 0.0; // đã cạn, giữ nguyên trong lúc đóng nắp
+}
+
+// Độ mở của nắp cống (0 = đóng khít, 1 = mở hết) tại thời điểm t.
+double _doMoNapTaiT(double t) {
+  if (t <= _tToiNap) return 0.0;
+  if (t <= _tMoNapXong) {
+    return _lamMuot((t - _tToiNap) / (_tMoNapXong - _tToiNap));
+  }
+  if (t <= _tToiNapLanHai) return 1.0; // mở suốt lúc nước thoát
+  if (t <= _tDongNapXong) {
+    return 1.0 -
+        _lamMuot((t - _tToiNapLanHai) / (_tDongNapXong - _tToiNapLanHai));
+  }
+  return 0.0;
+}
+
+// Vẽ một người bơi cách điệu tối giản: đầu tròn + thân thuôn + 2 nét tay,
+// xoay theo hướng bơi. viTri là tâm thân người, gocRad là hướng bơi.
+void _veNguoiBoi(
+    Canvas canvas, Offset viTri, double gocRad, double doDam, double coDo) {
+  if (doDam <= 0.01) return;
+  canvas.save();
+  canvas.translate(viTri.dx, viTri.dy);
+  canvas.rotate(gocRad);
+  canvas.scale(coDo);
+  final Paint son = Paint()
+    ..color = Colors.white.withValues(alpha: doDam)
+    ..style = PaintingStyle.fill;
+  final Paint netNguoi = Paint()
+    ..color = Colors.white.withValues(alpha: doDam)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.6
+    ..strokeCap = StrokeCap.round;
+  // Thân người: hình thuôn nằm dọc theo hướng bơi.
+  canvas.drawOval(const Rect.fromLTWH(-3.2, -8, 6.4, 12), son);
+  // Đầu.
+  canvas.drawCircle(const Offset(0, -10), 3.4, son);
+  // Hai tay đang sải bơi (vẽ 2 cung cong đối xứng).
+  final Path tayTrai = Path()
+    ..moveTo(-2, -4)
+    ..quadraticBezierTo(-10, -6, -9, 2);
+  final Path tayPhai = Path()
+    ..moveTo(2, -4)
+    ..quadraticBezierTo(10, -2, 8, 6);
+  canvas.drawPath(tayTrai, netNguoi);
+  canvas.drawPath(tayPhai, netNguoi);
+  // Chân đang đạp nước.
+  final Path chan = Path()
+    ..moveTo(-1.5, 4)
+    ..quadraticBezierTo(-4, 9, -2, 13);
+  final Path chanHai = Path()
+    ..moveTo(1.5, 4)
+    ..quadraticBezierTo(4, 9, 2, 13);
+  canvas.drawPath(chan, netNguoi);
+  canvas.drawPath(chanHai, netNguoi);
+  canvas.restore();
+}
+
+// Vẽ nắp cống và lỗ thoát nước ở đáy khung. doMoNap 0..1 quyết định nắp
+// đóng khít hay bật mở lộ lỗ thoát; dùng phép co bề ngang để giả lập nắp
+// đang lật mở (giống bản lề) mà không cần dựng khối 3D thật sự.
+void _veNapCong(Canvas canvas, Offset loThoat, double doMoNap) {
+  const double rongNap = 20.0;
+  const double caoNap = 5.0;
+  // Lỗ thoát: chấm tối, chỉ thấy rõ khi nắp đã hé mở.
+  canvas.drawOval(
+    Rect.fromCenter(center: loThoat, width: 13, height: 6),
+    Paint()..color = Colors.black.withValues(alpha: 0.32 * doMoNap),
+  );
+  // Nắp: co hẹp bề ngang theo góc mở (mô phỏng lật lên), đồng thời nhấc
+  // lên cao hơn lỗ khi mở.
+  final double gocRad = doMoNap * (pi / 2 - 0.12);
+  final double rongHienTai = rongNap * cos(gocRad).clamp(0.08, 1.0);
+  final double nhacLen = 6.0 * doMoNap;
+  canvas.save();
+  canvas.translate(loThoat.dx, loThoat.dy - nhacLen);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: rongHienTai, height: caoNap),
+      const Radius.circular(2.5),
+    ),
+    Paint()
+      ..color = Colors.white.withValues(alpha: 0.92)
+      ..style = PaintingStyle.fill,
+  );
+  canvas.restore();
+}
+
+// Vệt xoáy nhỏ quanh lỗ thoát khi nước đang chảy ra, tăng cảm giác "nước
+// đang rút" thay vì mực nước tự nhiên biến mất.
+void _veXoayNuocThoat(
+    Canvas canvas, Offset loThoat, double gocXoay, double doDam) {
+  if (doDam <= 0.01) return;
+  final Paint net = Paint()
+    ..color = Colors.white.withValues(alpha: doDam * 0.7)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2
+    ..strokeCap = StrokeCap.round;
+  for (int i = 0; i < 3; i++) {
+    final double goc = gocXoay + i * (2 * pi / 3);
+    final Rect vungCung = Rect.fromCenter(
+        center: loThoat, width: 16 + i * 3, height: 8 + i * 1.5);
+    canvas.drawArc(vungCung, goc, 1.6, false, net);
+  }
+}
+
+class _VeMatNuocDangDay extends CustomPainter {
+  final double t; // 0..1, tiến trình toàn bộ vòng lặp hoạt hình
+  final double phaSong; // pha sóng, chạy liên tục để mặt nước gợn sóng
+
+  _VeMatNuocDangDay({required this.t, required this.phaSong});
 
   @override
   void paint(Canvas canvas, Size size) {
-    const double bienDoSong = 5.0;
-    final double yNen = size.height * (1 - mucNuoc);
-    final Path duong = Path()..moveTo(0, yNen);
-    const double buoc = 4.0;
-    for (double x = 0; x <= size.width; x += buoc) {
-      final double y = yNen +
-          sin((x / size.width * 2 * pi) + phaSong) * bienDoSong * mucNuoc;
-      duong.lineTo(x, y);
+    final double mucNuoc = _mucNuocTaiT(t);
+    final double doMoNap = _doMoNapTaiT(t);
+    final Offset loThoat = Offset(size.width / 2, size.height - 9);
+
+    // ----- Vẽ khối nước (nếu còn nước) -----
+    if (mucNuoc > 0.003) {
+      const double bienDoSong = 5.0;
+      final double yNen = size.height * (1 - mucNuoc);
+      final Path duong = Path()..moveTo(0, yNen);
+      const double buoc = 4.0;
+      for (double x = 0; x <= size.width; x += buoc) {
+        final double y = yNen +
+            sin((x / size.width * 2 * pi) + phaSong) * bienDoSong * mucNuoc;
+        duong.lineTo(x, y);
+      }
+      duong
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      // Nước màu trắng, hơi trong suốt để logo phía dưới vẫn còn thấy được.
+      canvas.drawPath(
+          duong, Paint()..color = Colors.white.withValues(alpha: 0.55));
+      // Viền mặt nước sáng rõ hơn, làm nổi bật đường gợn sóng.
+      final Path vienSong = Path()..moveTo(0, yNen);
+      for (double x = 0; x <= size.width; x += buoc) {
+        final double y = yNen +
+            sin((x / size.width * 2 * pi) + phaSong) * bienDoSong * mucNuoc;
+        vienSong.lineTo(x, y);
+      }
+      canvas.drawPath(
+        vienSong,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
     }
-    duong
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(duong, Paint()..color = mauNuoc);
+
+    // ----- Giọt nước rơi trong lúc mực nước còn đang dâng -----
+    if (t <= _tDayXong) {
+      final double yNenHienTai = size.height * (1 - mucNuoc);
+      if (yNenHienTai > 6) {
+        const List<double> viTriX = [0.32, 0.52, 0.7];
+        for (int i = 0; i < viTriX.length; i++) {
+          final double chuKy = (t * 3.0 + i * 0.33) % 1.0;
+          final double y = chuKy * yNenHienTai;
+          final double x = viTriX[i] * size.width;
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(x, y), width: 5.5, height: 11),
+            Paint()..color = Colors.white.withValues(alpha: 0.85),
+          );
+        }
+      }
+    }
+
+    // ----- Nắp cống + lỗ thoát, luôn hiển thị ở đáy khung -----
+    _veNapCong(canvas, loThoat, doMoNap);
+
+    // ----- Xoáy nước khi đang thoát -----
+    if (t > _tMoNapXong && t <= _tThoatXong) {
+      _veXoayNuocThoat(canvas, loThoat, t * 14, doMoNap);
+    }
+
+    // ----- Người bơi xuống mở nắp -----
+    if (t > _tDayXong && t <= _tMoNapXong + 0.02) {
+      final double tienTrinh =
+          _lamMuot(((t - _tDayXong) / (_tToiNap - _tDayXong)).clamp(0.0, 1.0));
+      final double yBatDau = size.height * 0.16;
+      final double y = yBatDau + (loThoat.dy - 14 - yBatDau) * tienTrinh;
+      final double x = size.width / 2 + sin(t * 30) * 6;
+      _veNguoiBoi(canvas, Offset(x, y), pi / 2 + sin(t * 10) * 0.15, 0.9, 1.0);
+    }
+
+    // ----- Người bơi vào đóng nắp -----
+    if (t > _tThoatXong && t <= _tDongNapXong + 0.02) {
+      final double bienMat = t > _tDongNapXong
+          ? 1.0 - ((t - _tDongNapXong) / 0.02).clamp(0.0, 1.0)
+          : 1.0;
+      final double xuatHien = _lamMuot(
+          ((t - _tThoatXong) / (_tToiNapLanHai - _tThoatXong)).clamp(0.0, 1.0));
+      final double yBatDau = size.height * 0.5;
+      final double y = yBatDau + (loThoat.dy - 14 - yBatDau) * xuatHien;
+      final double x = size.width / 2 + sin(t * 30) * 5;
+      _veNguoiBoi(canvas, Offset(x, y), -pi / 2 + sin(t * 10) * 0.15,
+          0.9 * bienMat, 1.0);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _VeMatNuoc oldDelegate) =>
-      oldDelegate.mucNuoc != mucNuoc || oldDelegate.phaSong != phaSong;
+  bool shouldRepaint(covariant _VeMatNuocDangDay oldDelegate) =>
+      oldDelegate.t != t || oldDelegate.phaSong != phaSong;
 }
 
 class _KhungLogoKinhMo extends StatefulWidget {
@@ -2660,15 +2877,17 @@ class _KhungLogoKinhMo extends StatefulWidget {
 
 class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
     with TickerProviderStateMixin {
-  late final AnimationController _dangDay; // mực nước dâng từ 0 -> 1, lặp
+  late final AnimationController _vongLap; // tiến trình toàn bộ kịch bản, lặp
   late final AnimationController _gonSong; // chuyển động gợn sóng liên tục
 
   @override
   void initState() {
     super.initState();
-    _dangDay = AnimationController(
+    // Kịch bản đủ dài để người dùng kịp nhìn thấy từng giai đoạn: nước dâng
+    // đầy -> người bơi mở nắp -> nước thoát -> người đóng nắp -> nghỉ ngắn.
+    _vongLap = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3400),
+      duration: const Duration(milliseconds: 13000),
     )..repeat();
     _gonSong = AnimationController(
       vsync: this,
@@ -2678,7 +2897,7 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
 
   @override
   void dispose() {
-    _dangDay.dispose();
+    _vongLap.dispose();
     _gonSong.dispose();
     super.dispose();
   }
@@ -2686,7 +2905,6 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mauChinh = Theme.of(context).colorScheme.primary;
     return ValueListenableBuilder<double>(
       valueListenable: glassBlurNotifier,
       builder: (context, blurValue, child) {
@@ -2737,22 +2955,17 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // Lớp chất lỏng đang dâng lên, gợn sóng liên tục.
+                      // Kịch bản: nước dâng đầy -> người bơi mở nắp thoát
+                      // nước -> nước rút cạn -> người bơi vào đóng nắp lại.
                       Positioned.fill(
                         child: ClipOval(
                           child: AnimatedBuilder(
-                            animation: Listenable.merge([_dangDay, _gonSong]),
+                            animation: Listenable.merge([_vongLap, _gonSong]),
                             builder: (context, _) {
                               return CustomPaint(
-                                painter: _VeMatNuoc(
-                                  mucNuoc: _dangDay.value,
+                                painter: _VeMatNuocDangDay(
+                                  t: _vongLap.value,
                                   phaSong: _gonSong.value * 2 * pi,
-                                  mauNuoc: (mauChinh.computeLuminance() > 0.5
-                                          ? Color.lerp(
-                                              mauChinh, Colors.black, 0.2)!
-                                          : Color.lerp(
-                                              mauChinh, Colors.white, 0.2)!)
-                                      .withValues(alpha: 0.4),
                                 ),
                               );
                             },
@@ -2779,6 +2992,218 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
           ],
         );
       },
+    );
+  }
+}
+
+// ==========================================
+// Ô CHỌN VAI TRÒ (SINH VIÊN / GIẢNG VIÊN) - KÍNH MỜ, BO GÓC
+// ==========================================
+// Thay cho DropdownButton mặc định của Flutter (vuông vức, không tùy biến
+// được lớp phủ khi "sổ ra"), widget này tự vẽ menu bật lên ngay bên dưới ô
+// chọn bằng OverlayEntry + CompositedTransformFollower, có bo góc và hiệu
+// ứng kính mờ (BackdropFilter) đồng bộ với phong cách card đăng nhập/huy
+// hiệu logo phía trên.
+class _ChonVaiTroKinhMo extends StatefulWidget {
+  final String giaTri;
+  final ValueChanged<String> onChon;
+  final Color mauChu;
+  final Color mainColor;
+  final bool isDark;
+
+  const _ChonVaiTroKinhMo({
+    required this.giaTri,
+    required this.onChon,
+    required this.mauChu,
+    required this.mainColor,
+    required this.isDark,
+  });
+
+  @override
+  State<_ChonVaiTroKinhMo> createState() => _ChonVaiTroKinhMoState();
+}
+
+class _ChonVaiTroKinhMoState extends State<_ChonVaiTroKinhMo> {
+  final LayerLink _lienKet = LayerLink();
+  OverlayEntry? _lopPhu;
+  bool _dangMo = false;
+
+  static const List<String> _cacTuyChon = ['Sinh viên', 'Giảng viên'];
+
+  @override
+  void dispose() {
+    _lopPhu?.remove();
+    _lopPhu = null;
+    super.dispose();
+  }
+
+  void _dongMenu() {
+    _lopPhu?.remove();
+    _lopPhu = null;
+    if (mounted) setState(() => _dangMo = false);
+  }
+
+  void _moMenu() {
+    final RenderBox? hop = context.findRenderObject() as RenderBox?;
+    if (hop == null) return;
+    final double rong = hop.size.width;
+
+    _lopPhu = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            // Lớp phủ trong suốt để bắt sự kiện chạm ra ngoài, tự đóng menu.
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _dongMenu,
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _lienKet,
+              showWhenUnlinked: false,
+              offset: Offset(0, hop.size.height + 8),
+              child: Material(
+                color: Colors.transparent,
+                child: SizedBox(
+                  width: rong,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: glassBlurNotifier,
+                    builder: (context, blurValue, child) {
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                              sigmaX: blurValue, sigmaY: blurValue),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: widget.isDark
+                            ? const Color(0xFF1B1F2C).withValues(alpha: 0.85)
+                            : Colors.white.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.4),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: _cacTuyChon.map((tuyChon) {
+                          final bool dangChon = tuyChon == widget.giaTri;
+                          return InkWell(
+                            onTap: () {
+                              widget.onChon(tuyChon);
+                              _dongMenu();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: dangChon
+                                    ? widget.mainColor.withValues(alpha: 0.18)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    tuyChon == 'Sinh viên'
+                                        ? Icons.school_outlined
+                                        : Icons.badge_outlined,
+                                    size: 18,
+                                    color: widget.mauChu,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      tuyChon,
+                                      style: TextStyle(
+                                        color: widget.mauChu,
+                                        fontWeight: dangChon
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  if (dangChon)
+                                    Icon(Icons.check_rounded,
+                                        size: 18, color: widget.mauChu),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    Overlay.of(context).insert(_lopPhu!);
+    setState(() => _dangMo = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CompositedTransformTarget(
+      link: _lienKet,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _dangMo ? _dongMenu() : _moMenu(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+            decoration: BoxDecoration(
+              color: widget.mauChu.withValues(alpha: 0.12),
+              border: Border.all(color: widget.mauChu.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  widget.giaTri == 'Sinh viên'
+                      ? Icons.school_outlined
+                      : Icons.badge_outlined,
+                  size: 18,
+                  color: widget.mauChu,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.giaTri,
+                    style: TextStyle(
+                        color: widget.mauChu, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                AnimatedRotation(
+                  turns: _dangMo ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(Icons.expand_more_rounded, color: widget.mauChu),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3378,35 +3803,12 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 15),
-                          decoration: BoxDecoration(
-                              color: mauChu.withValues(alpha: 0.12),
-                              border: Border.all(
-                                  color: mauChu.withValues(alpha: 0.4)),
-                              borderRadius: BorderRadius.circular(12)),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: vaiTroDuocChon,
-                              isExpanded: true,
-                              dropdownColor:
-                                  isDark ? const Color(0xFF1B1F2C) : mainColor,
-                              icon: Icon(Icons.expand_more, color: mauChu),
-                              style: TextStyle(
-                                  color: mauChu, fontWeight: FontWeight.w600),
-                              onChanged: (val) =>
-                                  setState(() => vaiTroDuocChon = val!),
-                              items: ['Sinh viên', 'Giảng viên']
-                                  .map((e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e,
-                                          style: TextStyle(
-                                              color: mauChuTuongPhan(isDark
-                                                  ? const Color(0xFF1B1F2C)
-                                                  : mainColor)))))
-                                  .toList(),
-                            ),
-                          ),
+                        _ChonVaiTroKinhMo(
+                          giaTri: vaiTroDuocChon,
+                          onChon: (val) => setState(() => vaiTroDuocChon = val),
+                          mauChu: mauChu,
+                          mainColor: mainColor,
+                          isDark: isDark,
                         ),
                         const SizedBox(height: 16),
                         _o_TextFieldKinhMo(
@@ -3862,12 +4264,9 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
         Container(
           padding:
               const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
-          decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [
-            Color(0xFF0C4A6E),
-            Color(0xFF0284C7),
-            Color(0xFF0EA5E9)
-          ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+          decoration: BoxDecoration(
+              gradient: layGradientHeaderTheoAccent(
+                  Theme.of(context).colorScheme.primary)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4217,7 +4616,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withValues(alpha: 0.06),
+                      : Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.06),
                   blurRadius: 24,
                   offset: const Offset(0, 8))
             ]),
@@ -4227,7 +4629,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -4297,7 +4702,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withValues(alpha: 0.05),
+                      : Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 6))
             ]),
@@ -4308,7 +4716,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 height: 40,
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
@@ -4381,12 +4792,9 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
         Container(
           padding:
               const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
-          decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [
-            Color(0xFF0C4A6E),
-            Color(0xFF0284C7),
-            Color(0xFF0EA5E9)
-          ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+          decoration: BoxDecoration(
+              gradient: layGradientHeaderTheoAccent(
+                  Theme.of(context).colorScheme.primary)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4713,7 +5121,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withValues(alpha: 0.06),
+                      : Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.06),
                   blurRadius: 24,
                   offset: const Offset(0, 8))
             ]),
@@ -4723,7 +5134,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -4792,7 +5206,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               BoxShadow(
                   color: isDark
                       ? Colors.black54
-                      : const Color(0xFF0284C7).withValues(alpha: 0.05),
+                      : Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 6))
             ]),
@@ -4803,7 +5220,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 height: 40,
                 decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.3)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)
                         : const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
