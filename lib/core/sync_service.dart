@@ -1,0 +1,312 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'database_gia_lap.dart';
+import 'tien_ich_bao_mat.dart';
+import 'package:flutter/foundation.dart';
+
+class SyncService {
+  // Trích xuất mốc thời gian (mili-giây) được nhúng sẵn trong id dạng
+  // "tienTo_thoiGianTao_soNgauNhien" (xem hàm taoIdDuyNhat). Dùng để sắp xếp
+  // danh sách một cách NHẤT QUÁN, không phụ thuộc việc đã đồng bộ mạng hay chưa.
+  static int _thoiGianTuId(dynamic id) {
+    if (id == null) return 0;
+    final phan = id.toString().split('_');
+    if (phan.length >= 2) {
+      return int.tryParse(phan[1]) ?? 0;
+    }
+    return 0;
+  }
+
+  static void sapXepMoiNhatLenDau(List<Map<String, dynamic>> ds) {
+    ds.sort((a, b) => _thoiGianTuId(b['id']).compareTo(_thoiGianTuId(a['id'])));
+  }
+
+  static void sapXepCuNhatLenDau(List<Map<String, dynamic>> ds) {
+    ds.sort((a, b) => _thoiGianTuId(a['id']).compareTo(_thoiGianTuId(b['id'])));
+  }
+
+  // Hộp Hive lưu hàng đợi đồng bộ — mỗi sự kiện là MỘT entry (khoá =
+  // id_su_kien). Trước đây cả hàng đợi được encode/decode thành 1 chuỗi
+  // JSON và ghi lại toàn bộ mỗi khi có 1 hành động mới — với hàng trăm sự
+  // kiện tồn đọng lúc offline, việc này rất chậm. Giờ chỉ thêm/xoá đúng 1
+  // entry mỗi lần, không đụng tới các sự kiện còn lại.
+  static const String _tenHopHangDoi = 'hop_hang_doi_dong_bo';
+  static const String _queueKey = 'pending_sync_queue';
+  static StreamSubscription<List<ConnectivityResult>>? _sub;
+  static bool _dangDongBo = false;
+  static Future<void> _khoaHangDoi = Future.value();
+
+  static Future<void> moHopHangDoi() async {
+    await Hive.openBox(_tenHopHangDoi);
+    await _diChuyenHangDoiTuSharedPreferencesNeuCan();
+  }
+
+  // Di chuyển hàng đợi cũ (nếu còn) từ SharedPreferences sang Hive — chỉ
+  // chạy một lần duy nhất cho mỗi máy, không làm mất các sự kiện đang chờ
+  // đồng bộ khi người dùng cập nhật app.
+  static Future<void> _diChuyenHangDoiTuSharedPreferencesNeuCan() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('da_di_chuyen_hang_doi_sang_hive') == true) return;
+
+    final String? queueJsonCu = prefs.getString(_queueKey);
+    if (queueJsonCu != null && queueJsonCu.isNotEmpty) {
+      try {
+        final List<dynamic> queueCu = json.decode(queueJsonCu);
+        final box = Hive.box(_tenHopHangDoi);
+        if (box.isEmpty) {
+          for (final item in queueCu) {
+            final id = item['id_su_kien']?.toString();
+            if (id != null) await box.put(id, item);
+          }
+        }
+      } catch (e) {
+        debugPrint('Lỗi di chuyển hàng đợi đồng bộ cũ sang Hive: $e');
+      }
+    }
+    await prefs.setBool('da_di_chuyen_hang_doi_sang_hive', true);
+    await prefs.remove(_queueKey);
+  }
+
+  static Future<T> _chayTuanTu<T>(Future<T> Function() congViec) {
+    final ketQua = _khoaHangDoi.then((_) => congViec());
+    _khoaHangDoi = ketQua.then((_) {}, onError: (_) {});
+    return ketQua;
+  }
+
+  static void khoiDongLangNgheMang() {
+    _sub?.cancel();
+    _sub = Connectivity().onConnectivityChanged.listen((results) async {
+      final coMang = results.any((r) => r != ConnectivityResult.none);
+      if (!coMang) return;
+      if (_dangDongBo) return;
+      _dangDongBo = true;
+      try {
+        await dongBoLenMay();
+        await keoDuLieuVeMay();
+      } finally {
+        _dangDongBo = false;
+      }
+    });
+  }
+
+  static void dungLangNgheMang() {
+    _sub?.cancel();
+    _sub = null;
+  }
+
+  static Future<void> themVaoHangDoi(
+      String action, Map<String, dynamic> data) async {
+    await _chayTuanTu(() async {
+      final box = Hive.box(_tenHopHangDoi);
+      final newItem = {
+        'id_su_kien': taoIdDuyNhat('sk'),
+        'action': action,
+        'data': data,
+        'thoi_gian_tao': DateTime.now().toIso8601String(),
+      };
+      await box.put(newItem['id_su_kien'], newItem);
+    });
+    dongBoLenMay();
+  }
+
+  static Future<void> dongBoLenMay() async {
+    await _chayTuanTu(() async {
+      try {
+        final connectivityResult = await (Connectivity().checkConnectivity());
+        final coMang =
+            connectivityResult.any((r) => r != ConnectivityResult.none);
+        if (!coMang) return;
+
+        final box = Hive.box(_tenHopHangDoi);
+        if (box.isEmpty) return;
+
+        List<dynamic> dsThanhCong = [];
+        final client = Supabase.instance.client;
+
+        for (final key in box.keys.toList()) {
+          final item = Map<String, dynamic>.from(box.get(key) as Map);
+          try {
+            final action = item['action'];
+            final data = item['data'];
+
+            if (action == 'INSERT_NHAT_KY') {
+              await client.from('nhat_ky_thuc_tap').upsert(data);
+            } else if (action == 'UPDATE_TRANG_THAI') {
+              await client.from('nhat_ky_thuc_tap').update(
+                  {'trangThai': data['trangThai']}).match({'id': data['id']});
+            } else if (action == 'DELETE_NHAT_KY') {
+              await client
+                  .from('nhat_ky_thuc_tap')
+                  .delete()
+                  .match({'id': data['id']});
+            } else if (action == 'INSERT_BAI_TAP') {
+              await client.from('ngan_hang_bai_tap').insert(data);
+            } else if (action == 'DELETE_BAI_TAP') {
+              await client
+                  .from('ngan_hang_bai_tap')
+                  .delete()
+                  .match({'id': data['id']});
+            } else if (action == 'INSERT_BIEU_MAU') {
+              await client.from('bieu_mau_chung_tu').upsert(data);
+            } else if (action == 'DELETE_BIEU_MAU') {
+              await client
+                  .from('bieu_mau_chung_tu')
+                  .delete()
+                  .match({'id': data['id']});
+            } else if (action == 'INSERT_CAM_NANG') {
+              await client.from('cam_nang_thuc_tap').upsert(data);
+            } else if (action == 'DELETE_CAM_NANG') {
+              await client
+                  .from('cam_nang_thuc_tap')
+                  .delete()
+                  .match({'id': data['id']});
+            } else if (action == 'INSERT_TIEN_DO') {
+              await client.from('tien_do_thuc_tap').upsert(data);
+            } else if (action == 'DELETE_TIEN_DO') {
+              await client
+                  .from('tien_do_thuc_tap')
+                  .delete()
+                  .match({'id': data['id']});
+            } else if (action == 'UPDATE_HTTK') {
+              await client.from('he_thong_tai_khoan').upsert(
+                  {'id': 'httk_chinh', 'duLieuJson': data['duLieuJson']});
+            }
+            dsThanhCong.add(key);
+          } catch (e) {
+            debugPrint('Lỗi đẩy item lên Supabase: $e');
+          }
+        }
+
+        for (final key in dsThanhCong) {
+          await box.delete(key);
+        }
+      } catch (e) {
+        debugPrint('Lỗi tiến trình đồng bộ: $e');
+      }
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
+    List<Map<String, dynamic>> dsTuMay,
+    List<Map<String, dynamic>> dsCucBoHienTai, {
+    bool moiNhatLenDau = true,
+  }) async {
+    final box = Hive.box(_tenHopHangDoi);
+    final List<Map<String, dynamic>> queue =
+        box.values.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+    final Map<String, Map<String, dynamic>> gopTheoId = {};
+    for (final item in dsTuMay) {
+      final id = item['id']?.toString();
+      if (id != null) gopTheoId[id] = item;
+    }
+
+    for (final suKien in queue) {
+      final data = suKien['data'];
+      final action = (suKien['action'] ?? '').toString();
+      if (data is! Map || data['id'] == null) continue;
+      final id = data['id'].toString();
+
+      if (action.startsWith('DELETE_')) {
+        gopTheoId.remove(id);
+      } else if (action.startsWith('INSERT_') || action.startsWith('UPDATE_')) {
+        Map<String, dynamic>? banCucBo;
+        for (final item in dsCucBoHienTai) {
+          if (item['id']?.toString() == id) {
+            banCucBo = item;
+            break;
+          }
+        }
+        if (banCucBo != null) gopTheoId[id] = banCucBo;
+      }
+    }
+    final ketQua = gopTheoId.values.toList();
+    // QUAN TRỌNG: luôn sắp xếp tường minh theo thời gian tạo (trích từ id),
+    // KHÔNG dựa vào thứ tự chèn của Map hay thứ tự trả về từ server, để danh
+    // sách hiển thị nhất quán dù đã đồng bộ mạng hay chưa.
+    if (moiNhatLenDau) {
+      sapXepMoiNhatLenDau(ketQua);
+    } else {
+      sapXepCuNhatLenDau(ketQua);
+    }
+    return ketQua;
+  }
+
+  static Future<void> keoDuLieuVeMay() async {
+    try {
+      final connectivityResult = await (Connectivity().checkConnectivity());
+      final coMang =
+          connectivityResult.any((r) => r != ConnectivityResult.none);
+      if (!coMang) return;
+
+      final client = Supabase.instance.client;
+
+      final resNhatKy = await client
+          .from('nhat_ky_thuc_tap')
+          .select('*')
+          .order('thoi_gian_tao', ascending: false);
+      DataBaseGiaLap.nhatKyChung = await _gopVoiHangDoi(
+          List<Map<String, dynamic>>.from(resNhatKy),
+          DataBaseGiaLap.nhatKyChung);
+
+      final resBaiTap = await client
+          .from('ngan_hang_bai_tap')
+          .select('*')
+          .order('thoi_gian_tao', ascending: false);
+      DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
+          List<Map<String, dynamic>>.from(resBaiTap),
+          DataBaseGiaLap.nganHangBaiTap);
+
+      final resBieuMau = await client
+          .from('bieu_mau_chung_tu')
+          .select('*')
+          .order('thoi_gian_tao', ascending: false);
+      DataBaseGiaLap.bieuMauChungTu = await _gopVoiHangDoi(
+          List<Map<String, dynamic>>.from(resBieuMau),
+          DataBaseGiaLap.bieuMauChungTu);
+
+      final resCamNang = await client
+          .from('cam_nang_thuc_tap')
+          .select('*')
+          .order('thoi_gian_tao', ascending: false);
+      DataBaseGiaLap.camNangThucTap = await _gopVoiHangDoi(
+          List<Map<String, dynamic>>.from(resCamNang),
+          DataBaseGiaLap.camNangThucTap);
+
+      final resTienDo = await client
+          .from('tien_do_thuc_tap')
+          .select('*')
+          .order('thoi_gian_tao', ascending: true);
+      DataBaseGiaLap.tienDoThucTap = await _gopVoiHangDoi(
+          List<Map<String, dynamic>>.from(resTienDo),
+          DataBaseGiaLap.tienDoThucTap,
+          moiNhatLenDau: false);
+
+      try {
+        final resHTTK = await client
+            .from('he_thong_tai_khoan')
+            .select('*')
+            .eq('id', 'httk_chinh')
+            .maybeSingle();
+        if (resHTTK != null && resHTTK['duLieuJson'] != null) {
+          DataBaseGiaLap.heThongTaiKhoan =
+              List<Map<String, dynamic>>.from(resHTTK['duLieuJson']);
+        }
+      } catch (e) {
+        debugPrint('Bảng HTTK lỗi.');
+      }
+
+      await DataBaseGiaLap.luuVaoBoNho();
+    } catch (e) {
+      debugPrint('Lỗi kéo dữ liệu tổng: $e');
+    }
+  }
+}
+
+// ==========================================
+// TRẠM DỮ LIỆU DÙNG CHUNG (LƯU TRỮ OFFLINE)
+// ==========================================

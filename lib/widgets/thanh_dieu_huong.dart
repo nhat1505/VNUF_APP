@@ -1,0 +1,693 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/app_state.dart';
+import '../core/ket_sat_bao_mat.dart';
+import '../core/tien_ich_bao_mat.dart';
+import '../screens/dang_nhap/trang_dang_nhap.dart';
+import '../core/database_gia_lap.dart';
+import 'khung_chat_modal.dart';
+
+class ThanhDieuHuongKinhMo extends StatelessWidget {
+  final int currentTab;
+  final List<IconData> danhSachIcon;
+  final ValueChanged<int> onChonTab;
+
+  const ThanhDieuHuongKinhMo({
+    super.key,
+    required this.currentTab,
+    required this.danhSachIcon,
+    required this.onChonTab,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.transparent,
+      padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          bottom: MediaQuery.of(context).padding.bottom + 8,
+          top: 8),
+      child: ValueListenableBuilder<double>(
+        valueListenable: TrangThaiUngDung.glassBlurNotifier,
+        builder: (context, blurValue, child) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(35),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
+              child: Container(
+                height: 70,
+                decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(35),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      )
+                    ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(
+                    danhSachIcon.length,
+                    (index) => dieuHuongMucBieuTuong(
+                      context,
+                      icon: danhSachIcon[index],
+                      index: index,
+                      currentTab: currentTab,
+                      onTap: () => onChonTab(index),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
+  showModalBottomSheet(
+    context: contextGoc,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (context) {
+      return Container(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85),
+        padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Cài đặt hệ thống',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Icon(Icons.badge_outlined,
+                    color: Theme.of(context).colorScheme.primary),
+                title: const Text('Hồ sơ thông tin'),
+                subtitle: const Text('Cập nhật thẻ điện tử và chuyên ngành'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Future.delayed(const Duration(milliseconds: 200), () {
+                    if (contextGoc.mounted) {
+                      _hienThiHoSoThongTin(contextGoc, taiKhoan);
+                    }
+                  });
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: TrangThaiUngDung.themeNotifier,
+                builder: (context, currentMode, child) {
+                  final isDark = currentMode == ThemeMode.dark;
+                  return SwitchListTile(
+                    title: const Text('Giao diện tối (Dark Mode)'),
+                    secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
+                        color: isDark ? Colors.orange : Colors.blue),
+                    value: isDark,
+                    onChanged: (value) => TrangThaiUngDung.themeNotifier.value =
+                        value ? ThemeMode.dark : ThemeMode.light,
+                  );
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<double>(
+                valueListenable: TrangThaiUngDung.textScaleNotifier,
+                builder: (context, currentScale, child) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.format_size,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 15),
+                            const Text('Chỉnh cỡ chữ hiển thị',
+                                style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+                        Slider(
+                          value: currentScale,
+                          min: 0.8,
+                          max: 1.4,
+                          divisions: 6,
+                          label: '${(currentScale * 100).toInt()}%',
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          onChanged: (val) async {
+                            TrangThaiUngDung.textScaleNotifier.value = val;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setDouble('app_text_scale', val);
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<double>(
+                valueListenable: TrangThaiUngDung.glassBlurNotifier,
+                builder: (context, currentBlur, child) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.blur_on,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 15),
+                            const Text('Hiệu ứng kính mờ',
+                                style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+                        Slider(
+                          value: currentBlur,
+                          min: 0,
+                          max: 30,
+                          divisions: 6,
+                          label: currentBlur.toInt().toString(),
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          onChanged: (val) async {
+                            TrangThaiUngDung.glassBlurNotifier.value = val;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setDouble('app_glass_blur', val);
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              ValueListenableBuilder<Color>(
+                valueListenable: TrangThaiUngDung.accentColorNotifier,
+                builder: (context, currentAccent, child) {
+                  final hsv = HSVColor.fromColor(currentAccent);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.palette_outlined, color: currentAccent),
+                            const SizedBox(width: 15),
+                            const Text('Màu nhấn giao diện',
+                                style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        // Hàng bấm nhanh các gam màu tương phản gợi ý sẵn
+                        SizedBox(
+                          height: 42,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: boGamMauTuongPhan.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 10),
+                            itemBuilder: (context, index) {
+                              final mau = boGamMauTuongPhan[index];
+                              final dangChon =
+                                  mau.toARGB32() == currentAccent.toARGB32();
+                              return GestureDetector(
+                                onTap: () async {
+                                  TrangThaiUngDung.accentColorNotifier.value =
+                                      mau;
+                                  final prefs =
+                                      await SharedPreferences.getInstance();
+                                  await prefs.setInt(
+                                      'app_accent_color', mau.toARGB32());
+                                },
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: mau,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: dangChon
+                                          ? (Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? Colors.white
+                                              : Colors.black87)
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                          color: mau.withValues(alpha: 0.4),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 2)),
+                                    ],
+                                  ),
+                                  child: dangChon
+                                      ? const Icon(Icons.check,
+                                          color: Colors.white, size: 18)
+                                      : null,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        // Thanh kéo tinh chỉnh sắc độ (hue) tự do, giống kiểu
+                        // thanh kéo cỡ chữ và kính mờ ở trên
+                        const Row(
+                          children: [
+                            Icon(Icons.tune, color: Colors.grey),
+                            SizedBox(width: 15),
+                            Text('Tinh chỉnh sắc độ',
+                                style: TextStyle(fontSize: 13)),
+                          ],
+                        ),
+                        Slider(
+                          value: hsv.hue,
+                          min: 0,
+                          max: 360,
+                          activeColor: currentAccent,
+                          label: '${hsv.hue.toInt()}°',
+                          onChanged: (val) async {
+                            final mauMoi = hsv
+                                .withHue(val)
+                                .withSaturation(0.72)
+                                .withValue(0.82)
+                                .toColor();
+                            TrangThaiUngDung.accentColorNotifier.value = mauMoi;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setInt(
+                                'app_accent_color', mauMoi.toARGB32());
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.lock_reset, color: Colors.green),
+                title: const Text('Đổi mật khẩu'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Future.delayed(const Duration(milliseconds: 200), () {
+                    if (contextGoc.mounted) {
+                      _hienThiDoiMatKhau(contextGoc, taiKhoan);
+                    }
+                  });
+                },
+              ),
+              const Divider(),
+              // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.redAccent),
+                title: const Text('Đăng xuất',
+                    style: TextStyle(
+                        color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                onTap: () {
+                  Navigator.pop(context);
+                  dangXuat(contextGoc);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
+  final prefs = await SharedPreferences.getInstance();
+  final String tenHienThi = taiKhoan == 'vnuf2026admin'
+      ? 'Giảng viên'
+      : (prefs.getString('ten_sv_dang_nhap') ?? 'Sinh viên');
+  final String sdtDaLuu =
+      prefs.getString('sdt_cua_$taiKhoan') ?? 'Chưa cập nhật';
+  String? avatarPath = prefs.getString('avatar_cua_$taiKhoan');
+  final String jsonThongTin =
+      prefs.getString('thong_tin_json_$taiKhoan') ?? '{}';
+  Map<String, dynamic> thongTinMap = {};
+  try {
+    thongTinMap = json.decode(jsonThongTin);
+  } catch (e) {
+    debugPrint('Lỗi khi giải mã JSON thông tin tài khoản đã lưu: $e');
+  }
+
+  final lopController = TextEditingController(text: thongTinMap['lop'] ?? '');
+  final emailController =
+      TextEditingController(text: thongTinMap['email'] ?? '');
+  final kyNangController =
+      TextEditingController(text: thongTinMap['ky_nang'] ?? '');
+
+  if (!context.mounted) return;
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return StatefulBuilder(builder: (context, setModalState) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [
+                                  const Color(0xFF0EA5E9),
+                                  const Color(0xFF0284C7)
+                                ]
+                              : [
+                                  const Color(0xFF0284C7),
+                                  const Color(0xFF38BDF8)
+                                ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.indigo.withValues(alpha: 0.3),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5))
+                        ]),
+                    child: Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () async {
+                            final path = await chonVaLuuAnhLocal(
+                                'avatar_$taiKhoan',
+                                chatLuong: 50,
+                                kichThuocToiDa: 500);
+                            if (path != null) {
+                              final avatarCu = avatarPath;
+                              if (avatarCu != null && avatarCu.isNotEmpty) {
+                                try {
+                                  final fileCu = File(avatarCu);
+                                  if (await fileCu.exists()) {
+                                    await fileCu.delete();
+                                  }
+                                } catch (e) {
+                                  debugPrint('Lỗi khi xóa ảnh đại diện cũ: $e');
+                                }
+                              }
+                              setModalState(() => avatarPath = path);
+                              await prefs.setString(
+                                  'avatar_cua_$taiKhoan', path);
+                            }
+                          },
+                          child: Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 35,
+                                backgroundColor: Colors.white24,
+                                backgroundImage: avatarPath != null
+                                    ? FileImage(File(avatarPath!))
+                                    : null,
+                                child: avatarPath == null
+                                    ? const Icon(Icons.person,
+                                        size: 40, color: Colors.white)
+                                    : null,
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                      color: Colors.orange,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                          color: Colors.white, width: 2)),
+                                  child: const Icon(Icons.camera_alt,
+                                      size: 12, color: Colors.white),
+                                ),
+                              )
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(tenHienThi,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(20)),
+                                child: Text('Mã định danh: $taiKhoan',
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 12)),
+                              )
+                            ],
+                          ),
+                        )
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  _buildTextFieldCard(Icons.phone, 'Số điện thoại', sdtDaLuu,
+                      context: context, readOnly: true),
+                  const SizedBox(height: 12),
+                  _buildTextFieldCard(
+                      Icons.school, 'Lớp / Chuyên ngành', 'VD: Kế toán K67',
+                      context: context, controller: lopController),
+                  const SizedBox(height: 12),
+                  _buildTextFieldCard(Icons.email, 'Email liên hệ',
+                      'VD: sv@student.vnuf.edu.vn',
+                      context: context, controller: emailController),
+                  const SizedBox(height: 12),
+                  _buildTextFieldCard(Icons.star_border, 'Kỹ năng phần mềm',
+                      'VD: Misa, Excel, SAP...',
+                      context: context, controller: kyNangController),
+                  const SizedBox(height: 25),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.sync, color: Colors.white),
+                      label: const Text('Đồng bộ Hồ sơ điện tử',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16)),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10))),
+                      onPressed: () async {
+                        final thongTinMoi = {
+                          'lop': lopController.text.trim(),
+                          'email': emailController.text.trim(),
+                          'ky_nang': kyNangController.text.trim(),
+                        };
+                        await prefs.setString('thong_tin_json_$taiKhoan',
+                            json.encode(thongTinMoi));
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(const SnackBar(
+                          content:
+                              Text('Đã cập nhật Hồ sơ điện tử thành công!'),
+                          backgroundColor: Colors.green,
+                          behavior: SnackBarBehavior.floating,
+                        ));
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      });
+    },
+  ).then((_) {
+    lopController.dispose();
+    emailController.dispose();
+    kyNangController.dispose();
+  });
+}
+
+Widget _buildTextFieldCard(IconData icon, String label, String hint,
+    {TextEditingController? controller,
+    bool readOnly = false,
+    required BuildContext context}) {
+  return TextField(
+    controller: controller,
+    readOnly: readOnly,
+    style: TextStyle(color: readOnly ? Colors.grey : null),
+    decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        filled: true,
+        fillColor: readOnly
+            ? (Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF232838)
+                : Colors.grey.withValues(alpha: 0.1))
+            : Colors.transparent,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: Colors.grey.shade300)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: Colors.grey.shade300)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 1.5)),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16)),
+  );
+}
+
+void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
+  final mkCuController = TextEditingController();
+  final mkMoiController = TextEditingController();
+  final navigatorGoc = Navigator.of(contextGoc, rootNavigator: true);
+  final messengerGoc = ScaffoldMessenger.of(contextGoc);
+  showDialog<void>(
+    context: contextGoc,
+    builder: (ctx) => AlertDialog(
+      title: Text('Đổi mật khẩu an toàn',
+          style: TextStyle(
+              color: Theme.of(ctx).colorScheme.primary,
+              fontWeight: FontWeight.bold)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+              controller: mkCuController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                  labelText: 'Mật khẩu cũ', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(
+              controller: mkMoiController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                  labelText: 'Mật khẩu mới', border: OutlineInputBorder())),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy', style: TextStyle(color: Colors.grey))),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.primary),
+          onPressed: () async {
+            final prefs = await SharedPreferences.getInstance();
+            final mkDaHash = await KetSatBaoMat.doc('mat_khau_cua_$taiKhoan');
+            final saltDaLuu = await KetSatBaoMat.doc('salt_cua_$taiKhoan');
+            final String mkMacDinh =
+                (taiKhoan == 'vnuf2026admin') ? 'admin' : taiKhoan;
+
+            if (!kiemTraMatKhau(
+                mkCuController.text, mkDaHash, saltDaLuu, mkMacDinh)) {
+              messengerGoc.showSnackBar(const SnackBar(
+                  content: Text('Mật khẩu cũ không chính xác!'),
+                  backgroundColor: Colors.red));
+              return;
+            }
+            if (mkMoiController.text.length < 4) {
+              messengerGoc.showSnackBar(const SnackBar(
+                  content: Text('Mật khẩu mới cần tối thiểu 4 ký tự!'),
+                  backgroundColor: Colors.red));
+              return;
+            }
+            final ketQua = await goiEdgeFunctionTaiKhoan({
+              'action': 'dat_mat_khau',
+              'tai_khoan': taiKhoan,
+              'mat_khau_moi': mkMoiController.text,
+            });
+            if (ketQua == null || ketQua['thanh_cong'] != true) {
+              messengerGoc.showSnackBar(const SnackBar(
+                  content: Text('Không đổi được mật khẩu — cần có mạng.'),
+                  backgroundColor: Colors.red));
+              return;
+            }
+            if (!ctx.mounted) return;
+            Navigator.pop(ctx);
+            messengerGoc.showSnackBar(const SnackBar(
+              content: Text('Đổi mật khẩu thành công! Hãy đăng nhập lại.'),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+            ));
+            await prefs.remove('ma_sv_dang_nhap');
+            await prefs.remove('ten_sv_dang_nhap');
+            await KetSatBaoMat.xoa('is_saved_password');
+            await KetSatBaoMat.xoa('saved_username');
+            await KetSatBaoMat.xoa('saved_role');
+            await KetSatBaoMat.xoa('saved_password');
+            await KetSatBaoMat.xoa('mat_khau_cua_$taiKhoan');
+            await KetSatBaoMat.xoa('salt_cua_$taiKhoan');
+            await Future.delayed(const Duration(seconds: 2));
+            navigatorGoc.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (context) => const TrangDangNhap()),
+                (route) => false);
+          },
+          child:
+              const Text('Lưu thay đổi', style: TextStyle(color: Colors.white)),
+        )
+      ],
+    ),
+  ).then((_) {
+    mkCuController.dispose();
+    mkMoiController.dispose();
+  });
+}

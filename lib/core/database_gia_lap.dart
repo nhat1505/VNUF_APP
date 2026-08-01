@@ -1,0 +1,276 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'app_state.dart';
+import 'dich_vu_thong_bao_realtime.dart';
+import 'sync_service.dart';
+import 'tien_ich_bao_mat.dart';
+import '../screens/dang_nhap/trang_dang_nhap.dart';
+import 'package:flutter/services.dart';
+
+class DataBaseGiaLap {
+  static List<Map<String, dynamic>> nganHangBaiTap = [];
+  static List<Map<String, dynamic>> bieuMauChungTu = [];
+  static List<Map<String, dynamic>> nhatKyChung = [];
+  static List<Map<String, dynamic>> camNangThucTap = [];
+  static List<Map<String, dynamic>> heThongTaiKhoan = [];
+  static List<Map<String, dynamic>> tienDoThucTap = [];
+  // Thông báo hiển thị trong trang Thông báo — tách riêng theo đối tượng
+  // xem (SV / GV) vì mỗi bên chỉ quan tâm tới thông báo của phía mình.
+  static List<Map<String, dynamic>> thongBaoSV = [];
+  static List<Map<String, dynamic>> thongBaoGV = [];
+
+  // Tên các hộp (box) Hive — mỗi loại dữ liệu một hộp riêng, mỗi bản ghi
+  // là MỘT entry trong hộp (khoá = id của bản ghi). Nhờ vậy khi có 1 bản ghi
+  // thay đổi, chỉ hộp đó được ghi lại — không phải encode/decode lại toàn bộ
+  // JSON của cả 6 danh mục như khi dùng SharedPreferences trước đây.
+  static const _tenHopBaiTap = 'hop_bai_tap';
+  static const _tenHopBieuMau = 'hop_bieu_mau';
+  static const _tenHopNhatKy = 'hop_nhat_ky';
+  static const _tenHopCamNang = 'hop_cam_nang';
+  static const _tenHopTienDo = 'hop_tien_do';
+  static const _tenHopHeThongTK = 'hop_he_thong_tk';
+  static const _tenHopThongBaoSV = 'hop_thong_bao_sv';
+  static const _tenHopThongBaoGV = 'hop_thong_bao_gv';
+
+  static Future<void> moCacHop() async {
+    await Hive.openBox(_tenHopBaiTap);
+    await Hive.openBox(_tenHopBieuMau);
+    await Hive.openBox(_tenHopNhatKy);
+    await Hive.openBox(_tenHopCamNang);
+    await Hive.openBox(_tenHopTienDo);
+    await Hive.openBox(_tenHopHeThongTK);
+    await Hive.openBox(_tenHopThongBaoSV);
+    await Hive.openBox(_tenHopThongBaoGV);
+  }
+
+  // Ép kiểu ĐỆ QUY cho cả các Map/List lồng bên trong (ví dụ danh sách
+  // "tai_khoan" và "chi_tiet" trong hệ thống tài khoản). Hive không giữ
+  // nguyên kiểu Map<String, dynamic> cho các tầng lồng nhau — nếu chỉ ép
+  // kiểu tầng ngoài cùng như trước, các tầng bên trong sẽ là
+  // Map<dynamic, dynamic> và làm vỡ TaiKhoan.fromJson (mất bảng HTTK).
+  static dynamic _chuanHoaSau(dynamic value) {
+    if (value is Map) {
+      return value
+          .map((key, val) => MapEntry(key.toString(), _chuanHoaSau(val)));
+    } else if (value is List) {
+      return value.map((e) => _chuanHoaSau(e)).toList();
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _chuanHoa(dynamic item) =>
+      _chuanHoaSau(item) as Map<String, dynamic>;
+
+  static List<Map<String, dynamic>> _docHop(String tenHop) {
+    final box = Hive.box(tenHop);
+    return box.values.map((e) => _chuanHoa(e)).toList();
+  }
+
+  // Ghi đè toàn bộ nội dung một hộp bằng danh sách hiện tại trong bộ nhớ,
+  // dùng id của từng bản ghi làm khoá để có thể upsert/xoá đúng phần tử.
+  static Future<void> _ghiHop(
+      String tenHop, List<Map<String, dynamic>> danhSach) async {
+    final box = Hive.box(tenHop);
+    await box.clear();
+    final Map<String, Map<String, dynamic>> theoId = {};
+    for (var i = 0; i < danhSach.length; i++) {
+      final item = danhSach[i];
+      final id = item['id']?.toString() ?? 'i$i';
+      theoId[id] = item;
+    }
+    await box.putAll(theoId);
+  }
+
+  // Di chuyển dữ liệu cũ còn nằm trong SharedPreferences (bản trước khi
+  // chuyển sang Hive) sang Hive, chỉ chạy MỘT LẦN DUY NHẤT cho mỗi máy.
+  static Future<void> _diChuyenTuSharedPreferencesNeuCan() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('da_di_chuyen_sang_hive') == true) return;
+
+    void diChuyen(String key, String tenHop) {
+      final String? daLuu = prefs.getString(key);
+      if (daLuu != null && daLuu.isNotEmpty) {
+        try {
+          final ds = List<Map<String, dynamic>>.from(json.decode(daLuu));
+          final box = Hive.box(tenHop);
+          if (box.isEmpty) {
+            for (var i = 0; i < ds.length; i++) {
+              final id = ds[i]['id']?.toString() ?? 'i$i';
+              box.put(id, ds[i]);
+            }
+          }
+        } catch (e) {
+          debugPrint('Lỗi di chuyển dữ liệu cũ ($key) sang Hive: $e');
+        }
+      }
+    }
+
+    diChuyen('kho_bai_tap', _tenHopBaiTap);
+    diChuyen('kho_bieu_mau', _tenHopBieuMau);
+    diChuyen('kho_nhat_ky_chung', _tenHopNhatKy);
+    diChuyen('kho_cam_nang', _tenHopCamNang);
+    diChuyen('kho_tien_do', _tenHopTienDo);
+    diChuyen('kho_he_thong_tk', _tenHopHeThongTK);
+
+    await prefs.setBool('da_di_chuyen_sang_hive', true);
+    // Dọn rác dữ liệu cũ sau khi đã chắc chắn chuyển thành công.
+    await prefs.remove('kho_bai_tap');
+    await prefs.remove('kho_bieu_mau');
+    await prefs.remove('kho_nhat_ky_chung');
+    await prefs.remove('kho_cam_nang');
+    await prefs.remove('kho_tien_do');
+    await prefs.remove('kho_he_thong_tk');
+  }
+
+  static Future<void> dongBoTuBoNho() async {
+    await _diChuyenTuSharedPreferencesNeuCan();
+
+    nganHangBaiTap = _docHop(_tenHopBaiTap);
+    bieuMauChungTu = _docHop(_tenHopBieuMau);
+    nhatKyChung = _docHop(_tenHopNhatKy);
+    camNangThucTap = _docHop(_tenHopCamNang);
+    tienDoThucTap = _docHop(_tenHopTienDo);
+    heThongTaiKhoan = _docHop(_tenHopHeThongTK);
+    thongBaoSV = _docHop(_tenHopThongBaoSV);
+    thongBaoGV = _docHop(_tenHopThongBaoGV);
+
+    // Lần đầu mở app (chưa từng có thông báo nào) — gieo sẵn vài thông báo
+    // "cập nhật hệ thống" cho cả 2 phía để trang Thông báo không trống trơn.
+    if (thongBaoSV.isEmpty && thongBaoGV.isEmpty) {
+      final capNhat = [
+        {
+          'tieuDe': 'Giao diện đăng nhập được làm mới',
+          'noiDung':
+              'VNUF đã tinh chỉnh lại trang đăng nhập và thanh điều hướng cho gọn gàng, dễ dùng hơn.',
+        },
+        {
+          'tieuDe': 'Trang Thông báo chính thức ra mắt',
+          'noiDung':
+              'Từ nay mọi cập nhật của hệ thống cũng như các phản hồi giữa Sinh viên và Giảng viên sẽ được lưu lại tại đây.',
+        },
+      ];
+      for (final cn in capNhat) {
+        themThongBao(
+            choSinhVien: true,
+            loai: 'he_thong',
+            tieuDe: cn['tieuDe']!,
+            noiDung: cn['noiDung']!,
+            luuNgay: false);
+        themThongBao(
+            choSinhVien: false,
+            loai: 'he_thong',
+            tieuDe: cn['tieuDe']!,
+            noiDung: cn['noiDung']!,
+            luuNgay: false);
+      }
+      await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+      await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+    }
+
+    if (heThongTaiKhoan.isEmpty) {
+      try {
+        final String response =
+            await rootBundle.loadString('assets/data/HTTK_JSON.json');
+        heThongTaiKhoan = List<Map<String, dynamic>>.from(
+            json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+      } catch (e) {
+        heThongTaiKhoan = [];
+      }
+    }
+
+    // Sắp xếp lại ngay sau khi tải từ bộ nhớ máy, đảm bảo thứ tự hiển thị
+    // luôn nhất quán (mới nhất lên đầu) kể cả khi thiết bị chưa có mạng để
+    // đồng bộ với máy chủ.
+    SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
+    SyncService.sapXepMoiNhatLenDau(bieuMauChungTu);
+    SyncService.sapXepMoiNhatLenDau(nhatKyChung);
+    SyncService.sapXepMoiNhatLenDau(camNangThucTap);
+    SyncService.sapXepCuNhatLenDau(tienDoThucTap);
+  }
+
+  // [chiMuc] cho biết CHỈ danh mục nào vừa thay đổi, để chỉ hộp Hive tương
+  // ứng được ghi lại (nhanh hơn nhiều). Không truyền gì (null) = ghi lại
+  // toàn bộ 6 hộp — dùng khi vừa kéo dữ liệu tổng từ máy chủ về.
+  static Future<void> luuVaoBoNho([String? chiMuc]) async {
+    switch (chiMuc) {
+      case 'bai_tap':
+        await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        return;
+      case 'bieu_mau':
+        await _ghiHop(_tenHopBieuMau, bieuMauChungTu);
+        return;
+      case 'nhat_ky':
+        await _ghiHop(_tenHopNhatKy, nhatKyChung);
+        return;
+      case 'cam_nang':
+        await _ghiHop(_tenHopCamNang, camNangThucTap);
+        return;
+      case 'tien_do':
+        await _ghiHop(_tenHopTienDo, tienDoThucTap);
+        return;
+      case 'he_thong_tk':
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        return;
+      case 'thong_bao_sv':
+        await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+        return;
+      case 'thong_bao_gv':
+        await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+        return;
+      default:
+        await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        await _ghiHop(_tenHopBieuMau, bieuMauChungTu);
+        await _ghiHop(_tenHopNhatKy, nhatKyChung);
+        await _ghiHop(_tenHopCamNang, camNangThucTap);
+        await _ghiHop(_tenHopTienDo, tienDoThucTap);
+        await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
+        await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
+    }
+  }
+
+  // Thêm 1 thông báo mới vào danh sách của SV hoặc GV (mới nhất lên đầu).
+  // [luuNgay]=false dùng khi gọi hàng loạt lúc khởi tạo (seed dữ liệu), để
+  // tự ghi Hive 1 lần ở ngoài thay vì ghi lặp lại nhiều lần liên tiếp.
+  static void themThongBao({
+    required bool choSinhVien,
+    required String loai,
+    required String tieuDe,
+    required String noiDung,
+    bool luuNgay = true,
+  }) {
+    final banGhi = {
+      'id': taoIdDuyNhat('tb'),
+      'loai': loai,
+      'tieuDe': tieuDe,
+      'noiDung': noiDung,
+      'thoiGian': DateTime.now().toIso8601String(),
+      'daDoc': false,
+    };
+    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
+    danhSach.insert(0, banGhi);
+    SyncService.sapXepMoiNhatLenDau(danhSach);
+    if (luuNgay) {
+      luuVaoBoNho(choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
+    }
+    if (choSinhVien) {
+      TrangThaiUngDung.thongBaoSVPhienBanNotifier.value++;
+    } else {
+      TrangThaiUngDung.thongBaoGVPhienBanNotifier.value++;
+    }
+  }
+}
+
+void dangXuat(BuildContext context) {
+  DichVuThongBaoRealtime.dungLangNghe();
+  DichVuThongBaoRealtime.dungLangNgheNoiDung();
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (context) => const TrangDangNhap()),
+    (route) => false,
+  );
+}
+

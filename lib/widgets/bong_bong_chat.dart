@@ -1,0 +1,345 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../core/app_state.dart';
+import '../core/bo_xu_ly_link.dart';
+
+// ==========================================
+// CÁC WIDGET PHỤ TRỢ CHUNG
+// ==========================================
+
+Widget sttBadge(int stt, {Color color = const Color(0xFF0284C7)}) {
+  return Container(
+    width: 26,
+    height: 26,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      shape: BoxShape.circle,
+    ),
+    child: Text(
+      '$stt',
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+    ),
+  );
+}
+
+class BongBongChat extends StatefulWidget {
+  final String tinNhan;
+  final bool laCuaMinh;
+  final String? hinhAnhLocalPath;
+  final VoidCallback? onSwipeRight;
+  // Trích dẫn tin nhắn được trả lời (nếu có) - hiển thị dòng
+  // "↩ Bạn đã trả lời ..." phía trên bong bóng, tách biệt khỏi nội dung
+  final String? traLoiTrichDan;
+  final bool? traLoiLaCuaMinh;
+
+  const BongBongChat({
+    super.key,
+    required this.tinNhan,
+    required this.laCuaMinh,
+    this.hinhAnhLocalPath,
+    this.onSwipeRight,
+    this.traLoiTrichDan,
+    this.traLoiLaCuaMinh,
+  });
+
+  @override
+  State<BongBongChat> createState() => _BongBongChatState();
+}
+
+class _BongBongChatState extends State<BongBongChat>
+    with SingleTickerProviderStateMixin {
+  // Độ lệch hiện tại khi kéo (dương = kéo phải, âm = kéo trái)
+  double _dx = 0.0;
+  bool _daRung = false;
+
+  late final AnimationController _controllerNay;
+  Animation<double>? _animNayVe;
+
+  // Ngưỡng để kích hoạt trả lời (giống điểm "khớp" của Messenger)
+  static const double _nguongTraLoi = 55.0;
+  // Kéo quá ngưỡng thì có lực cản, không trôi tự do vô hạn
+  static const double _keoToiDaMem = 95.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllerNay = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    )..addListener(() {
+        if (_animNayVe != null) setState(() => _dx = _animNayVe!.value);
+      });
+  }
+
+  @override
+  void dispose() {
+    _controllerNay.dispose();
+    super.dispose();
+  }
+
+  void _xuLyKeo(DragUpdateDetails details) {
+    // Chỉ cho kéo đúng 1 chiều tùy theo tin nhắn của ai
+    double denta = details.delta.dx;
+    double dxMoi = _dx + denta;
+
+    if (widget.laCuaMinh) {
+      // Tin nhắn của mình: chỉ kéo được sang trái (âm)
+      if (dxMoi > 0) dxMoi = 0;
+    } else {
+      // Tin nhắn đối phương: chỉ kéo được sang phải (dương)
+      if (dxMoi < 0) dxMoi = 0;
+    }
+
+    // Hiệu ứng dây cao su: càng kéo xa ngưỡng càng "ì" lại
+    final khoangCach = dxMoi.abs();
+    if (khoangCach > _nguongTraLoi) {
+      final vuotQua = khoangCach - _nguongTraLoi;
+      final vuotQuaGiamBot = vuotQua * 0.35; // lực cản
+      final gioiHan = _nguongTraLoi +
+          (_keoToiDaMem - _nguongTraLoi) *
+              (vuotQuaGiamBot /
+                  (vuotQuaGiamBot + (_keoToiDaMem - _nguongTraLoi)));
+      dxMoi = widget.laCuaMinh ? -gioiHan : gioiHan;
+    }
+
+    final vuotNguong = dxMoi.abs() >= _nguongTraLoi;
+    if (vuotNguong && !_daRung) {
+      _daRung = true;
+      HapticFeedback.mediumImpact(); // Rung "khớp" y hệt Messenger
+    } else if (!vuotNguong && _daRung) {
+      _daRung = false;
+    }
+
+    setState(() => _dx = dxMoi);
+  }
+
+  void _xuLyThaTay(DragEndDetails details) {
+    final vuotNguong = _dx.abs() >= _nguongTraLoi;
+    if (vuotNguong && widget.onSwipeRight != null) {
+      widget.onSwipeRight!();
+    }
+    _daRung = false;
+    // Bong bóng tự nảy về vị trí cũ
+    _animNayVe = Tween<double>(begin: _dx, end: 0.0).animate(
+      CurvedAnimation(parent: _controllerNay, curve: Curves.easeOutCubic),
+    );
+    _controllerNay.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mauNenKhach = isDark ? const Color(0xFF2A2F3F) : Colors.grey.shade300;
+    final mauNenMinh = isDark ? const Color(0xFF38BDF8) : Colors.blue.shade600;
+    final mauChuKhach = isDark ? Colors.white : Colors.black87;
+    final laCuaMinh = widget.laCuaMinh;
+    final tinNhan = widget.tinNhan;
+
+    // Dòng "↩ Bạn đã trả lời ..." + trích dẫn mờ, hiển thị tách biệt phía trên bong bóng
+    Widget? headerTraLoi;
+    if (widget.traLoiTrichDan != null && widget.traLoiTrichDan!.isNotEmpty) {
+      final tenDoiTuong =
+          (widget.traLoiLaCuaMinh == true) ? 'chính mình' : 'Trợ lý AI';
+      final mauMo = isDark ? Colors.white38 : Colors.black38;
+      headerTraLoi = Opacity(
+        opacity: 0.65,
+        child: Padding(
+          padding: EdgeInsets.only(
+              bottom: 4, left: laCuaMinh ? 0 : 4, right: laCuaMinh ? 4 : 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1.5),
+                  child: Icon(Icons.reply_rounded, size: 12, color: mauMo),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: laCuaMinh
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Bạn đã trả lời $tenDoiTuong',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: mauMo)),
+                      Text(widget.traLoiTrichDan!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontStyle: FontStyle.italic,
+                              color: mauMo)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget bubble = Align(
+        alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
+        child: Column(
+            crossAxisAlignment:
+                laCuaMinh ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (headerTraLoi != null) headerTraLoi,
+              Container(
+                  margin: const EdgeInsets.only(bottom: 15),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                      color: laCuaMinh ? mauNenMinh : mauNenKhach,
+                      borderRadius: BorderRadius.circular(18).copyWith(
+                          bottomRight: laCuaMinh
+                              ? const Radius.circular(4)
+                              : const Radius.circular(18),
+                          bottomLeft: !laCuaMinh
+                              ? const Radius.circular(4)
+                              : const Radius.circular(18)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: laCuaMinh
+                                ? (isDark
+                                    ? mauNenMinh.withValues(alpha: 0.15)
+                                    : mauNenMinh.withValues(alpha: 0.2))
+                                : (isDark ? Colors.black26 : Colors.black12),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2))
+                      ]),
+                  constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.75),
+                  child: Column(
+                      mainAxisSize:
+                          MainAxisSize.min, // Giữ bong bóng ôm sát Text
+                      crossAxisAlignment: laCuaMinh
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        if (widget.hinhAnhLocalPath != null &&
+                            widget.hinhAnhLocalPath!.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: widgetAnhBieuMau(
+                                      widget.hinhAnhLocalPath!,
+                                      width: 200,
+                                      fit: BoxFit.cover))),
+                        if (tinNhan.isNotEmpty)
+                          Text(tinNhan.replaceAll('**', ''),
+                              style: TextStyle(
+                                  fontSize: 14.5,
+                                  height: 1.35,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach))
+                      ])),
+            ]));
+
+    bubble = GestureDetector(
+      onLongPress: () {
+        if (tinNhan.isNotEmpty) {
+          Clipboard.setData(ClipboardData(text: tinNhan));
+          TrangThaiUngDung.khoaThongBaoToanCuc.currentState
+              ?.showSnackBar(SnackBar(
+            content: const Text('Đã sao chép tin nhắn!',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.green.shade600,
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ));
+        }
+      },
+      child: bubble,
+    );
+
+    final tienDo = (_dx.abs() / _nguongTraLoi).clamp(0.0, 1.0);
+    final vuotNguong = _dx.abs() >= _nguongTraLoi;
+
+    return GestureDetector(
+      onHorizontalDragUpdate: _xuLyKeo,
+      onHorizontalDragEnd: _xuLyThaTay,
+      child: Stack(
+        alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
+        children: [
+          // Icon trả lời hiện dần phía sau bong bóng khi kéo, y hệt Messenger
+          if (_dx != 0)
+            Padding(
+              padding: EdgeInsets.only(
+                  left: laCuaMinh ? 0 : 14, right: laCuaMinh ? 14 : 0),
+              child: Opacity(
+                opacity: tienDo,
+                child: Transform.scale(
+                  scale: 0.55 + (tienDo * (vuotNguong ? 0.7 : 0.45)),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: vuotNguong
+                          ? mauNenMinh
+                          : (isDark
+                              ? const Color(0xFF2A2F3F)
+                              : Colors.grey.shade300),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.reply_rounded,
+                        color: vuotNguong
+                            ? Colors.white
+                            : (isDark ? Colors.white70 : Colors.black54),
+                        size: 20),
+                  ),
+                ),
+              ),
+            ),
+          Transform.translate(
+            offset: Offset(_dx, 0),
+            child: bubble,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class BongBongDangGo extends StatelessWidget {
+  const BongBongDangGo({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+            margin: const EdgeInsets.only(bottom: 15),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF2A2F3F) : Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(15)
+                    .copyWith(bottomLeft: const Radius.circular(0))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          Theme.of(context).colorScheme.primary))),
+              const SizedBox(width: 12),
+              Text('Chuyên gia ảo đang xử lý...',
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? Colors.white70 : Colors.black54))
+            ])));
+  }
+}
