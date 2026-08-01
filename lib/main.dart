@@ -1486,10 +1486,13 @@ class _KhungChatModal extends StatefulWidget {
 class _KhungChatModalState extends State<_KhungChatModal> {
   late final TextEditingController _textController;
   late final ScrollController _scrollController;
+  final FocusNode _focusOTraLoi = FocusNode();
   late List<Map<String, dynamic>> _danhSachTinNhan;
   String? _anhDinhKemLocalPath;
   bool _dangTraLoi = false;
   late final String _systemPrompt;
+  // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
+  Map<String, dynamic>? _tinDangDuocTraLoi;
 
   @override
   void initState() {
@@ -1512,6 +1515,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   void dispose() {
     _textController.dispose();
     _scrollController.dispose();
+    _focusOTraLoi.dispose();
     super.dispose();
   }
 
@@ -1532,10 +1536,24 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   String _xayDungSystemPrompt() {
     final String duLieuHTTK = json.encode(DataBaseGiaLap.heThongTaiKhoan);
     return '''
-      Bạn là một Giảng viên AI Kế toán nhiệt tình.
-      Bạn được phát triển bởi sinh viên Nguyễn Long Nhật dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo.
-      Chế độ kế toán áp dụng: Thông tư số 99/2025/TT-BTC.
-      Dữ liệu hệ thống tài khoản JSON: $duLieuHTTK
+      Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
+      Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
+
+      Nhiệm vụ của bạn là hỗ trợ sinh viên trong quá trình học tập, thực hành và thực tập nghề nghiệp Kế toán.
+
+      NGUYÊN TẮC SƯ PHẠM & HOẠT ĐỘNG (RẤT QUAN TRỌNG):
+      1. KHÔNG BAO GIỜ giải hộ bài tập hay đưa ra đáp án định khoản cuối cùng ngay lập tức. Hãy đóng vai trò là người hướng dẫn: đặt câu hỏi gợi mở, phân tích tình huống để sinh viên tự tìm ra đáp án.
+      2. Chế độ kế toán áp dụng: Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư số 99/2025/TT-BTC.
+      3. Khi sinh viên hỏi về một nghiệp vụ kinh tế phát sinh, hãy hướng dẫn họ theo các bước:
+         - Xác định đối tượng kế toán bị ảnh hưởng.
+         - Phân tích sự tăng/giảm của Tài sản, Nguồn vốn, Doanh thu, Chi phí.
+         - Tra cứu Dữ liệu hệ thống tài khoản JSON bên dưới để chọn đúng Số hiệu tài khoản.
+      4. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
+      5. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
+      6. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
+
+      DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
+      $duLieuHTTK
     ''';
   }
 
@@ -1585,6 +1603,18 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     if (text.isEmpty && _anhDinhKemLocalPath == null) return;
     final String? anhGuiDi = _anhDinhKemLocalPath;
 
+    // Nếu đang trả lời một tin nhắn -> lưu trích dẫn riêng để hiển thị
+    // dạng "↩ Bạn đã trả lời ..." phía trên bong bóng, KHÔNG ghép vào nội dung
+    String? traLoiTrichDan;
+    bool? traLoiLaCuaMinh;
+    if (_tinDangDuocTraLoi != null) {
+      final noiDungGoc = (_tinDangDuocTraLoi!['noiDung'] ?? '').toString();
+      traLoiTrichDan = noiDungGoc.length > 80
+          ? '${noiDungGoc.substring(0, 80)}...'
+          : noiDungGoc;
+      traLoiLaCuaMinh = _tinDangDuocTraLoi!['laCuaMinh'] == true;
+    }
+
     // --- TỰ ĐỘNG TẮT BÀN PHÍM KHI GỬI AI ---
     FocusManager.instance.primaryFocus?.unfocus();
 
@@ -1593,10 +1623,13 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         'noiDung': text,
         'laCuaMinh': true,
         'hinhAnhLocalPath': anhGuiDi,
-        'thoiGian': DateTime.now().toIso8601String()
+        'thoiGian': DateTime.now().toIso8601String(),
+        if (traLoiTrichDan != null) 'traLoiTrichDan': traLoiTrichDan,
+        if (traLoiLaCuaMinh != null) 'traLoiLaCuaMinh': traLoiLaCuaMinh,
       });
       _textController.clear();
       _anhDinhKemLocalPath = null;
+      _tinDangDuocTraLoi = null;
       _dangTraLoi = true;
     });
 
@@ -1622,7 +1655,12 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         if (msg['laCuaMinh'] == true) {
           List<Map<String, dynamic>> parts = [];
           if (msg['noiDung'] != null && msg['noiDung'].toString().isNotEmpty) {
-            parts.add({'text': msg['noiDung']});
+            final String? trichDan = msg['traLoiTrichDan'];
+            final String noiDungGuiAI =
+                (trichDan != null && trichDan.isNotEmpty)
+                    ? '(Trả lời: "$trichDan")\n${msg['noiDung']}'
+                    : msg['noiDung'];
+            parts.add({'text': noiDungGuiAI});
           }
           final bool laTinCuoiCoAnh = identical(
               msg,
@@ -1770,9 +1808,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final double chieuCaoManHinh = MediaQuery.of(context).size.height;
     final double chieuCaoBanPhim = MediaQuery.of(context).viewInsets.bottom;
-    // Khi bàn phím mở (đang nhập tin nhắn): giữ tổng chiều cao (khung + bàn phím)
-    // cố định ở mức 85% màn hình, tránh khung chat bị đẩy tràn lên hết màn hình.
-    // Khi bàn phím đóng: giữ nguyên 75% như cũ.
+
     final double chieuCaoKhung = chieuCaoBanPhim > 0
         ? (chieuCaoManHinh * 0.85 - chieuCaoBanPhim)
             .clamp(chieuCaoManHinh * 0.4, chieuCaoManHinh * 0.85)
@@ -1837,14 +1873,17 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                     tinNhan: item['noiDung'] ?? '',
                     laCuaMinh: item['laCuaMinh'] ?? false,
                     hinhAnhLocalPath: item['hinhAnhLocalPath'],
+                    traLoiTrichDan: item['traLoiTrichDan'],
+                    traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
                     onSwipeRight: () {
                       final textGoc = item['noiDung'] ?? '';
                       if (textGoc.isNotEmpty) {
-                        final trichDan = textGoc.length > 50
-                            ? '${textGoc.substring(0, 50)}...'
-                            : textGoc;
+                        FocusScope.of(context).requestFocus(_focusOTraLoi);
                         setState(() {
-                          _textController.text = 'Trả lời: "$trichDan"\n';
+                          _tinDangDuocTraLoi = {
+                            'noiDung': textGoc,
+                            'laCuaMinh': item['laCuaMinh'] ?? false,
+                          };
                         });
                       }
                     },
@@ -1871,6 +1910,72 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   ]),
               child: Column(
                 children: [
+                  if (_tinDangDuocTraLoi != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF232838)
+                            : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 3,
+                            height: 34,
+                            decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                borderRadius: BorderRadius.circular(2)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Đang trả lời ${(_tinDangDuocTraLoi!['laCuaMinh'] == true) ? "chính mình" : "Trợ lý AI"}',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  (_tinDangDuocTraLoi!['noiDung'] ?? '')
+                                      .toString()
+                                      .replaceAll('**', ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black54),
+                                ),
+                              ],
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () =>
+                                setState(() => _tinDangDuocTraLoi = null),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Icon(Icons.close,
+                                  size: 18,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black54),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (_anhDinhKemLocalPath != null)
                     Stack(
                       children: [
@@ -1923,7 +2028,12 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                       Expanded(
                         child: TextField(
                           controller: _textController,
-                          onSubmitted: (value) => _xuLyGuiTin(),
+                          focusNode: _focusOTraLoi,
+                          // Bổ sung 3 dòng này để khung chat tự dãn tối đa 5 dòng
+                          keyboardType: TextInputType.multiline,
+                          minLines: 1,
+                          maxLines: 5,
+                          // ----------------------------------------------------
                           decoration: InputDecoration(
                               hintText: 'Nhập câu hỏi hoặc gửi ảnh...',
                               filled: true,
@@ -1932,7 +2042,14 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                                   : Colors.grey.shade100,
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 20, vertical: 10),
+                              // Cố định viền bo tròn chặn Dark Mode ghi đè
                               border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                  borderSide: BorderSide.none),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                  borderSide: BorderSide.none),
+                              focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(30),
                                   borderSide: BorderSide.none)),
                         ),
@@ -1984,14 +2101,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
 // ==========================================
 // CÁC HÀM CÀI ĐẶT & HỒ SƠ
 // ==========================================
-// Đẩy nút hành động nổi (FAB) lên cao hơn khi màn hình đang được nhúng bên
-// trong một tab của Dashboard (SV/GV) có thanh điều hướng nổi (glass
-// bottomNavigationBar). Do Scaffold ngoài dùng extendBody: true nên phần
-// thân các tab bị vẽ tràn xuống dưới thanh điều hướng, khiến FAB "thêm/sửa"
-// của màn hình con bị thanh điều hướng đè/che khuất. Hàm này chỉ nâng FAB
-// lên khi màn hình đang chạy ở chế độ nhúng (coThanhDieuHuongDuoi = true,
-// tức có onQuayLai), còn khi mở độc lập qua Navigator.push thì giữ nguyên vị
-// trí mặc định.
+
 Widget? boSungKhoangCachFAB(BuildContext context, Widget? fab,
     {required bool coThanhDieuHuongDuoi}) {
   if (fab == null) return null;
@@ -2003,11 +2113,6 @@ Widget? boSungKhoangCachFAB(BuildContext context, Widget? fab,
   );
 }
 
-// Vẽ 1 mục trong thanh điều hướng nổi (glass bottomNavigationBar) của
-// Dashboard SV/GV. Mục đang được chọn sẽ hiện dạng viên tròn nổi bật, màu
-// nhấn (đổi theo màu người dùng chọn ở Cài đặt); các mục còn lại là icon
-// thường. Nhờ dùng chung 1 hàm cho cả 5 vị trí nên "viên tròn nổi" sẽ tự
-// chuyển theo đúng vị trí người dùng vừa bấm, thay vì đứng im ở giữa.
 Widget dieuHuongMucBieuTuong(
   BuildContext context, {
   required IconData icon,
@@ -2055,13 +2160,9 @@ Widget dieuHuongMucBieuTuong(
 }
 
 // ==========================================
-// WIDGET DÙNG CHUNG (tách ra để tránh copy-paste giữa nhiều màn hình)
+// WIDGET DÙNG CHUNG
 // ==========================================
-// Trước đây hàm này (`_buildModernTextField`) được copy y hệt vào bên trong
-// HeThongTaiKhoanScreen, NhatKyThucTapScreen, NganHangBaiTapGVScreen,
-// QuanLyCamNangGVScreen, QuanLyTienDoGVScreen... (5 bản giống hệt nhau).
-// Nay tách thành 1 hàm top-level dùng chung, gọi ở đâu cũng ra cùng 1 kết
-// quả và chỉ cần sửa 1 chỗ nếu muốn đổi giao diện ô nhập liệu sau này.
+
 Widget xayTruongNhapLieuHienDai(
   BuildContext context, {
   required TextEditingController controller,
@@ -2092,10 +2193,6 @@ Widget xayTruongNhapLieuHienDai(
   );
 }
 
-// Trước đây toàn bộ khối "thanh điều hướng nổi hiệu ứng kính mờ" (khung
-// kính, BackdropFilter, bóng đổ...) được copy y hệt giữa DashboardSinhVien
-// và DashboardGiangVien, chỉ khác nhau ở danh sách icon. Nay tách thành 1
-// widget dùng chung, mỗi Dashboard chỉ truyền vào danh sách icon của mình.
 class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
   final List<IconData> danhSachIcon;
@@ -8206,11 +8303,15 @@ Widget sttBadge(int stt, {Color color = const Color(0xFF0284C7)}) {
   );
 }
 
-class BongBongChat extends StatelessWidget {
+class BongBongChat extends StatefulWidget {
   final String tinNhan;
   final bool laCuaMinh;
   final String? hinhAnhLocalPath;
   final VoidCallback? onSwipeRight;
+  // Trích dẫn tin nhắn được trả lời (nếu có) - hiển thị dòng
+  // "↩ Bạn đã trả lời ..." phía trên bong bóng, tách biệt khỏi nội dung
+  final String? traLoiTrichDan;
+  final bool? traLoiLaCuaMinh;
 
   const BongBongChat({
     super.key,
@@ -8218,7 +8319,93 @@ class BongBongChat extends StatelessWidget {
     required this.laCuaMinh,
     this.hinhAnhLocalPath,
     this.onSwipeRight,
+    this.traLoiTrichDan,
+    this.traLoiLaCuaMinh,
   });
+
+  @override
+  State<BongBongChat> createState() => _BongBongChatState();
+}
+
+class _BongBongChatState extends State<BongBongChat>
+    with SingleTickerProviderStateMixin {
+  // Độ lệch hiện tại khi kéo (dương = kéo phải, âm = kéo trái)
+  double _dx = 0.0;
+  bool _daRung = false;
+
+  late final AnimationController _controllerNay;
+  Animation<double>? _animNayVe;
+
+  // Ngưỡng để kích hoạt trả lời (giống điểm "khớp" của Messenger)
+  static const double _nguongTraLoi = 55.0;
+  // Kéo quá ngưỡng thì có lực cản, không trôi tự do vô hạn
+  static const double _keoToiDaMem = 95.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllerNay = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    )..addListener(() {
+        if (_animNayVe != null) setState(() => _dx = _animNayVe!.value);
+      });
+  }
+
+  @override
+  void dispose() {
+    _controllerNay.dispose();
+    super.dispose();
+  }
+
+  void _xuLyKeo(DragUpdateDetails details) {
+    // Chỉ cho kéo đúng 1 chiều tùy theo tin nhắn của ai
+    double denta = details.delta.dx;
+    double dxMoi = _dx + denta;
+
+    if (widget.laCuaMinh) {
+      // Tin nhắn của mình: chỉ kéo được sang trái (âm)
+      if (dxMoi > 0) dxMoi = 0;
+    } else {
+      // Tin nhắn đối phương: chỉ kéo được sang phải (dương)
+      if (dxMoi < 0) dxMoi = 0;
+    }
+
+    // Hiệu ứng dây cao su: càng kéo xa ngưỡng càng "ì" lại
+    final khoangCach = dxMoi.abs();
+    if (khoangCach > _nguongTraLoi) {
+      final vuotQua = khoangCach - _nguongTraLoi;
+      final vuotQuaGiamBot = vuotQua * 0.35; // lực cản
+      final gioiHan = _nguongTraLoi +
+          (_keoToiDaMem - _nguongTraLoi) *
+              (vuotQuaGiamBot /
+                  (vuotQuaGiamBot + (_keoToiDaMem - _nguongTraLoi)));
+      dxMoi = widget.laCuaMinh ? -gioiHan : gioiHan;
+    }
+
+    final vuotNguong = dxMoi.abs() >= _nguongTraLoi;
+    if (vuotNguong && !_daRung) {
+      _daRung = true;
+      HapticFeedback.mediumImpact(); // Rung "khớp" y hệt Messenger
+    } else if (!vuotNguong && _daRung) {
+      _daRung = false;
+    }
+
+    setState(() => _dx = dxMoi);
+  }
+
+  void _xuLyThaTay(DragEndDetails details) {
+    final vuotNguong = _dx.abs() >= _nguongTraLoi;
+    if (vuotNguong && widget.onSwipeRight != null) {
+      widget.onSwipeRight!();
+    }
+    _daRung = false;
+    // Bong bóng tự nảy về vị trí cũ
+    _animNayVe = Tween<double>(begin: _dx, end: 0.0).animate(
+      CurvedAnimation(parent: _controllerNay, curve: Curves.easeOutCubic),
+    );
+    _controllerNay.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -8226,57 +8413,127 @@ class BongBongChat extends StatelessWidget {
     final mauNenKhach = isDark ? const Color(0xFF2A2F3F) : Colors.grey.shade300;
     final mauNenMinh = isDark ? const Color(0xFF38BDF8) : Colors.blue.shade600;
     final mauChuKhach = isDark ? Colors.white : Colors.black87;
+    final laCuaMinh = widget.laCuaMinh;
+    final tinNhan = widget.tinNhan;
+
+    // Dòng "↩ Bạn đã trả lời ..." + trích dẫn mờ, hiển thị tách biệt phía trên bong bóng
+    Widget? headerTraLoi;
+    if (widget.traLoiTrichDan != null && widget.traLoiTrichDan!.isNotEmpty) {
+      final tenDoiTuong =
+          (widget.traLoiLaCuaMinh == true) ? 'chính mình' : 'Trợ lý AI';
+      final mauMo = isDark ? Colors.white38 : Colors.black38;
+      headerTraLoi = Opacity(
+        opacity: 0.65,
+        child: Padding(
+          padding: EdgeInsets.only(
+              bottom: 4, left: laCuaMinh ? 0 : 4, right: laCuaMinh ? 4 : 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1.5),
+                  child: Icon(Icons.reply_rounded, size: 12, color: mauMo),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: laCuaMinh
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Bạn đã trả lời $tenDoiTuong',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: mauMo)),
+                      Text(widget.traLoiTrichDan!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontStyle: FontStyle.italic,
+                              color: mauMo)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     Widget bubble = Align(
         alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-            margin: const EdgeInsets.only(bottom: 15),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-                color: laCuaMinh ? mauNenMinh : mauNenKhach,
-                borderRadius: BorderRadius.circular(15).copyWith(
-                    bottomRight: laCuaMinh
-                        ? const Radius.circular(0)
-                        : const Radius.circular(15),
-                    bottomLeft: !laCuaMinh
-                        ? const Radius.circular(0)
-                        : const Radius.circular(15)),
-                boxShadow: [
-                  BoxShadow(
-                      color: laCuaMinh
-                          ? (isDark
-                              ? mauNenMinh.withValues(alpha: 0.15)
-                              : mauNenMinh.withValues(alpha: 0.2))
-                          : (isDark ? Colors.black26 : Colors.black12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2))
-                ]),
-            constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.75),
-            child: Column(
-                crossAxisAlignment: laCuaMinh
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                children: [
-                  if (hinhAnhLocalPath != null && hinhAnhLocalPath!.isNotEmpty)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: widgetAnhBieuMau(hinhAnhLocalPath!,
-                                width: 200, fit: BoxFit.cover))),
-                  if (tinNhan.isNotEmpty)
-                    Text(tinNhan,
-                        style: TextStyle(
-                            fontSize: 14,
-                            color: laCuaMinh ? Colors.white : mauChuKhach))
-                ])));
+        child: Column(
+            crossAxisAlignment:
+                laCuaMinh ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (headerTraLoi != null) headerTraLoi,
+              Container(
+                  margin: const EdgeInsets.only(bottom: 15),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                      color: laCuaMinh ? mauNenMinh : mauNenKhach,
+                      borderRadius: BorderRadius.circular(18).copyWith(
+                          bottomRight: laCuaMinh
+                              ? const Radius.circular(4)
+                              : const Radius.circular(18),
+                          bottomLeft: !laCuaMinh
+                              ? const Radius.circular(4)
+                              : const Radius.circular(18)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: laCuaMinh
+                                ? (isDark
+                                    ? mauNenMinh.withValues(alpha: 0.15)
+                                    : mauNenMinh.withValues(alpha: 0.2))
+                                : (isDark ? Colors.black26 : Colors.black12),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2))
+                      ]),
+                  constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.75),
+                  child: Column(
+                      mainAxisSize:
+                          MainAxisSize.min, // Giữ bong bóng ôm sát Text
+                      crossAxisAlignment: laCuaMinh
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        if (widget.hinhAnhLocalPath != null &&
+                            widget.hinhAnhLocalPath!.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: widgetAnhBieuMau(
+                                      widget.hinhAnhLocalPath!,
+                                      width: 200,
+                                      fit: BoxFit.cover))),
+                        if (tinNhan.isNotEmpty)
+                          Text(tinNhan.replaceAll('**', ''),
+                              style: TextStyle(
+                                  fontSize: 14.5,
+                                  height: 1.35,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach))
+                      ])),
+            ]));
 
     bubble = GestureDetector(
       onLongPress: () {
         if (tinNhan.isNotEmpty) {
           Clipboard.setData(ClipboardData(text: tinNhan));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          TrangThaiUngDung.khoaThongBaoToanCuc.currentState
+              ?.showSnackBar(SnackBar(
             content: const Text('Đã sao chép tin nhắn!',
                 style: TextStyle(
                     color: Colors.white, fontWeight: FontWeight.bold)),
@@ -8289,26 +8546,49 @@ class BongBongChat extends StatelessWidget {
       child: bubble,
     );
 
-    return Dismissible(
-      key: key ?? UniqueKey(),
-      direction: DismissDirection.startToEnd,
-      confirmDismiss: (direction) async {
-        if (onSwipeRight != null) onSwipeRight!();
-        return false;
-      },
-      background: Container(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 20),
-        color: Colors.transparent,
-        child: const Row(
-          children: [
-            Icon(Icons.reply, color: Colors.grey),
-            SizedBox(width: 8),
-            Text('Trả lời', style: TextStyle(color: Colors.grey, fontSize: 12))
-          ],
-        ),
+    final tienDo = (_dx.abs() / _nguongTraLoi).clamp(0.0, 1.0);
+    final vuotNguong = _dx.abs() >= _nguongTraLoi;
+
+    return GestureDetector(
+      onHorizontalDragUpdate: _xuLyKeo,
+      onHorizontalDragEnd: _xuLyThaTay,
+      child: Stack(
+        alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
+        children: [
+          // Icon trả lời hiện dần phía sau bong bóng khi kéo, y hệt Messenger
+          if (_dx != 0)
+            Padding(
+              padding: EdgeInsets.only(
+                  left: laCuaMinh ? 0 : 14, right: laCuaMinh ? 14 : 0),
+              child: Opacity(
+                opacity: tienDo,
+                child: Transform.scale(
+                  scale: 0.55 + (tienDo * (vuotNguong ? 0.7 : 0.45)),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: vuotNguong
+                          ? mauNenMinh
+                          : (isDark
+                              ? const Color(0xFF2A2F3F)
+                              : Colors.grey.shade300),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.reply_rounded,
+                        color: vuotNguong
+                            ? Colors.white
+                            : (isDark ? Colors.white70 : Colors.black54),
+                        size: 20),
+                  ),
+                ),
+              ),
+            ),
+          Transform.translate(
+            offset: Offset(_dx, 0),
+            child: bubble,
+          ),
+        ],
       ),
-      child: bubble,
     );
   }
 }
