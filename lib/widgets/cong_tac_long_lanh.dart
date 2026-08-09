@@ -145,7 +145,8 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
 
               return GestureDetector(
                 onHorizontalDragStart: _batDauKeo,
-                onHorizontalDragUpdate: (d) => _xuLyKeo(d, rong - 8 - rongThumb),
+                onHorizontalDragUpdate: (d) =>
+                    _xuLyKeo(d, rong - 8 - rongThumb),
                 onHorizontalDragEnd: (_) => _thaTay(),
                 onHorizontalDragCancel: _thaTay,
                 child: SizedBox(
@@ -156,7 +157,8 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
                     child: BackdropFilter(
                       // Hiệu ứng kính mờ dùng LẠI đúng cơ chế BackdropFilter
                       // + glassBlurNotifier mà thanh điều hướng đang dùng.
-                      filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+                      filter:
+                          ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
                       child: Container(
                         decoration: BoxDecoration(
                           color: isDark
@@ -191,8 +193,8 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
                                     left: trai,
                                     top: widget.chieuCao / 2 - 5,
                                     child: ImageFiltered(
-                                      imageFilter:
-                                          ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                      imageFilter: ImageFilter.blur(
+                                          sigmaX: 10, sigmaY: 10),
                                       child: Container(
                                         width: rongVet,
                                         height: 10,
@@ -247,12 +249,12 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
                                     final mauChu = dangChon
                                         ? Colors.white
                                         : (Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.color ??
-                                            (isDark
-                                                ? Colors.white
-                                                : Colors.black))
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.color ??
+                                                (isDark
+                                                    ? Colors.white
+                                                    : Colors.black))
                                             .withValues(alpha: 0.65);
                                     return Expanded(
                                       child: GestureDetector(
@@ -277,6 +279,12 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
                                                 color: mauChu,
                                               ),
                                             ),
+                                            // Khoảng đệm vô hình đối xứng với
+                                            // (icon 16 + khoảng cách 6) bên
+                                            // trái, để CHỮ thật sự nằm giữa
+                                            // tâm thay vì bị icon kéo lệch.
+                                            if (tuyChon.bieuTuong != null)
+                                              const SizedBox(width: 22),
                                           ],
                                         ),
                                       ),
