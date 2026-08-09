@@ -63,19 +63,21 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
         builder: (context) =>
             StatefulBuilder(builder: (context, setModalState) {
               final isDark = Theme.of(context).brightness == Brightness.dark;
-              return BackdropFilter(
-                  filter: ImageFilter.blur(
-                      sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
-                      sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
+              return ValueListenableBuilder<double>(
+                  valueListenable: TrangThaiUngDung.glassBlurNotifier,
+                  builder: (context, doMoKinh, _) => BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
                   child: Padding(
                       padding: EdgeInsets.only(
                           bottom: MediaQuery.of(context).viewInsets.bottom),
                       child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .scaffoldBackgroundColor
-                                  .withValues(alpha: 0.95),
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.55)
+                                  : Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.72),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35), width: 1.2),
                               borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(30)),
                               boxShadow: [
@@ -245,7 +247,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                                 color: Colors.white,
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 16))))
-                              ]))));
+                              ])))));
             })).then((_) {
       soHieuController.dispose();
       tenController.dispose();

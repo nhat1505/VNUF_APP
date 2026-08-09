@@ -103,107 +103,114 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(
-            sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
-            sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
-        child: Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .scaffoldBackgroundColor
-                  .withValues(alpha: 0.95),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(30)),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 20,
-                    spreadRadius: 5)
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                      width: 50,
-                      height: 5,
-                      margin: const EdgeInsets.only(bottom: 25),
-                      decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(10))),
-                ),
-                Row(
-                  children: [
-                    Container(
-                        padding: const EdgeInsets.all(10),
+      builder: (context) => ValueListenableBuilder<double>(
+        valueListenable: TrangThaiUngDung.glassBlurNotifier,
+        builder: (context, doMoKinh, _) => BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+          child: Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context)
+                        .scaffoldBackgroundColor
+                        .withValues(alpha: 0.55)
+                    : Theme.of(context)
+                        .scaffoldBackgroundColor
+                        .withValues(alpha: 0.72),
+                border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35), width: 1.2),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(30)),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 20,
+                      spreadRadius: 5)
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                        width: 50,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: 25),
                         decoration: BoxDecoration(
-                            color: Colors.blueAccent.withValues(alpha: 0.1),
-                            shape: BoxShape.circle),
-                        child: const Icon(Icons.edit_document,
-                            color: Colors.blueAccent, size: 24)),
-                    const SizedBox(width: 15),
-                    const Text('Ghi chép công việc',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5)),
-                  ],
-                ),
-                const SizedBox(height: 25),
-                xayTruongNhapLieuHienDai(context,
-                    controller: _ngayController,
-                    label: 'Ngày thực tập',
-                    icon: Icons.calendar_month_rounded,
-                    readOnly: true,
-                    onTap: chonNgay),
-                const SizedBox(height: 16),
-                xayTruongNhapLieuHienDai(context,
-                    controller: _noiDungController,
-                    label: 'Nội dung chi tiết',
-                    icon: Icons.notes_rounded,
-                    maxLines: 3),
-                const SizedBox(height: 16),
-                xayTruongNhapLieuHienDai(context,
-                    controller: _chungTuController,
-                    label: 'Đính kèm chứng từ (Nếu có)',
-                    icon: Icons.attachment_rounded),
-                const SizedBox(height: 30),
-                Container(
-                  decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(15),
-                      gradient: const LinearGradient(
-                          colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight),
-                      boxShadow: [
-                        BoxShadow(
-                            color:
-                                const Color(0xFF0284C7).withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 5))
-                      ]),
-                  child: ElevatedButton(
-                    onPressed: _themNhatKy,
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15))),
-                    child: const Text('Xác nhận nộp',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: Colors.white)),
+                            color: Colors.grey.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(10))),
                   ),
-                ),
-              ],
+                  Row(
+                    children: [
+                      Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                              color: Colors.blueAccent.withValues(alpha: 0.1),
+                              shape: BoxShape.circle),
+                          child: const Icon(Icons.edit_document,
+                              color: Colors.blueAccent, size: 24)),
+                      const SizedBox(width: 15),
+                      const Text('Ghi chép công việc',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5)),
+                    ],
+                  ),
+                  const SizedBox(height: 25),
+                  xayTruongNhapLieuHienDai(context,
+                      controller: _ngayController,
+                      label: 'Ngày thực tập',
+                      icon: Icons.calendar_month_rounded,
+                      readOnly: true,
+                      onTap: chonNgay),
+                  const SizedBox(height: 16),
+                  xayTruongNhapLieuHienDai(context,
+                      controller: _noiDungController,
+                      label: 'Nội dung chi tiết',
+                      icon: Icons.notes_rounded,
+                      maxLines: 3),
+                  const SizedBox(height: 16),
+                  xayTruongNhapLieuHienDai(context,
+                      controller: _chungTuController,
+                      label: 'Đính kèm chứng từ (Nếu có)',
+                      icon: Icons.attachment_rounded),
+                  const SizedBox(height: 30),
+                  Container(
+                    decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        gradient: const LinearGradient(
+                            colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight),
+                        boxShadow: [
+                          BoxShadow(
+                              color: const Color(0xFF0284C7)
+                                  .withValues(alpha: 0.3),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5))
+                        ]),
+                    child: ElevatedButton(
+                      onPressed: _themNhatKy,
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 18),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15))),
+                      child: const Text('Xác nhận nộp',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

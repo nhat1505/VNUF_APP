@@ -9,6 +9,7 @@ import '../core/tien_ich_bao_mat.dart';
 import '../screens/dang_nhap/trang_dang_nhap.dart';
 import '../core/database_gia_lap.dart';
 import 'khung_chat_modal.dart';
+import 'cong_tac_long_lanh.dart';
 
 class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
@@ -122,13 +123,33 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                 valueListenable: TrangThaiUngDung.themeNotifier,
                 builder: (context, currentMode, child) {
                   final isDark = currentMode == ThemeMode.dark;
-                  return SwitchListTile(
-                    title: const Text('Giao diện tối (Dark Mode)'),
-                    secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
-                        color: isDark ? Colors.orange : Colors.blue),
-                    value: isDark,
-                    onChanged: (value) => TrangThaiUngDung.themeNotifier.value =
-                        value ? ThemeMode.dark : ThemeMode.light,
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 10, left: 4),
+                          child: Text('Giao diện sáng / tối',
+                              style: TextStyle(fontSize: 16)),
+                        ),
+                        // Công tắc kiểu "Liquid Glass": kéo hoặc chạm để đổi
+                        // theme, có vệt sáng chạy theo hướng kéo, tự snap khi
+                        // thả tay, màu tự lấy theo accentColorNotifier.
+                        CongTacLongLanh(
+                          tuyChon: const [
+                            TuyChonCongTac(
+                                nhan: 'Sáng', bieuTuong: Icons.light_mode),
+                            TuyChonCongTac(
+                                nhan: 'Tối', bieuTuong: Icons.dark_mode),
+                          ],
+                          giaTriBanDau: isDark ? 1 : 0,
+                          onDoiTrangThai: (i) =>
+                              TrangThaiUngDung.themeNotifier.value =
+                                  i == 1 ? ThemeMode.dark : ThemeMode.light,
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),

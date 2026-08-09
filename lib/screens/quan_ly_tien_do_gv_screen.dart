@@ -33,135 +33,148 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
-        builder: (context) => BackdropFilter(
-              filter: ImageFilter.blur(
-                  sigmaX: TrangThaiUngDung.glassBlurNotifier.value,
-                  sigmaY: TrangThaiUngDung.glassBlurNotifier.value),
-              child: Padding(
-                  padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom),
-                  child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .scaffoldBackgroundColor
-                              .withValues(alpha: 0.95),
-                          borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(30)),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.1),
-                                blurRadius: 20,
-                                spreadRadius: 5)
-                          ]),
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                                child: Container(
-                                    width: 50,
-                                    height: 5,
-                                    margin: const EdgeInsets.only(bottom: 25),
-                                    decoration: BoxDecoration(
-                                        color:
-                                            Colors.grey.withValues(alpha: 0.3),
-                                        borderRadius:
-                                            BorderRadius.circular(10)))),
-                            Row(children: [
-                              Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                      color: Colors.blueAccent
-                                          .withValues(alpha: 0.1),
-                                      shape: BoxShape.circle),
-                                  child: const Icon(Icons.calendar_month,
-                                      color: Colors.blueAccent, size: 24)),
-                              const SizedBox(width: 15),
-                              const Text('Đăng tiến độ mới',
-                                  style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5)),
-                            ]),
-                            const SizedBox(height: 25),
-                            xayTruongNhapLieuHienDai(context,
-                                controller: _tuanController,
-                                label: 'Giai đoạn (VD: Tuần 1 - Tuần 2)',
-                                icon: Icons.view_week),
-                            const SizedBox(height: 16),
-                            xayTruongNhapLieuHienDai(context,
-                                controller: _viecController,
-                                label: 'Công việc cần làm',
-                                icon: Icons.work_outline,
-                                maxLines: 2),
-                            const SizedBox(height: 16),
-                            xayTruongNhapLieuHienDai(context,
-                                controller: _hanNopController,
-                                label: 'Hạn nộp (VD: 30/06/2026)',
-                                icon: Icons.event_available),
-                            const SizedBox(height: 30),
-                            Container(
-                                decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(15),
-                                    gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF0284C7),
-                                          Color(0xFF38BDF8)
-                                        ],
-                                        begin: Alignment.centerLeft,
-                                        end: Alignment.centerRight),
-                                    boxShadow: [
-                                      BoxShadow(
-                                          color: const Color(0xFF0284C7)
-                                              .withValues(alpha: 0.3),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 5))
-                                    ]),
-                                child: ElevatedButton(
-                                    onPressed: () {
-                                      if (_tuanController.text.isNotEmpty &&
-                                          _viecController.text.isNotEmpty &&
-                                          _hanNopController.text.isNotEmpty) {
-                                        final dataMoi = {
-                                          'id': taoIdDuyNhat('td'),
-                                          'tuan': _tuanController.text.trim(),
-                                          'viec': _viecController.text.trim(),
-                                          'hanNop':
-                                              _hanNopController.text.trim()
-                                        };
-                                        setState(() => DataBaseGiaLap
-                                            .tienDoThucTap
-                                            .add(dataMoi));
-                                        DataBaseGiaLap.luuVaoBoNho('tien_do');
-                                        SyncService.themVaoHangDoi(
-                                            'INSERT_TIEN_DO', dataMoi);
-
-                                        _tuanController.clear();
-                                        _viecController.clear();
-                                        _hanNopController.clear();
-                                        Navigator.pop(context);
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(const SnackBar(
-                                                content: Text(
-                                                    'Đã thêm tiến độ thành công!')));
-                                      }
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.transparent,
-                                        shadowColor: Colors.transparent,
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 18),
-                                        shape: RoundedRectangleBorder(
+        builder: (context) => ValueListenableBuilder<double>(
+            valueListenable: TrangThaiUngDung.glassBlurNotifier,
+            builder: (context, doMoKinh, _) => BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+                  child: Padding(
+                      padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(context).viewInsets.bottom),
+                      child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                              color:
+                                  Theme.of(context).brightness == Brightness.dark
+                                      ? Theme.of(context)
+                                          .scaffoldBackgroundColor
+                                          .withValues(alpha: 0.55)
+                                      : Theme.of(context)
+                                          .scaffoldBackgroundColor
+                                          .withValues(alpha: 0.72),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                  width: 1.2),
+                              borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(30)),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    blurRadius: 20,
+                                    spreadRadius: 5)
+                              ]),
+                          child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Center(
+                                    child: Container(
+                                        width: 50,
+                                        height: 5,
+                                        margin:
+                                            const EdgeInsets.only(bottom: 25),
+                                        decoration: BoxDecoration(
+                                            color: Colors.grey
+                                                .withValues(alpha: 0.3),
                                             borderRadius:
-                                                BorderRadius.circular(15))),
-                                    child: const Text('Thêm tiến độ',
-                                        style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16))))
-                          ]))),
-            ));
+                                                BorderRadius.circular(10)))),
+                                Row(children: [
+                                  Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                          color: Colors.blueAccent
+                                              .withValues(alpha: 0.1),
+                                          shape: BoxShape.circle),
+                                      child: const Icon(Icons.calendar_month,
+                                          color: Colors.blueAccent, size: 24)),
+                                  const SizedBox(width: 15),
+                                  const Text('Đăng tiến độ mới',
+                                      style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.5)),
+                                ]),
+                                const SizedBox(height: 25),
+                                xayTruongNhapLieuHienDai(context,
+                                    controller: _tuanController,
+                                    label: 'Giai đoạn (VD: Tuần 1 - Tuần 2)',
+                                    icon: Icons.view_week),
+                                const SizedBox(height: 16),
+                                xayTruongNhapLieuHienDai(context,
+                                    controller: _viecController,
+                                    label: 'Công việc cần làm',
+                                    icon: Icons.work_outline,
+                                    maxLines: 2),
+                                const SizedBox(height: 16),
+                                xayTruongNhapLieuHienDai(context,
+                                    controller: _hanNopController,
+                                    label: 'Hạn nộp (VD: 30/06/2026)',
+                                    icon: Icons.event_available),
+                                const SizedBox(height: 30),
+                                Container(
+                                    decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(15),
+                                        gradient: const LinearGradient(
+                                            colors: [
+                                              Color(0xFF0284C7),
+                                              Color(0xFF38BDF8)
+                                            ],
+                                            begin: Alignment.centerLeft,
+                                            end: Alignment.centerRight),
+                                        boxShadow: [
+                                          BoxShadow(
+                                              color: const Color(0xFF0284C7)
+                                                  .withValues(alpha: 0.3),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 5))
+                                        ]),
+                                    child: ElevatedButton(
+                                        onPressed: () {
+                                          if (_tuanController.text.isNotEmpty &&
+                                              _viecController.text.isNotEmpty &&
+                                              _hanNopController
+                                                  .text.isNotEmpty) {
+                                            final dataMoi = {
+                                              'id': taoIdDuyNhat('td'),
+                                              'tuan':
+                                                  _tuanController.text.trim(),
+                                              'viec':
+                                                  _viecController.text.trim(),
+                                              'hanNop':
+                                                  _hanNopController.text.trim()
+                                            };
+                                            setState(() => DataBaseGiaLap
+                                                .tienDoThucTap
+                                                .add(dataMoi));
+                                            DataBaseGiaLap.luuVaoBoNho(
+                                                'tien_do');
+                                            SyncService.themVaoHangDoi(
+                                                'INSERT_TIEN_DO', dataMoi);
+
+                                            _tuanController.clear();
+                                            _viecController.clear();
+                                            _hanNopController.clear();
+                                            Navigator.pop(context);
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(const SnackBar(
+                                                    content: Text(
+                                                        'Đã thêm tiến độ thành công!')));
+                                          }
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.transparent,
+                                            shadowColor: Colors.transparent,
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 18),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(15))),
+                                        child: const Text('Thêm tiến độ',
+                                            style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16))))
+                              ]))),
+                )));
   }
 
   Future<bool?> _xacNhanXoa(BuildContext context) {
