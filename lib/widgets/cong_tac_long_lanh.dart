@@ -242,54 +242,57 @@ class _CongTacLongLanhState extends State<CongTacLongLanh>
                                   ),
                                 ),
                                 // Nhãn 2 bên - chạm trực tiếp để chọn nhanh
-                                Row(
-                                  children: List.generate(2, (i) {
-                                    final dangChon = (t >= 0.5 ? 1 : 0) == i;
-                                    final tuyChon = widget.tuyChon[i];
-                                    final mauChu = dangChon
-                                        ? Colors.white
-                                        : (Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.color ??
-                                                (isDark
-                                                    ? Colors.white
-                                                    : Colors.black))
-                                            .withValues(alpha: 0.65);
-                                    return Expanded(
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.translucent,
-                                        onTap: () => _chamChonTrucTiep(i),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            if (tuyChon.bieuTuong != null) ...[
-                                              Icon(tuyChon.bieuTuong,
-                                                  size: 16, color: mauChu),
-                                              const SizedBox(width: 6),
-                                            ],
-                                            Text(
-                                              tuyChon.nhan,
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: dangChon
-                                                    ? FontWeight.bold
-                                                    : FontWeight.normal,
-                                                color: mauChu,
+                                Positioned.fill(
+                                  child: Row(
+                                    children: List.generate(2, (i) {
+                                      final dangChon = (t >= 0.5 ? 1 : 0) == i;
+                                      final tuyChon = widget.tuyChon[i];
+                                      final mauChu = dangChon
+                                          ? Colors.white
+                                          : (Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.color ??
+                                                  (isDark
+                                                      ? Colors.white
+                                                      : Colors.black))
+                                              .withValues(alpha: 0.65);
+                                      return Expanded(
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.translucent,
+                                          onTap: () => _chamChonTrucTiep(i),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              if (tuyChon.bieuTuong !=
+                                                  null) ...[
+                                                Icon(tuyChon.bieuTuong,
+                                                    size: 16, color: mauChu),
+                                                const SizedBox(width: 6),
+                                              ],
+                                              Text(
+                                                tuyChon.nhan,
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: dangChon
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                  color: mauChu,
+                                                ),
                                               ),
-                                            ),
-                                            // Khoảng đệm vô hình đối xứng với
-                                            // (icon 16 + khoảng cách 6) bên
-                                            // trái, để CHỮ thật sự nằm giữa
-                                            // tâm thay vì bị icon kéo lệch.
-                                            if (tuyChon.bieuTuong != null)
-                                              const SizedBox(width: 22),
-                                          ],
+                                              // Khoảng đệm vô hình đối xứng với
+                                              // (icon 16 + khoảng cách 6) bên
+                                              // trái, để CHỮ thật sự nằm giữa
+                                              // tâm thay vì bị icon kéo lệch.
+                                              if (tuyChon.bieuTuong != null)
+                                                const SizedBox(width: 22),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  }),
+                                      );
+                                    }),
+                                  ),
                                 ),
                               ],
                             );
