@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/tien_ich_bao_mat.dart';
+import '../core/gioi_han_gui_ai.dart';
 import 'bong_bong_chat.dart';
 
 const int _soTinNhanGuiAiToiDa = 20;
@@ -68,6 +69,7 @@ Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
     backgroundColor: Colors.transparent,
     builder: (_) => _KhungChatModal(
       keyLuuTru: keyLuuTru,
+      maSV: maSVHienTai,
       danhSachTinNhanBanDau: danhSachTinNhan,
       cauHoiGoiY: cauHoiGoiY,
     ),
@@ -76,11 +78,13 @@ Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
 
 class _KhungChatModal extends StatefulWidget {
   final String keyLuuTru;
+  final String maSV;
   final List<Map<String, dynamic>> danhSachTinNhanBanDau;
   final String? cauHoiGoiY;
 
   const _KhungChatModal({
     required this.keyLuuTru,
+    required this.maSV,
     required this.danhSachTinNhanBanDau,
     this.cauHoiGoiY,
   });
@@ -163,16 +167,42 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     ''';
   }
 
+  // Kiểm tra lô tin nhắn gửi đi có kèm ảnh (inlineData) hay không, để chọn
+  // thời gian chờ (timeout) phù hợp - Gemini xử lý ảnh (vision) chậm hơn
+  // hẳn so với text thuần, và bản thân việc upload ảnh base64 cũng lâu hơn
+  // nhiều so với vài trăm byte của 1 tin nhắn chữ.
+  bool _lanNayCoAnh(List<Map<String, dynamic>> contents) {
+    for (final msg in contents) {
+      final parts = msg['parts'];
+      if (parts is List) {
+        for (final p in parts) {
+          if (p is Map && p.containsKey('inlineData')) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   Stream<String> _goiGeminiQuaEdgeFunction({
     required String systemPrompt,
     required List<Map<String, dynamic>> contents,
   }) async* {
+    final bool coAnh = _lanNayCoAnh(contents);
+    // Có ảnh: chờ lâu hơn hẳn (đủ thời gian upload ảnh + Gemini phân tích
+    // ảnh trước khi bắt đầu trả lời). Chỉ text: giữ nguyên timeout ngắn để
+    // phát hiện mất mạng thật sự nhanh, không bắt người dùng chờ vô ích.
+    final Duration timeoutKetNoi =
+        coAnh ? const Duration(seconds: 20) : const Duration(seconds: 15);
+    final Duration timeoutChoPhanHoiDau =
+        coAnh ? const Duration(seconds: 45) : const Duration(seconds: 20);
+    final Duration timeoutGiuaCacDoanStream =
+        coAnh ? const Duration(seconds: 30) : const Duration(seconds: 20);
+
     final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 15);
+    client.connectionTimeout = timeoutKetNoi;
     try {
       final uri = Uri.parse('$supabaseUrl/functions/v1/gemini-chat');
-      final request =
-          await client.postUrl(uri).timeout(const Duration(seconds: 15));
+      final request = await client.postUrl(uri).timeout(timeoutKetNoi);
       request.headers.set(
           HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
       request.headers
@@ -183,14 +213,13 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         'contents': contents,
       })));
 
-      final response =
-          await request.close().timeout(const Duration(seconds: 20));
+      final response = await request.close().timeout(timeoutChoPhanHoiDau);
       if (response.statusCode != 200) {
-        throw Exception('Edge Function lỗi');
+        throw Exception('Edge Function lỗi (mã ${response.statusCode})');
       }
 
       final luongCoTimeout = response.transform(utf8.decoder).timeout(
-        const Duration(seconds: 20),
+        timeoutGiuaCacDoanStream,
         onTimeout: (sink) {
           sink.close();
         },
@@ -207,6 +236,25 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   Future<void> _xuLyGuiTin() async {
     final text = _textController.text.trim();
     if (text.isEmpty && _anhDinhKemLocalPath == null) return;
+
+    // --- KIỂM TRA GIỚI HẠN TẦN SUẤT TRƯỚC KHI GỌI AI ---
+    // Chặn ở đây (chưa gọi Edge Function/Gemini) để không tốn quota chung
+    // của cả app khi sinh viên gửi quá dồn dập.
+    final ketQuaGioiHan = await GioiHanGuiAI.kiemTra(widget.maSV);
+    if (!ketQuaGioiHan.choPhep) {
+      if (!mounted) return;
+      setState(() {
+        _danhSachTinNhan.add({
+          'noiDung': GioiHanGuiAI.thongDiepChan(ketQuaGioiHan),
+          'laCuaMinh': false,
+          'thoiGian': DateTime.now().toIso8601String(),
+        });
+      });
+      _luuLichSuChat();
+      _cuonXuongCuoi();
+      return;
+    }
+
     final String? anhGuiDi = _anhDinhKemLocalPath;
 
     // Nếu đang trả lời một tin nhắn -> lưu trích dẫn riêng để hiển thị
@@ -320,6 +368,11 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         });
       });
 
+      // Ghi nhận NGAY TRƯỚC khi gọi API thật (không ghi nhận nếu bị chặn ở
+      // bước kiểm tra phía trên) để bộ đếm phút/ngày phản ánh đúng số lần
+      // đã thực sự gửi request tới Gemini.
+      await GioiHanGuiAI.ghiNhanDaGui(widget.maSV);
+
       final luongPhanHoi = _goiGeminiQuaEdgeFunction(
         systemPrompt: _systemPrompt,
         contents: contents,
@@ -338,6 +391,9 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       guiThanhCong = true;
       _luuLichSuChat();
     } catch (e) {
+      // In lỗi thật ra console để debug (trước đây lỗi bị "nuốt" hoàn toàn,
+      // khó biết nguyên nhân thật là mạng, 429, hay lỗi Edge Function).
+      debugPrint('Lỗi khi gọi AI: $e');
       guiThanhCong = false;
     }
 
@@ -798,4 +854,3 @@ Widget xayTruongNhapLieuHienDai(
     ),
   );
 }
-
