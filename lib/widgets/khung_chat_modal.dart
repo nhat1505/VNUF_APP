@@ -100,7 +100,12 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   late List<Map<String, dynamic>> _danhSachTinNhan;
   String? _anhDinhKemLocalPath;
   bool _dangTraLoi = false;
-  late final String _systemPrompt;
+  // Công tắc "Chế độ hướng dẫn": true = AI chỉ gợi mở, không giải hộ (đúng
+  // luật sư phạm trong system prompt gốc). false = tạm vô hiệu hóa luật đó,
+  // cho phép AI giải trực tiếp kèm đáp án cuối cùng. LUÔN reset về true mỗi
+  // khi khung chat được mở lại (vì đây là field trong State, không lưu vào
+  // SharedPreferences/lịch sử chat) - đúng yêu cầu "thoát chat thì auto bật".
+  bool _cheDoHuongDan = true;
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 
@@ -108,7 +113,6 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   void initState() {
     super.initState();
     _danhSachTinNhan = widget.danhSachTinNhanBanDau;
-    _systemPrompt = _xayDungSystemPrompt();
     _textController = TextEditingController(
         text: widget.cauHoiGoiY != null
             ? 'Trợ lý AI hướng dẫn tớ giải bài này với:\n${widget.cauHoiGoiY}'
@@ -143,8 +147,15 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     });
   }
 
-  String _xayDungSystemPrompt() {
+  String _xayDungSystemPrompt(bool cheDoHuongDan) {
     final String duLieuHTTK = json.encode(DataBaseGiaLap.heThongTaiKhoan);
+    // Luật số 1 thay đổi theo trạng thái công tắc "Chế độ hướng dẫn":
+    // - Bật: giữ nguyên tinh thần sư phạm gốc, KHÔNG giải hộ, chỉ gợi mở.
+    // - Tắt: sinh viên chủ động xin xem lời giải trực tiếp, luật này được
+    //   thay bằng chỉ dẫn ngược lại - giải chi tiết kèm đáp án cuối cùng.
+    final String luatSoMot = cheDoHuongDan
+        ? '1. KHÔNG BAO GIỜ giải hộ bài tập hay đưa ra đáp án định khoản cuối cùng ngay lập tức. Hãy đóng vai trò là người hướng dẫn: đặt câu hỏi gợi mở, phân tích tình huống để sinh viên tự tìm ra đáp án.'
+        : '1. Sinh viên đã CHỦ ĐỘNG TẮT chế độ hướng dẫn từng bước. Hãy giải chi tiết nghiệp vụ được hỏi và đưa ra đáp án định khoản cuối cùng một cách rõ ràng, kèm giải thích ngắn gọn vì sao ghi Nợ/Có như vậy, KHÔNG cần đặt câu hỏi gợi mở ngược lại nữa.';
     return '''
       Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
       Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
@@ -152,7 +163,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       Nhiệm vụ của bạn là hỗ trợ sinh viên trong quá trình học tập, thực hành và thực tập nghề nghiệp Kế toán.
 
       NGUYÊN TẮC SƯ PHẠM & HOẠT ĐỘNG (RẤT QUAN TRỌNG):
-      1. KHÔNG BAO GIỜ giải hộ bài tập hay đưa ra đáp án định khoản cuối cùng ngay lập tức. Hãy đóng vai trò là người hướng dẫn: đặt câu hỏi gợi mở, phân tích tình huống để sinh viên tự tìm ra đáp án.
+      $luatSoMot
       2. Chế độ kế toán áp dụng: Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư số 99/2025/TT-BTC.
       3. Khi sinh viên hỏi về một nghiệp vụ kinh tế phát sinh, hãy hướng dẫn họ theo các bước:
          - Xác định đối tượng kế toán bị ảnh hưởng.
@@ -374,7 +385,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       await GioiHanGuiAI.ghiNhanDaGui(widget.maSV);
 
       final luongPhanHoi = _goiGeminiQuaEdgeFunction(
-        systemPrompt: _systemPrompt,
+        systemPrompt: _xayDungSystemPrompt(_cheDoHuongDan),
         contents: contents,
       );
 
@@ -516,6 +527,52 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                           child: const Icon(Icons.close,
                               color: Colors.white, size: 24)),
                     ],
+                  ),
+                ],
+              ),
+            ),
+            // Dải công tắc "Chế độ hướng dẫn": bật = AI chỉ gợi mở (đúng luật
+            // sư phạm), tắt = AI giải trực tiếp kèm đáp án. Đặt ngay dưới
+            // thanh tiêu đề để luôn thấy được, không lẫn vào khu vực nhập
+            // liệu vốn đã có sẵn nút camera + ô chữ + nút gửi.
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1B2030) : Colors.grey.shade50,
+                border: Border(
+                    bottom: BorderSide(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.05))),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _cheDoHuongDan ? Icons.school_rounded : Icons.bolt_rounded,
+                    size: 18,
+                    color: _cheDoHuongDan
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.orange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _cheDoHuongDan
+                          ? 'Chế độ hướng dẫn (AI chỉ gợi mở, không giải hộ)'
+                          : 'Đã tắt hướng dẫn (AI giải trực tiếp kèm đáp án)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white70 : Colors.black54,
+                      ),
+                    ),
+                  ),
+                  Transform.scale(
+                    scale: 0.8,
+                    child: Switch(
+                      value: _cheDoHuongDan,
+                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                      onChanged: (val) => setState(() => _cheDoHuongDan = val),
+                    ),
                   ),
                 ],
               ),
