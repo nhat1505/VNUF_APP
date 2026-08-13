@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
@@ -109,6 +110,16 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 
+  // --- Bảng tuỳ chọn (mở từ nút "+") -------------------------------------
+  final GlobalKey _nutThemKey = GlobalKey();
+  final LayerLink _lienKetNutThem = LayerLink();
+  OverlayEntry? _overlayTuyChon;
+
+  // --- Nút mũi tên "cuộn xuống tin nhắn mới nhất" -------------------------
+  // Chỉ hiện khi người dùng đang lướt lên xem tin nhắn cũ (không ở gần cuối
+  // danh sách), để họ có thể chạm 1 phát quay lại tin nhắn hiện tại.
+  bool _hienNutCuonXuongCuoi = false;
+
   @override
   void initState() {
     super.initState();
@@ -117,7 +128,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
         text: widget.cauHoiGoiY != null
             ? 'Trợ lý AI hướng dẫn tớ giải bài này với:\n${widget.cauHoiGoiY}'
             : '');
-    _scrollController = ScrollController();
+    _scrollController = ScrollController()..addListener(_theoDoiViTriCuon);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
@@ -125,8 +136,22 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     });
   }
 
+  // Theo dõi khoảng cách từ vị trí cuộn hiện tại tới cuối danh sách để
+  // quyết định hiện/ẩn nút mũi tên "cuộn xuống cuối".
+  void _theoDoiViTriCuon() {
+    if (!_scrollController.hasClients) return;
+    final double khoangCachToiCuoi =
+        _scrollController.position.maxScrollExtent - _scrollController.offset;
+    final bool neenHien = khoangCachToiCuoi > 120;
+    if (neenHien != _hienNutCuonXuongCuoi) {
+      setState(() => _hienNutCuonXuongCuoi = neenHien);
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_theoDoiViTriCuon);
+    _overlayTuyChon?.remove();
     _textController.dispose();
     _scrollController.dispose();
     _focusOTraLoi.dispose();
@@ -139,11 +164,18 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   }
 
   void _cuonXuongCuoi() {
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(_scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-      }
+    // Đợi frame hiện tại build/layout xong rồi mới đọc maxScrollExtent, thay
+    // vì đợi 100ms cố định như trước - cách cũ hay bị "trượt lên" sau khi
+    // gửi tin vì lúc đó bàn phím đang thu lại (viewInsets đổi dần), khiến
+    // maxScrollExtent đọc được lúc animateTo() bắt đầu đã LỖI THỜI so với
+    // kích thước khung chat thật sau khi bàn phím đóng hẳn.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -154,8 +186,8 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     // - Tắt: sinh viên chủ động xin xem lời giải trực tiếp, luật này được
     //   thay bằng chỉ dẫn ngược lại - giải chi tiết kèm đáp án cuối cùng.
     final String luatSoMot = cheDoHuongDan
-        ? '1. KHÔNG BAO GIỜ giải hộ bài tập hay đưa ra đáp án định khoản cuối cùng ngay lập tức. Hãy đóng vai trò là người hướng dẫn: đặt câu hỏi gợi mở, phân tích tình huống để sinh viên tự tìm ra đáp án.'
-        : '1. Sinh viên đã CHỦ ĐỘNG TẮT chế độ hướng dẫn từng bước. Hãy giải chi tiết nghiệp vụ được hỏi và đưa ra đáp án định khoản cuối cùng một cách rõ ràng, kèm giải thích ngắn gọn vì sao ghi Nợ/Có như vậy, KHÔNG cần đặt câu hỏi gợi mở ngược lại nữa.';
+        ? '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang BẬT: KHÔNG đưa đáp án định khoản cuối cùng ngay lập tức. Đóng vai người hướng dẫn, trình bày CHI TIẾT, đầy đủ TỪNG BƯỚC (xác định đối tượng kế toán bị ảnh hưởng, phân tích tăng/giảm Tài sản - Nguồn vốn - Doanh thu - Chi phí, gợi ý tra cứu số hiệu tài khoản), đặt câu hỏi gợi mở để sinh viên tự suy luận ra đáp án, không vội chốt kết quả.'
+        : '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang TẮT: Trả lời NGẮN GỌN, đi thẳng vào trọng tâm câu hỏi, TRÁNH lan man dài dòng hay liệt kê lại lý thuyết không cần thiết. Đưa thẳng đáp án định khoản cuối cùng, kèm 1-2 câu giải thích ngắn gọn vì sao ghi Nợ/Có như vậy, KHÔNG đặt câu hỏi gợi mở ngược lại.';
     return '''
       Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
       Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
@@ -300,6 +332,14 @@ class _KhungChatModalState extends State<_KhungChatModal> {
 
     _luuLichSuChat();
     _cuonXuongCuoi();
+    // Gọi lại 1 lần nữa sau khi hiệu ứng đóng bàn phím (~250ms) chạy xong,
+    // vì khung chat còn dãn ra thêm trong lúc đó -> nếu chỉ cuộn 1 lần ngay
+    // lúc gửi, người dùng sẽ thấy màn hình "tự trượt lên" khi bàn phím đóng.
+    if (mounted) {
+      Future.delayed(const Duration(milliseconds: 260), () {
+        if (mounted) _cuonXuongCuoi();
+      });
+    }
     final thoiGianBatDau = DateTime.now();
 
     bool guiThanhCong = false;
@@ -476,6 +516,183 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     });
   }
 
+  void _dongBangTuyChon() {
+    _overlayTuyChon?.remove();
+    _overlayTuyChon = null;
+  }
+
+  // Gom TẤT CẢ tuỳ chọn phụ của khung chat (hiện có: Chế độ hướng dẫn, có
+  // thể bổ sung thêm sau này) vào 1 hàm duy nhất, hiển thị dưới dạng 1 ô
+  // kính mờ (glassmorphic - dùng lại đúng cơ chế BackdropFilter +
+  // TrangThaiUngDung.glassBlurNotifier mà app đang dùng ở nơi khác) bung
+  // lên ngay phía trên nút "+".
+  void _hienThiBangTuyChon(BuildContext context) {
+    if (_overlayTuyChon != null) {
+      _dongBangTuyChon();
+      return;
+    }
+    final OverlayState? overlayState = Overlay.of(context);
+    if (overlayState == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    _overlayTuyChon = OverlayEntry(
+      builder: (ctx) => Stack(
+        children: [
+          // Lớp bắt chạm ra ngoài để tự đóng bảng tuỳ chọn.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _dongBangTuyChon,
+              child: Container(color: Colors.transparent),
+            ),
+          ),
+          // Neo popup ngay phía trên nút "+" bằng CompositedTransformFollower
+          // (cơ chế định vị chuẩn của Flutter dựa theo LayerLink) thay vì tự
+          // tính toạ độ bằng localToGlobal - cách cũ vừa dễ sai lệch khi
+          // layout chưa ổn định, vừa từng gây tràn khung (RenderFlex
+          // overflow) do toạ độ bị lệch.
+          CompositedTransformFollower(
+            link: _lienKetNutThem,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.topLeft,
+            followerAnchor: Alignment.bottomLeft,
+            offset: const Offset(0, -8),
+            child: Material(
+              // Switch/InkWell bên trong cần 1 Material ancestor để chạy
+              // hiệu ứng - OverlayEntry không tự có sẵn Material như bên
+              // trong Scaffold, thiếu dòng này gây lỗi "No Material widget
+              // found" đúng như log cậu gửi.
+              type: MaterialType.transparency,
+              child: StatefulBuilder(
+                builder: (ctx, capNhatOverlay) =>
+                    ValueListenableBuilder<double>(
+                  valueListenable: TrangThaiUngDung.glassBlurNotifier,
+                  builder: (context, doMoKinh, _) => ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: BackdropFilter(
+                      filter:
+                          ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+                      child: Container(
+                        width: 270,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF232838).withValues(alpha: 0.78)
+                              : Colors.white.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 1.1),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.18),
+                                blurRadius: 22,
+                                offset: const Offset(0, 8)),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  _cheDoHuongDan
+                                      ? Icons.school_rounded
+                                      : Icons.bolt_rounded,
+                                  size: 18,
+                                  color: _cheDoHuongDan
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Colors.orange,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Chế độ hướng dẫn',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87),
+                                  ),
+                                ),
+                                Transform.scale(
+                                  scale: 0.75,
+                                  child: Switch(
+                                    value: _cheDoHuongDan,
+                                    activeThumbColor:
+                                        Theme.of(context).colorScheme.primary,
+                                    onChanged: (val) {
+                                      setState(() => _cheDoHuongDan = val);
+                                      capNhatOverlay(() {});
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _cheDoHuongDan
+                                  ? 'Bật: AI hướng dẫn chi tiết từng bước, gợi mở để tự tìm đáp án.'
+                                  : 'Tắt: AI trả lời ngắn gọn, đúng trọng tâm, đưa thẳng đáp án.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isDark ? Colors.white60 : Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    overlayState.insert(_overlayTuyChon!);
+  }
+
+  // Nút mũi tên tròn kiểu kính mờ, hiện khi người dùng đang lướt xem lại
+  // tin nhắn cũ - chạm để trượt mượt về tin nhắn mới nhất.
+  Widget _xayNutCuonXuongCuoi(bool isDark) {
+    return ValueListenableBuilder<double>(
+      valueListenable: TrangThaiUngDung.glassBlurNotifier,
+      builder: (context, doMoKinh, _) => ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+          child: Material(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : Colors.white.withValues(alpha: 0.6),
+            shape: const CircleBorder(
+                side: BorderSide(color: Colors.white54, width: 1)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                if (_scrollController.hasClients) {
+                  _scrollController.animateTo(
+                    _scrollController.position.maxScrollExtent,
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOut,
+                  );
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(9),
+                child: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 22, color: Theme.of(context).colorScheme.primary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -531,83 +748,50 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                 ],
               ),
             ),
-            // Dải công tắc "Chế độ hướng dẫn": bật = AI chỉ gợi mở (đúng luật
-            // sư phạm), tắt = AI giải trực tiếp kèm đáp án. Đặt ngay dưới
-            // thanh tiêu đề để luôn thấy được, không lẫn vào khu vực nhập
-            // liệu vốn đã có sẵn nút camera + ô chữ + nút gửi.
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B2030) : Colors.grey.shade50,
-                border: Border(
-                    bottom: BorderSide(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.05))),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    _cheDoHuongDan ? Icons.school_rounded : Icons.bolt_rounded,
-                    size: 18,
-                    color: _cheDoHuongDan
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.orange,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _cheDoHuongDan
-                          ? 'Chế độ hướng dẫn (AI chỉ gợi mở, không giải hộ)'
-                          : 'Đã tắt hướng dẫn (AI giải trực tiếp kèm đáp án)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white70 : Colors.black54,
-                      ),
-                    ),
-                  ),
-                  Transform.scale(
-                    scale: 0.8,
-                    child: Switch(
-                      value: _cheDoHuongDan,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
-                      onChanged: (val) => setState(() => _cheDoHuongDan = val),
-                    ),
-                  ),
-                ],
-              ),
-            ),
             Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(20),
-                itemCount: _danhSachTinNhan.length + (_dangTraLoi ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == _danhSachTinNhan.length && _dangTraLoi) {
-                    return const BongBongDangGo();
-                  }
-                  final item = _danhSachTinNhan[index];
-                  return BongBongChat(
-                    key: Key(item['thoiGian'] ?? index.toString()),
-                    tinNhan: item['noiDung'] ?? '',
-                    laCuaMinh: item['laCuaMinh'] ?? false,
-                    hinhAnhLocalPath: item['hinhAnhLocalPath'],
-                    traLoiTrichDan: item['traLoiTrichDan'],
-                    traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
-                    onSwipeRight: () {
-                      final textGoc = item['noiDung'] ?? '';
-                      if (textGoc.isNotEmpty) {
-                        FocusScope.of(context).requestFocus(_focusOTraLoi);
-                        setState(() {
-                          _tinDangDuocTraLoi = {
-                            'noiDung': textGoc,
-                            'laCuaMinh': item['laCuaMinh'] ?? false,
-                          };
-                        });
+              child: Stack(
+                children: [
+                  ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(20),
+                    itemCount: _danhSachTinNhan.length + (_dangTraLoi ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == _danhSachTinNhan.length && _dangTraLoi) {
+                        return const BongBongDangGo();
                       }
+                      final item = _danhSachTinNhan[index];
+                      return BongBongChat(
+                        key: Key(item['thoiGian'] ?? index.toString()),
+                        tinNhan: item['noiDung'] ?? '',
+                        laCuaMinh: item['laCuaMinh'] ?? false,
+                        hinhAnhLocalPath: item['hinhAnhLocalPath'],
+                        traLoiTrichDan: item['traLoiTrichDan'],
+                        traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
+                        onSwipeRight: () {
+                          final textGoc = item['noiDung'] ?? '';
+                          if (textGoc.isNotEmpty) {
+                            FocusScope.of(context).requestFocus(_focusOTraLoi);
+                            setState(() {
+                              _tinDangDuocTraLoi = {
+                                'noiDung': textGoc,
+                                'laCuaMinh': item['laCuaMinh'] ?? false,
+                              };
+                            });
+                          }
+                        },
+                      );
                     },
-                  );
-                },
+                  ),
+                  // Mũi tên "cuộn xuống tin nhắn mới nhất" - chỉ hiện khi
+                  // đang lướt lên xem tin nhắn cũ (không ở gần cuối danh
+                  // sách). Chạm vào để tự trượt về tin nhắn hiện tại.
+                  if (_hienNutCuonXuongCuoi)
+                    Positioned(
+                      right: 14,
+                      bottom: 10,
+                      child: _xayNutCuonXuongCuoi(isDark),
+                    ),
+                ],
               ),
             ),
             Container(
@@ -721,6 +905,28 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      // Nút "+" - mở bảng tuỳ chọn (hiện có: Chế độ hướng
+                      // dẫn) trong 1 ô kính mờ (glassmorphic), gom tất cả
+                      // tuỳ chọn phụ vào 1 chỗ thay vì chiếm chỗ cố định.
+                      CompositedTransformTarget(
+                        link: _lienKetNutThem,
+                        child: Container(
+                          key: _nutThemKey,
+                          decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isDark
+                                  ? const Color(0xFF232838)
+                                  : Colors.grey.shade100),
+                          child: IconButton(
+                            icon: Icon(Icons.add_rounded,
+                                color: isDark
+                                    ? const Color(0xFFBAE6FD)
+                                    : Colors.blueGrey.shade600),
+                            onPressed: () => _hienThiBangTuyChon(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Container(
                         decoration: BoxDecoration(
                             shape: BoxShape.circle,
