@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/tien_ich_bao_mat.dart';
@@ -94,7 +95,8 @@ class _KhungChatModal extends StatefulWidget {
   State<_KhungChatModal> createState() => _KhungChatModalState();
 }
 
-class _KhungChatModalState extends State<_KhungChatModal> {
+class _KhungChatModalState extends State<_KhungChatModal>
+    with SingleTickerProviderStateMixin {
   late final TextEditingController _textController;
   late final ScrollController _scrollController;
   final FocusNode _focusOTraLoi = FocusNode();
@@ -120,6 +122,12 @@ class _KhungChatModalState extends State<_KhungChatModal> {
   // danh sách), để họ có thể chạm 1 phát quay lại tin nhắn hiện tại.
   bool _hienNutCuonXuongCuoi = false;
 
+  // Hiệu ứng "nghệ thuật" cho nút "+": chia mặt xoay thành 4 phần đều nhau
+  // (giống 4 vạch trên mặt đồng hồ, mỗi phần = 90°). Mở bảng tuỳ chọn ->
+  // xoay tới đúng 1/4 vòng theo chiều kim đồng hồ; đóng bảng tuỳ chọn ->
+  // tự xoay ngược lại về vị trí gốc (0°).
+  late final AnimationController _dieuKhienXoayNutThem;
+
   @override
   void initState() {
     super.initState();
@@ -129,6 +137,8 @@ class _KhungChatModalState extends State<_KhungChatModal> {
             ? 'Trợ lý AI hướng dẫn tớ giải bài này với:\n${widget.cauHoiGoiY}'
             : '');
     _scrollController = ScrollController()..addListener(_theoDoiViTriCuon);
+    _dieuKhienXoayNutThem = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 550));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
@@ -155,6 +165,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     _textController.dispose();
     _scrollController.dispose();
     _focusOTraLoi.dispose();
+    _dieuKhienXoayNutThem.dispose();
     super.dispose();
   }
 
@@ -204,6 +215,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
       4. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
       5. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
       6. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
+      7. KẾT LUẬN CUỐI CÂU TRẢ LỜI (BẮT BUỘC): Dù đang ở chế độ nào, LUÔN kết thúc mỗi câu trả lời bằng một đoạn ngắn bắt đầu bằng "Kết luận:" để tóm tắt lại nội dung chính vừa trình bày. Nếu CHẾ ĐỘ HƯỚNG DẪN đang BẬT, phần kết luận này CHỈ tóm tắt lại các bước/gợi ý đã đưa ra và câu hỏi gợi mở, TUYỆT ĐỐI KHÔNG được nêu thẳng đáp án định khoản cuối cùng (giữ đúng tinh thần không giải hộ ở mục 1). Nếu CHẾ ĐỘ HƯỚNG DẪN đang TẮT, phần kết luận này phải nêu rõ đáp án định khoản cuối cùng (ghi Nợ tài khoản nào, Có tài khoản nào, số tiền nếu có).
 
       DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
       $duLieuHTTK
@@ -516,9 +528,69 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     });
   }
 
+  // Bảng chọn nguồn ảnh cho khung chat: trước đây nút này chỉ mở thẳng thư
+  // viện ảnh, giờ bổ sung thêm lựa chọn "Chụp ảnh" bằng camera thiết bị.
+  void _hienChonNguonAnh(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF232838) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(Icons.photo_camera_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                title: Text('Chụp ảnh',
+                    style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.w600)),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final duongDanAnh = await chonVaLuuAnhLocal('chat_img',
+                      chatLuong: 60, nguon: ImageSource.camera);
+                  if (duongDanAnh != null && mounted) {
+                    setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                  }
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.photo_library_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                title: Text('Chọn từ thư viện',
+                    style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.w600)),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final duongDanAnh = await chonVaLuuAnhLocal('chat_img',
+                      chatLuong: 60, nguon: ImageSource.gallery);
+                  if (duongDanAnh != null && mounted) {
+                    setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _dongBangTuyChon() {
     _overlayTuyChon?.remove();
     _overlayTuyChon = null;
+    // Đóng bảng tuỳ chọn -> xoay ngược nút "+" về đúng vị trí ban đầu.
+    _dieuKhienXoayNutThem.animateTo(0.0,
+        duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
   }
 
   // Gom TẤT CẢ tuỳ chọn phụ của khung chat (hiện có: Chế độ hướng dẫn, có
@@ -534,6 +606,11 @@ class _KhungChatModalState extends State<_KhungChatModal> {
     final OverlayState? overlayState = Overlay.of(context);
     if (overlayState == null) return;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Mở bảng tuỳ chọn -> xoay nút "+" đúng 1/4 vòng (90°) theo chiều kim
+    // đồng hồ, như 1 trong 4 phần chia đều của mặt đồng hồ.
+    _dieuKhienXoayNutThem.animateTo(0.25,
+        duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
 
     _overlayTuyChon = OverlayEntry(
       builder: (ctx) => Stack(
@@ -918,11 +995,20 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                                   ? const Color(0xFF232838)
                                   : Colors.grey.shade100),
                           child: IconButton(
-                            icon: Icon(Icons.add_rounded,
-                                color: isDark
-                                    ? const Color(0xFFBAE6FD)
-                                    : Colors.blueGrey.shade600),
-                            onPressed: () => _hienThiBangTuyChon(context),
+                            icon: RotationTransition(
+                              turns: _dieuKhienXoayNutThem,
+                              child: Icon(Icons.add_rounded,
+                                  color: isDark
+                                      ? const Color(0xFFBAE6FD)
+                                      : Colors.blueGrey.shade600),
+                            ),
+                            onPressed: () {
+                              // Xoay đúng 1/4 vòng (như 1 trong 4 phần chia
+                              // đều mặt đồng hồ) khi mở, và tự xoay ngược lại
+                              // khi đóng - được xử lý bên trong
+                              // _hienThiBangTuyChon/_dongBangTuyChon.
+                              _hienThiBangTuyChon(context);
+                            },
                           ),
                         ),
                       ),
@@ -938,15 +1024,7 @@ class _KhungChatModalState extends State<_KhungChatModal> {
                               color: isDark
                                   ? const Color(0xFFBAE6FD)
                                   : Colors.blueGrey.shade600),
-                          onPressed: () async {
-                            final duongDanAnh = await chonVaLuuAnhLocal(
-                                'chat_img',
-                                chatLuong: 60);
-                            if (duongDanAnh != null && mounted) {
-                              setState(
-                                  () => _anhDinhKemLocalPath = duongDanAnh);
-                            }
-                          },
+                          onPressed: () => _hienChonNguonAnh(context),
                         ),
                       ),
                       const SizedBox(width: 8),

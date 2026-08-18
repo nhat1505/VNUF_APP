@@ -69,10 +69,12 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
 }
 
 Future<String?> chonVaLuuAnhLocal(String tienTo,
-    {int chatLuong = 70, double kichThuocToiDa = 1280}) async {
+    {int chatLuong = 70,
+    double kichThuocToiDa = 1280,
+    ImageSource nguon = ImageSource.gallery}) async {
   final picker = ImagePicker();
   final pickedFile = await picker.pickImage(
-    source: ImageSource.gallery,
+    source: nguon,
     imageQuality: chatLuong,
     maxWidth: kichThuocToiDa,
     maxHeight: kichThuocToiDa,

@@ -41,7 +41,8 @@ class DichVuThongBaoRealtime {
                 choSinhVien: false,
                 loai: 'nop_moi',
                 tieuDe: 'Nhật ký thực tập mới',
-                noiDung: '$tenSV vừa nộp nhật ký thực tập mới');
+                noiDung: '$tenSV vừa nộp nhật ký thực tập mới',
+                dich: 'duyet_nhat_ky');
             _hienThiThongBao('📥 $tenSV vừa nộp nhật ký thực tập mới',
                 const Color(0xFF0284C7));
           },
@@ -100,7 +101,8 @@ class DichVuThongBaoRealtime {
                     : 'Yêu cầu chỉnh sửa nhật ký',
                 noiDung: laDuyet
                     ? 'Nhật ký ngày ${ngayNhatKy ?? ''} của bạn vừa được giảng viên duyệt.'
-                    : 'Giảng viên yêu cầu bạn sửa lại nhật ký ngày ${ngayNhatKy ?? ''}.');
+                    : 'Giảng viên yêu cầu bạn sửa lại nhật ký ngày ${ngayNhatKy ?? ''}.',
+                dich: 'nhat_ky_thuc_tap');
             _hienThiThongBao(
                 laDuyet
                     ? '✅ Nhật ký của bạn vừa được duyệt'
@@ -133,6 +135,7 @@ class DichVuThongBaoRealtime {
     bool moiNhatLenDau = true,
     String? tieuDeThongBao,
     String? noiDungThongBao,
+    String? dichThongBao,
   }) async {
     final id = banGhi['id']?.toString();
     if (danhSach.any((e) => e['id']?.toString() == id)) return;
@@ -150,7 +153,8 @@ class DichVuThongBaoRealtime {
           choSinhVien: true,
           loai: 'noi_dung_moi',
           tieuDe: tieuDeThongBao,
-          noiDung: noiDungThongBao ?? '');
+          noiDung: noiDungThongBao ?? '',
+          dich: dichThongBao);
     }
   }
 
@@ -184,7 +188,8 @@ class DichVuThongBaoRealtime {
             TrangThaiUngDung.baiTapPhienBanNotifier,
             tieuDeThongBao: 'Bài tập mới',
             noiDungThongBao:
-                'Giảng viên vừa thêm bài tập: ${banGhi['tieuDe'] ?? ''}');
+                'Giảng viên vừa thêm bài tập: ${banGhi['tieuDe'] ?? ''}',
+            dichThongBao: 'bai_tap');
       },
     );
     kenh = kenh.onPostgresChanges(
@@ -208,7 +213,8 @@ class DichVuThongBaoRealtime {
             TrangThaiUngDung.bieuMauPhienBanNotifier,
             tieuDeThongBao: 'Biểu mẫu mới',
             noiDungThongBao:
-                'Giảng viên vừa thêm biểu mẫu: ${banGhi['tenBieuMau'] ?? ''}');
+                'Giảng viên vừa thêm biểu mẫu: ${banGhi['tenBieuMau'] ?? ''}',
+            dichThongBao: 'bieu_mau');
       },
     );
     kenh = kenh.onPostgresChanges(
@@ -232,7 +238,8 @@ class DichVuThongBaoRealtime {
             TrangThaiUngDung.camNangPhienBanNotifier,
             tieuDeThongBao: 'Cẩm nang mới',
             noiDungThongBao:
-                'Giảng viên vừa thêm cẩm nang: ${banGhi['tieuDe'] ?? ''}');
+                'Giảng viên vừa thêm cẩm nang: ${banGhi['tieuDe'] ?? ''}',
+            dichThongBao: 'cam_nang');
       },
     );
     kenh = kenh.onPostgresChanges(
@@ -257,7 +264,8 @@ class DichVuThongBaoRealtime {
             moiNhatLenDau: false,
             tieuDeThongBao: 'Cập nhật tiến độ thực tập',
             noiDungThongBao:
-                'Giảng viên vừa cập nhật tiến độ tuần: ${banGhi['tuan'] ?? ''}');
+                'Giảng viên vừa cập nhật tiến độ tuần: ${banGhi['tuan'] ?? ''}',
+            dichThongBao: 'tien_do');
       },
     );
     kenh = kenh.onPostgresChanges(

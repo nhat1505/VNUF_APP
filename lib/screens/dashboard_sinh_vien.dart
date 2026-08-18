@@ -14,6 +14,7 @@ import 'nhat_ky_thuc_tap_screen.dart';
 import 'trang_thong_bao.dart';
 import '../widgets/khung_chat_modal.dart';
 import '../widgets/thanh_dieu_huong.dart';
+import '../widgets/chu_vnuf_hieu_ung.dart';
 
 class DashboardSinhVien extends StatefulWidget {
   final String tenSinhVien;
@@ -28,6 +29,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   int tongChecklist = 5;
   String soNgayConLai = '--';
   int _currentTab = 2; // Mặc định ở giữa là Trang chủ
+  int _vnufHieuUngLan = 0; // đổi key để buộc chữ VNUF chạy lại hiệu ứng
 
   @override
   void initState() {
@@ -106,8 +108,15 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   }
 
   Widget _buildHomeContent() {
-    return Column(
-      children: [
+    return RefreshIndicator(
+      onRefresh: () async {
+        setState(() => _vnufHieuUngLan++); // buộc chữ VNUF chạy lại
+        await _taiDuLieuThucTe();
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          children: [
         Container(
           padding:
               const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
@@ -117,15 +126,17 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Stack(
+                alignment: Alignment.center,
                 children: [
-                  const Expanded(
-                      child: Text('VNUF',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              fontSize: 18))),
+                  Center(
+                      child: ChuVNUFHieuUng(
+                          key: ValueKey(_vnufHieuUngLan),
+                          chu: 'VNUF',
+                          fontSize: 22)),
+                  Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -211,6 +222,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                     ),
                   )
                 ],
+                  ),
+                ],
               ),
               const SizedBox(height: 25),
               Text(_layCauChao(),
@@ -257,83 +270,83 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
             ),
           ),
         ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, bottom: 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 3,
-                        height: 14,
-                        decoration: BoxDecoration(
-                            color: const Color(0xFFD4AF37),
-                            borderRadius: BorderRadius.circular(2)),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text('ĐIỀU HƯỚNG CHÍNH',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.blueGrey,
-                              letterSpacing: 1.5)),
-                    ],
-                  ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 3,
+                      height: 14,
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFD4AF37),
+                          borderRadius: BorderRadius.circular(2)),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('ĐIỀU HƯỚNG CHÍNH',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.blueGrey,
+                            letterSpacing: 1.5)),
+                  ],
                 ),
-                Expanded(
-                  child: GridView.count(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: 2.2,
-                    padding: const EdgeInsets.only(bottom: 20),
-                    children: [
-                      _buildActionCard(
-                          context,
-                          'Hệ thống TK',
-                          Icons.account_balance_wallet_outlined,
-                          const HeThongTaiKhoanScreen(laGiangVien: false)),
-                      _buildActionCard(context, 'Nhật ký', Icons.edit_document,
-                          const NhatKyThucTapScreen(),
-                          onReturn: _taiDuLieuThucTe),
-                      _buildActionCard(
-                          context,
-                          'Bài tập',
-                          Icons.assignment_outlined,
-                          const BaiTapDinhKhoanSVScreen()),
-                      _buildActionCard(
-                          context,
-                          'Biểu mẫu',
-                          Icons.folder_open_rounded,
-                          const BieuMauChungTuSVScreen()),
-                      _buildActionCard(
-                          context,
-                          'Checklist',
-                          Icons.checklist_rtl_rounded,
-                          const ChecklistThucTapScreen(),
-                          onReturn: _taiDuLieuThucTe),
-                      _buildActionCard(
-                          context,
-                          'Cẩm nang',
-                          Icons.chrome_reader_mode_outlined,
-                          const CamNangThucTapScreen()),
-                      _buildActionCard(
-                          context,
-                          'Tiến độ',
-                          Icons.calendar_month_outlined,
-                          const LichNopBaoCaoScreen()),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 2.2,
+                padding: const EdgeInsets.only(bottom: 20),
+                children: [
+                  _buildActionCard(
+                      context,
+                      'Hệ thống TK',
+                      Icons.account_balance_wallet_outlined,
+                      const HeThongTaiKhoanScreen(laGiangVien: false)),
+                  _buildActionCard(context, 'Nhật ký', Icons.edit_document,
+                      const NhatKyThucTapScreen(),
+                      onReturn: _taiDuLieuThucTe),
+                  _buildActionCard(
+                      context,
+                      'Bài tập',
+                      Icons.assignment_outlined,
+                      const BaiTapDinhKhoanSVScreen()),
+                  _buildActionCard(
+                      context,
+                      'Biểu mẫu',
+                      Icons.folder_open_rounded,
+                      const BieuMauChungTuSVScreen()),
+                  _buildActionCard(
+                      context,
+                      'Checklist',
+                      Icons.checklist_rtl_rounded,
+                      const ChecklistThucTapScreen(),
+                      onReturn: _taiDuLieuThucTe),
+                  _buildActionCard(
+                      context,
+                      'Cẩm nang',
+                      Icons.chrome_reader_mode_outlined,
+                      const CamNangThucTapScreen()),
+                  _buildActionCard(
+                      context,
+                      'Tiến độ',
+                      Icons.calendar_month_outlined,
+                      const LichNopBaoCaoScreen()),
+                ],
+              ),
+            ],
           ),
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 

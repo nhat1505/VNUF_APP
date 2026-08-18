@@ -241,6 +241,11 @@ class DataBaseGiaLap {
     required String tieuDe,
     required String noiDung,
     bool luuNgay = true,
+    // Đích điều hướng khi người dùng ấn vào thông báo (VD: 'bai_tap',
+    // 'bieu_mau', 'cam_nang', 'tien_do', 'nhat_ky_thuc_tap',
+    // 'duyet_nhat_ky'). Để null với các thông báo chỉ mang tính thông tin
+    // (VD: 'he_thong') - khi đó ấn vào chỉ đánh dấu đã đọc, không điều hướng.
+    String? dich,
   }) {
     final banGhi = {
       'id': taoIdDuyNhat('tb'),
@@ -249,6 +254,7 @@ class DataBaseGiaLap {
       'noiDung': noiDung,
       'thoiGian': DateTime.now().toIso8601String(),
       'daDoc': false,
+      if (dich != null) 'dich': dich,
     };
     final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
     danhSach.insert(0, banGhi);

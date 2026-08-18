@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
+import 'bai_tap_dinh_khoan_sv_screen.dart';
+import 'bieu_mau_chung_tu_sv_screen.dart';
+import 'cam_nang_thuc_tap_screen.dart';
+import 'lich_nop_bao_cao_screen.dart';
+import 'nhat_ky_thuc_tap_screen.dart';
+import 'duyet_nhat_ky_screen.dart';
 
 class TrangThongBao extends StatefulWidget {
   final bool choSinhVien;
@@ -55,6 +61,41 @@ class _TrangThongBaoState extends State<TrangThongBao> {
     if (chenhLech.inHours < 24) return '${chenhLech.inHours} giờ trước';
     if (chenhLech.inDays < 30) return '${chenhLech.inDays} ngày trước';
     return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+  }
+
+  // Ấn vào 1 thông báo -> ngoài đánh dấu đã đọc, điều hướng thẳng tới màn
+  // hình liên quan (VD: thông báo "Bài tập mới" -> mở luôn màn Bài tập) dựa
+  // theo trường 'dich' được gắn sẵn lúc tạo thông báo. Thông báo không có
+  // 'dich' (VD: cập nhật hệ thống) thì chỉ đánh dấu đã đọc như cũ.
+  void _dieuHuongTheoThongBao(BuildContext context, Map<String, dynamic> tb) {
+    final String? dich = tb['dich'] as String?;
+    if (dich == null || dich.isEmpty) return;
+
+    Widget? manHinhDich;
+    switch (dich) {
+      case 'bai_tap':
+        manHinhDich = const BaiTapDinhKhoanSVScreen();
+        break;
+      case 'bieu_mau':
+        manHinhDich = const BieuMauChungTuSVScreen();
+        break;
+      case 'cam_nang':
+        manHinhDich = const CamNangThucTapScreen();
+        break;
+      case 'tien_do':
+        manHinhDich = const LichNopBaoCaoScreen();
+        break;
+      case 'nhat_ky_thuc_tap':
+        manHinhDich = const NhatKyThucTapScreen();
+        break;
+      case 'duyet_nhat_ky':
+        manHinhDich = const DuyetNhatKyScreen();
+        break;
+    }
+    if (manHinhDich != null) {
+      Navigator.push(
+          context, MaterialPageRoute(builder: (_) => manHinhDich!));
+    }
   }
 
   void _danhDauDaDoc(Map<String, dynamic> thongBao) {
@@ -130,7 +171,10 @@ class _TrangThongBaoState extends State<TrangThongBao> {
                     final Color mau = _mauTheoLoai(tb['loai'] ?? '');
                     return InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => _danhDauDaDoc(tb),
+                      onTap: () {
+                        _danhDauDaDoc(tb);
+                        _dieuHuongTheoThongBao(context, tb);
+                      },
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(14),
