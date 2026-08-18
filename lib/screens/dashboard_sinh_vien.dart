@@ -23,17 +23,49 @@ class DashboardSinhVien extends StatefulWidget {
   State<DashboardSinhVien> createState() => _DashboardSinhVienState();
 }
 
+// PageView (khác với IndexedStack cũ) mặc định KHÔNG giữ nguyên trạng thái
+// của các trang bị cuộn ra ngoài màn hình (VD: vị trí cuộn danh sách bị mất
+// khi trượt qua tab khác). Bọc mỗi trang bằng widget này để mô phỏng đúng
+// hành vi "giữ nguyên trạng thái mọi tab" như IndexedStack, trong khi vẫn
+// có hiệu ứng trượt kiểu Telegram của PageView.
+class _GiuTrangThaiTab extends StatefulWidget {
+  final Widget child;
+  const _GiuTrangThaiTab({required this.child});
+  @override
+  State<_GiuTrangThaiTab> createState() => _GiuTrangThaiTabState();
+}
+
+class _GiuTrangThaiTabState extends State<_GiuTrangThaiTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 class _DashboardSinhVienState extends State<DashboardSinhVien> {
   int soNhatKy = 0;
   int checklistXong = 0;
   int tongChecklist = 5;
   String soNgayConLai = '--';
   int _currentTab = 2; // Mặc định ở giữa là Trang chủ
+
+  // PageController thay cho việc chỉ đổi index của IndexedStack: nhờ đó khi
+  // bấm sang 1 tab xa (VD: đang ở Trang chủ bấm sang Bài tập), khung nội
+  // dung sẽ TRƯỢT lướt qua đúng nội dung của các tab nằm giữa trong lúc
+  // chuyển - giống hệt cảm giác thanh tab bar của Telegram - thay vì nhảy
+  // tức thì như IndexedStack cũ.
+  late final PageController _pageController;
   int _vnufHieuUngLan = 0; // đổi key để buộc chữ VNUF chạy lại hiệu ứng
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: _currentTab);
     _taiDuLieuThucTe();
   }
 
@@ -41,7 +73,19 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   void dispose() {
     DichVuThongBaoRealtime.dungLangNghe();
     DichVuThongBaoRealtime.dungLangNgheNoiDung();
+    _pageController.dispose();
     super.dispose();
+  }
+
+  // Chuyển tab kiểu Telegram: dùng animateToPage thay vì đổi index tức thì.
+  // PageView sẽ tự trượt qua nội dung của các tab nằm giữa điểm xuất phát
+  // và điểm đến trong lúc chạy hiệu ứng.
+  void _chuyenTab(int index) {
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeInOutCubic,
+    );
   }
 
   Future<void> _taiDuLieuThucTe() async {
@@ -117,233 +161,245 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(
           children: [
-        Container(
-          padding:
-              const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 50),
-          decoration: BoxDecoration(
-              gradient: layGradientHeaderTheoAccent(
-                  Theme.of(context).colorScheme.primary)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                alignment: Alignment.center,
+            Container(
+              padding: const EdgeInsets.only(
+                  top: 50, left: 16, right: 16, bottom: 50),
+              decoration: BoxDecoration(
+                  gradient: layGradientHeaderTheoAccent(
+                      Theme.of(context).colorScheme.primary)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                      child: ChuVNUFHieuUng(
-                          key: ValueKey(_vnufHieuUngLan),
-                          chu: 'VNUF',
-                          fontSize: 22)),
-                  Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () async {
-                        final prefs = await SharedPreferences.getInstance();
-                        final maSV = prefs.getString('ma_sv_dang_nhap') ?? '';
-                        if (context.mounted) hienThiCaiDat(context, maSV);
-                      },
-                      child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.2))),
-                          child: const Icon(Icons.tune_rounded,
-                              color: Colors.white, size: 20)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const TrangThongBao(choSinhVien: true))),
-                      child: Stack(
-                        clipBehavior: Clip.none,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Center(
+                          child: ChuVNUFHieuUng(
+                              key: ValueKey(_vnufHieuUngLan),
+                              chu: 'VNUF',
+                              fontSize: 22)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.2))),
-                              child: const Icon(
-                                  Icons.notifications_none_rounded,
-                                  color: Colors.white,
-                                  size: 20)),
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: ValueListenableBuilder<int>(
-                              valueListenable:
-                                  TrangThaiUngDung.thongBaoSVPhienBanNotifier,
-                              builder: (context, _, __) {
-                                final soChuaDoc = DataBaseGiaLap.thongBaoSV
-                                    .where((e) => e['daDoc'] != true)
-                                    .length;
-                                if (soChuaDoc == 0) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                      color: Colors.redAccent,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                          color: Colors.white, width: 1.2)),
-                                  constraints: const BoxConstraints(
-                                      minWidth: 16, minHeight: 16),
-                                  child: Text(
-                                    soChuaDoc > 9 ? '9+' : '$soChuaDoc',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                );
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () async {
+                                final prefs =
+                                    await SharedPreferences.getInstance();
+                                final maSV =
+                                    prefs.getString('ma_sv_dang_nhap') ?? '';
+                                if (context.mounted)
+                                  hienThiCaiDat(context, maSV);
                               },
+                              child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.2))),
+                                  child: const Icon(Icons.tune_rounded,
+                                      color: Colors.white, size: 20)),
                             ),
                           ),
+                          const SizedBox(width: 10),
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (context) => const TrangThongBao(
+                                          choSinhVien: true))),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.15),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.2))),
+                                      child: const Icon(
+                                          Icons.notifications_none_rounded,
+                                          color: Colors.white,
+                                          size: 20)),
+                                  Positioned(
+                                    top: -2,
+                                    right: -2,
+                                    child: ValueListenableBuilder<int>(
+                                      valueListenable: TrangThaiUngDung
+                                          .thongBaoSVPhienBanNotifier,
+                                      builder: (context, _, __) {
+                                        final soChuaDoc = DataBaseGiaLap
+                                            .thongBaoSV
+                                            .where((e) => e['daDoc'] != true)
+                                            .length;
+                                        if (soChuaDoc == 0) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5, vertical: 1),
+                                          decoration: BoxDecoration(
+                                              color: Colors.redAccent,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                  color: Colors.white,
+                                                  width: 1.2)),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 16, minHeight: 16),
+                                          child: Text(
+                                            soChuaDoc > 9 ? '9+' : '$soChuaDoc',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
                         ],
                       ),
-                    ),
-                  )
-                ],
+                    ],
+                  ),
+                  const SizedBox(height: 25),
+                  Text(_layCauChao(),
+                      style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                          letterSpacing: 0.3)),
+                  const SizedBox(height: 4),
+                  Text(widget.tenSinhVien.toUpperCase(),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.0,
+                          fontSize: 24)),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 36,
+                    height: 3,
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37),
+                        borderRadius: BorderRadius.circular(2)),
                   ),
                 ],
               ),
-              const SizedBox(height: 25),
-              Text(_layCauChao(),
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: 14, letterSpacing: 0.3)),
-              const SizedBox(height: 4),
-              Text(widget.tenSinhVien.toUpperCase(),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
-                      fontSize: 24)),
-              const SizedBox(height: 8),
-              Container(
-                width: 36,
-                height: 3,
-                decoration: BoxDecoration(
-                    color: const Color(0xFFD4AF37),
-                    borderRadius: BorderRadius.circular(2)),
-              ),
-            ],
-          ),
-        ),
-        Transform.translate(
-          offset: const Offset(0, -35),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _buildStatCard(context, Icons.insert_chart_outlined,
-                    '$soNhatKy', 'Nhật ký',
-                    screen: const NhatKyThucTapScreen(),
-                    onReturn: _taiDuLieuThucTe),
-                const SizedBox(width: 12),
-                _buildStatCard(context, Icons.task_alt_rounded,
-                    '$checklistXong/$tongChecklist', 'Hoàn thành',
-                    screen: const ChecklistThucTapScreen(),
-                    onReturn: _taiDuLieuThucTe),
-                const SizedBox(width: 12),
-                _buildStatCard(
-                    context, Icons.timer_outlined, soNgayConLai, 'Ngày còn lại',
-                    screen: const LichNopBaoCaoScreen()),
-              ],
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 12),
+            Transform.translate(
+              offset: const Offset(0, -35),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    Container(
-                      width: 3,
-                      height: 14,
-                      decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37),
-                          borderRadius: BorderRadius.circular(2)),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text('ĐIỀU HƯỚNG CHÍNH',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.blueGrey,
-                            letterSpacing: 1.5)),
+                    _buildStatCard(context, Icons.insert_chart_outlined,
+                        '$soNhatKy', 'Nhật ký',
+                        screen: const NhatKyThucTapScreen(),
+                        onReturn: _taiDuLieuThucTe),
+                    const SizedBox(width: 12),
+                    _buildStatCard(context, Icons.task_alt_rounded,
+                        '$checklistXong/$tongChecklist', 'Hoàn thành',
+                        screen: const ChecklistThucTapScreen(),
+                        onReturn: _taiDuLieuThucTe),
+                    const SizedBox(width: 12),
+                    _buildStatCard(context, Icons.timer_outlined, soNgayConLai,
+                        'Ngày còn lại',
+                        screen: const LichNopBaoCaoScreen()),
                   ],
                 ),
               ),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
-                childAspectRatio: 2.2,
-                padding: const EdgeInsets.only(bottom: 20),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildActionCard(
-                      context,
-                      'Hệ thống TK',
-                      Icons.account_balance_wallet_outlined,
-                      const HeThongTaiKhoanScreen(laGiangVien: false)),
-                  _buildActionCard(context, 'Nhật ký', Icons.edit_document,
-                      const NhatKyThucTapScreen(),
-                      onReturn: _taiDuLieuThucTe),
-                  _buildActionCard(
-                      context,
-                      'Bài tập',
-                      Icons.assignment_outlined,
-                      const BaiTapDinhKhoanSVScreen()),
-                  _buildActionCard(
-                      context,
-                      'Biểu mẫu',
-                      Icons.folder_open_rounded,
-                      const BieuMauChungTuSVScreen()),
-                  _buildActionCard(
-                      context,
-                      'Checklist',
-                      Icons.checklist_rtl_rounded,
-                      const ChecklistThucTapScreen(),
-                      onReturn: _taiDuLieuThucTe),
-                  _buildActionCard(
-                      context,
-                      'Cẩm nang',
-                      Icons.chrome_reader_mode_outlined,
-                      const CamNangThucTapScreen()),
-                  _buildActionCard(
-                      context,
-                      'Tiến độ',
-                      Icons.calendar_month_outlined,
-                      const LichNopBaoCaoScreen()),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37),
+                              borderRadius: BorderRadius.circular(2)),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text('ĐIỀU HƯỚNG CHÍNH',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.blueGrey,
+                                letterSpacing: 1.5)),
+                      ],
+                    ),
+                  ),
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 2.2,
+                    padding: const EdgeInsets.only(bottom: 20),
+                    children: [
+                      _buildActionCard(
+                          context,
+                          'Hệ thống TK',
+                          Icons.account_balance_wallet_outlined,
+                          const HeThongTaiKhoanScreen(laGiangVien: false)),
+                      _buildActionCard(context, 'Nhật ký', Icons.edit_document,
+                          const NhatKyThucTapScreen(),
+                          onReturn: _taiDuLieuThucTe),
+                      _buildActionCard(
+                          context,
+                          'Bài tập',
+                          Icons.assignment_outlined,
+                          const BaiTapDinhKhoanSVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Biểu mẫu',
+                          Icons.folder_open_rounded,
+                          const BieuMauChungTuSVScreen()),
+                      _buildActionCard(
+                          context,
+                          'Checklist',
+                          Icons.checklist_rtl_rounded,
+                          const ChecklistThucTapScreen(),
+                          onReturn: _taiDuLieuThucTe),
+                      _buildActionCard(
+                          context,
+                          'Cẩm nang',
+                          Icons.chrome_reader_mode_outlined,
+                          const CamNangThucTapScreen()),
+                      _buildActionCard(
+                          context,
+                          'Tiến độ',
+                          Icons.calendar_month_outlined,
+                          const LichNopBaoCaoScreen()),
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
           ],
         ),
       ),
@@ -356,24 +412,29 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       canPop: _currentTab == 2,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && _currentTab != 2) {
-          setState(() => _currentTab = 2);
+          _chuyenTab(2);
         }
       },
       child: Scaffold(
         extendBody: true,
-        body: IndexedStack(
-          index: _currentTab,
+        body: PageView(
+          controller: _pageController,
+          // Chỉ cho chuyển tab qua thanh điều hướng dưới (animateToPage),
+          // không cho vuốt tay trực tiếp trên nội dung để tránh xung đột với
+          // các cử chỉ vuốt khác sẵn có trong từng màn hình con.
+          physics: const NeverScrollableScrollPhysics(),
+          onPageChanged: (i) => setState(() => _currentTab = i),
           children: [
-            BieuMauChungTuSVScreen(
-                onQuayLai: () => setState(() => _currentTab = 2)),
-            HeThongTaiKhoanScreen(
-                laGiangVien: false,
-                onQuayLai: () => setState(() => _currentTab = 2)),
-            _buildHomeContent(),
-            NhatKyThucTapScreen(
-                onQuayLai: () => setState(() => _currentTab = 2)),
-            BaiTapDinhKhoanSVScreen(
-                onQuayLai: () => setState(() => _currentTab = 2)),
+            _GiuTrangThaiTab(
+                child: BieuMauChungTuSVScreen(onQuayLai: () => _chuyenTab(2))),
+            _GiuTrangThaiTab(
+                child: HeThongTaiKhoanScreen(
+                    laGiangVien: false, onQuayLai: () => _chuyenTab(2))),
+            _GiuTrangThaiTab(child: _buildHomeContent()),
+            _GiuTrangThaiTab(
+                child: NhatKyThucTapScreen(onQuayLai: () => _chuyenTab(2))),
+            _GiuTrangThaiTab(
+                child: BaiTapDinhKhoanSVScreen(onQuayLai: () => _chuyenTab(2))),
           ],
         ),
         bottomNavigationBar: ThanhDieuHuongKinhMo(
@@ -385,7 +446,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
             Icons.edit_document,
             Icons.assignment_outlined,
           ],
-          onChonTab: (i) => setState(() => _currentTab = i),
+          onChonTab: _chuyenTab,
         ),
         floatingActionButton: _currentTab == 2
             ? FloatingActionButton(

@@ -530,6 +530,10 @@ class _KhungChatModalState extends State<_KhungChatModal>
 
   // Bảng chọn nguồn ảnh cho khung chat: trước đây nút này chỉ mở thẳng thư
   // viện ảnh, giờ bổ sung thêm lựa chọn "Chụp ảnh" bằng camera thiết bị.
+  // Giao diện dùng đúng phong cách kính mờ (glassmorphic) như bảng tuỳ chọn
+  // "Chế độ hướng dẫn" bên dưới: BackdropFilter + TrangThaiUngDung.
+  // glassBlurNotifier, nền trong suốt có viền sáng mờ, thay vì nền đặc màu
+  // như trước.
   void _hienChonNguonAnh(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
@@ -538,47 +542,93 @@ class _KhungChatModalState extends State<_KhungChatModal>
       builder: (ctx) => SafeArea(
         child: Container(
           margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF232838) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.photo_camera_rounded,
-                    color: Theme.of(context).colorScheme.primary),
-                title: Text('Chụp ảnh',
-                    style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87,
-                        fontWeight: FontWeight.w600)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final duongDanAnh = await chonVaLuuAnhLocal('chat_img',
-                      chatLuong: 60, nguon: ImageSource.camera);
-                  if (duongDanAnh != null && mounted) {
-                    setState(() => _anhDinhKemLocalPath = duongDanAnh);
-                  }
-                },
+          child: ValueListenableBuilder<double>(
+            valueListenable: TrangThaiUngDung.glassBlurNotifier,
+            builder: (context, doMoKinh, _) => ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: doMoKinh, sigmaY: doMoKinh),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF232838).withValues(alpha: 0.78)
+                        : Colors.white.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        width: 1.1),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 22,
+                          offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.photo_camera_rounded,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                        title: Text('Chụp ảnh',
+                            style: TextStyle(
+                                color: isDark ? Colors.white : Colors.black87,
+                                fontWeight: FontWeight.w600)),
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          final duongDanAnh = await chonVaLuuAnhLocal(
+                              'chat_img',
+                              chatLuong: 60,
+                              nguon: ImageSource.camera);
+                          if (duongDanAnh != null && mounted) {
+                            setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                          }
+                        },
+                      ),
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.photo_library_rounded,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                        title: Text('Chọn từ thư viện',
+                            style: TextStyle(
+                                color: isDark ? Colors.white : Colors.black87,
+                                fontWeight: FontWeight.w600)),
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          final duongDanAnh = await chonVaLuuAnhLocal(
+                              'chat_img',
+                              chatLuong: 60,
+                              nguon: ImageSource.gallery);
+                          if (duongDanAnh != null && mounted) {
+                            setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              ListTile(
-                leading: Icon(Icons.photo_library_rounded,
-                    color: Theme.of(context).colorScheme.primary),
-                title: Text('Chọn từ thư viện',
-                    style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87,
-                        fontWeight: FontWeight.w600)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final duongDanAnh = await chonVaLuuAnhLocal('chat_img',
-                      chatLuong: 60, nguon: ImageSource.gallery);
-                  if (duongDanAnh != null && mounted) {
-                    setState(() => _anhDinhKemLocalPath = duongDanAnh);
-                  }
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -603,7 +653,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       _dongBangTuyChon();
       return;
     }
-    final OverlayState? overlayState = Overlay.of(context);
+    final OverlayState? overlayState = Overlay.maybeOf(context);
     if (overlayState == null) return;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -1124,38 +1174,25 @@ Widget dieuHuongMucBieuTuong(
   required VoidCallback onTap,
 }) {
   final bool dangChon = currentTab == index;
-  final Color mauChinh = Theme.of(context).colorScheme.primary;
   return GestureDetector(
     onTap: onTap,
     behavior: HitTestBehavior.opaque,
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      height: dangChon ? 52 : 40,
-      width: dangChon ? 52 : 40,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: dangChon ? mauChinh : Colors.transparent,
-        border: dangChon
-            ? Border.all(color: const Color(0xFFD4AF37), width: 2)
-            : null,
-        boxShadow: dangChon
-            ? [
-                BoxShadow(
-                  color: mauChinh.withValues(alpha: 0.4),
-                  blurRadius: 15,
-                  spreadRadius: 3,
-                ),
-              ]
-            : null,
-      ),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        child: Icon(
-          icon,
-          key: ValueKey(dangChon),
-          color: dangChon ? Colors.white : Colors.blueGrey.shade300,
-          size: dangChon ? 26 : 24,
+    // Không còn tự vẽ nền tròn màu/viền/bóng ở đây nữa - phần đó giờ do 1
+    // viên kính mờ DÙNG CHUNG (đặt trong ThanhDieuHuongKinhMo) đảm nhiệm,
+    // viên đó tự trượt lướt qua các icon ở giữa khi đổi tab. Ở đây chỉ còn
+    // đổi màu + phóng to nhẹ icon đang được chọn.
+    child: SizedBox(
+      height: 52,
+      width: 52,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Icon(
+            icon,
+            key: ValueKey(dangChon),
+            color: dangChon ? Colors.white : Colors.blueGrey.shade300,
+            size: dangChon ? 26 : 24,
+          ),
         ),
       ),
     ),

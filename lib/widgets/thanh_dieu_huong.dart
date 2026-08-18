@@ -60,18 +60,64 @@ class ThanhDieuHuongKinhMo extends StatelessWidget {
                         offset: const Offset(0, 10),
                       )
                     ]),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(
-                    danhSachIcon.length,
-                    (index) => dieuHuongMucBieuTuong(
-                      context,
-                      icon: danhSachIcon[index],
-                      index: index,
-                      currentTab: currentTab,
-                      onTap: () => onChonTab(index),
-                    ),
-                  ),
+                // LayoutBuilder để biết chiều rộng thực tế của thanh, từ đó
+                // chia đều thành từng "ô" cho mỗi icon - viên kính mờ (pill)
+                // trượt dựa theo đúng các ô này nên sẽ LƯỚT QUA vị trí của
+                // các icon nằm giữa khi bấm 1 tab ở xa, giống hệt tab bar
+                // Telegram, dù nội dung màn hình vẫn đổi tức thì như cũ.
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const double duongKinhVien = 52;
+                    final double rongMoiO =
+                        constraints.maxWidth / danhSachIcon.length;
+                    final Color mauChinh =
+                        Theme.of(context).colorScheme.primary;
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 380),
+                          curve: Curves.easeInOutCubic,
+                          left: rongMoiO * currentTab +
+                              (rongMoiO - duongKinhVien) / 2,
+                          top: (70 - duongKinhVien) / 2,
+                          child: Container(
+                            width: duongKinhVien,
+                            height: duongKinhVien,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: mauChinh,
+                              border: Border.all(
+                                  color: const Color(0xFFD4AF37), width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: mauChinh.withValues(alpha: 0.4),
+                                  blurRadius: 15,
+                                  spreadRadius: 3,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: List.generate(
+                            danhSachIcon.length,
+                            (index) => Expanded(
+                              child: Center(
+                                child: dieuHuongMucBieuTuong(
+                                  context,
+                                  icon: danhSachIcon[index],
+                                  index: index,
+                                  currentTab: currentTab,
+                                  onTap: () => onChonTab(index),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
