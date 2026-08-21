@@ -25,14 +25,18 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
 
   // Danh sách "gốc" (dạng Map thô trong DataBaseGiaLap) tương ứng với Thông
   // tư đang chọn — dùng khi thêm/kiểm tra trùng số hiệu.
-  List<Map<String, dynamic>> get _danhSachGocDangChon =>
-      _thongTuDangChon == ThongTuTaiKhoan.tt24
-          ? DataBaseGiaLap.heThongTaiKhoanTT24
-          : DataBaseGiaLap.heThongTaiKhoan;
+  List<Map<String, dynamic>> get _danhSachGocDangChon => switch (
+      _thongTuDangChon) {
+    ThongTuTaiKhoan.tt24 => DataBaseGiaLap.heThongTaiKhoanTT24,
+    ThongTuTaiKhoan.tt133 => DataBaseGiaLap.heThongTaiKhoanTT133,
+    ThongTuTaiKhoan.tt99 => DataBaseGiaLap.heThongTaiKhoan,
+  };
 
-  String get _khoaLuuDangChon => _thongTuDangChon == ThongTuTaiKhoan.tt24
-      ? 'he_thong_tk_tt24'
-      : 'he_thong_tk';
+  String get _khoaLuuDangChon => switch (_thongTuDangChon) {
+    ThongTuTaiKhoan.tt24 => 'he_thong_tk_tt24',
+    ThongTuTaiKhoan.tt133 => 'he_thong_tk_tt133',
+    ThongTuTaiKhoan.tt99 => 'he_thong_tk',
+  };
 
   void _taiLaiDuLieu() {
     _futureDanhSachLoaiTK =
@@ -281,10 +285,13 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                                 _khoaLuuDangChon);
                                             SyncService.themVaoHangDoi(
                                                 'UPDATE_HTTK', {
-                                              'thongTu': _thongTuDangChon ==
-                                                      ThongTuTaiKhoan.tt24
-                                                  ? '24'
-                                                  : '99',
+                                              'thongTu': switch (
+                                                  _thongTuDangChon) {
+                                                ThongTuTaiKhoan.tt24 => '24',
+                                                ThongTuTaiKhoan.tt133 =>
+                                                  '133',
+                                                ThongTuTaiKhoan.tt99 => '99',
+                                              },
                                               'duLieuJson': _danhSachGocDangChon
                                             });
                                             Navigator.pop(context);
@@ -584,6 +591,10 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                   ButtonSegment(
                       value: ThongTuTaiKhoan.tt24,
                       label: Text('Thông tư 24'),
+                      icon: Icon(Icons.numbers)),
+                  ButtonSegment(
+                      value: ThongTuTaiKhoan.tt133,
+                      label: Text('Thông tư 133'),
                       icon: Icon(Icons.numbers)),
                 ],
                 selected: {_thongTuDangChon},

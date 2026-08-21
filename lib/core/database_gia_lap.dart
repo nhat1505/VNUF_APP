@@ -16,6 +16,7 @@ class DataBaseGiaLap {
   static List<Map<String, dynamic>> camNangThucTap = [];
   static List<Map<String, dynamic>> heThongTaiKhoan = []; // Thông tư 99
   static List<Map<String, dynamic>> heThongTaiKhoanTT24 = []; // Thông tư 24
+  static List<Map<String, dynamic>> heThongTaiKhoanTT133 = []; // Thông tư 133
   // Nội dung bài giảng Kế toán HCSN (dạng text thuần, đã rút gọn từ JSON
   // gốc) - dùng làm ngữ cảnh bắt buộc cho AI khi sinh viên chọn giải/hướng
   // dẫn theo Thông tư 24. Đây là dữ liệu tham khảo TĨNH, không ai chỉnh sửa
@@ -39,6 +40,7 @@ class DataBaseGiaLap {
   static const _tenHopTienDo = 'hop_tien_do';
   static const _tenHopHeThongTK = 'hop_he_thong_tk';
   static const _tenHopHeThongTKTT24 = 'hop_he_thong_tk_tt24';
+  static const _tenHopHeThongTKTT133 = 'hop_he_thong_tk_tt133';
   static const _tenHopThongBaoSV = 'hop_thong_bao_sv';
   static const _tenHopThongBaoGV = 'hop_thong_bao_gv';
 
@@ -50,6 +52,7 @@ class DataBaseGiaLap {
     await Hive.openBox(_tenHopTienDo);
     await Hive.openBox(_tenHopHeThongTK);
     await Hive.openBox(_tenHopHeThongTKTT24);
+    await Hive.openBox(_tenHopHeThongTKTT133);
     await Hive.openBox(_tenHopThongBaoSV);
     await Hive.openBox(_tenHopThongBaoGV);
   }
@@ -143,6 +146,7 @@ class DataBaseGiaLap {
     tienDoThucTap = _docHop(_tenHopTienDo);
     heThongTaiKhoan = _docHop(_tenHopHeThongTK);
     heThongTaiKhoanTT24 = _docHop(_tenHopHeThongTKTT24);
+    heThongTaiKhoanTT133 = _docHop(_tenHopHeThongTKTT133);
     thongBaoSV = _docHop(_tenHopThongBaoSV);
     thongBaoGV = _docHop(_tenHopThongBaoGV);
 
@@ -205,6 +209,20 @@ class DataBaseGiaLap {
       }
     }
 
+    if (heThongTaiKhoanTT133.isEmpty) {
+      try {
+        final String response =
+            await rootBundle.loadString('assets/data/HTTK_TT133_JSON.json');
+        heThongTaiKhoanTT133 = List<Map<String, dynamic>>.from(
+            json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
+        await _ghiHop(_tenHopHeThongTKTT133, heThongTaiKhoanTT133);
+        debugPrint('NẠP TT133 THÀNH CÔNG: ${heThongTaiKhoanTT133.length} nhóm');
+      } catch (e) {
+        debugPrint('LỖI NẠP TT133: $e');
+        heThongTaiKhoanTT133 = [];
+      }
+    }
+
     // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
     // theo box Hive vì đây là text tĩnh, không lưu Hive).
     if (baiGiangKeToanHCSN.isEmpty) {
@@ -255,6 +273,9 @@ class DataBaseGiaLap {
       case 'he_thong_tk_tt24':
         await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
         return;
+      case 'he_thong_tk_tt133':
+        await _ghiHop(_tenHopHeThongTKTT133, heThongTaiKhoanTT133);
+        return;
       case 'thong_bao_sv':
         await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
         return;
@@ -269,6 +290,7 @@ class DataBaseGiaLap {
         await _ghiHop(_tenHopTienDo, tienDoThucTap);
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
         await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
+        await _ghiHop(_tenHopHeThongTKTT133, heThongTaiKhoanTT133);
         await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
         await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
     }
