@@ -14,7 +14,14 @@ class DataBaseGiaLap {
   static List<Map<String, dynamic>> bieuMauChungTu = [];
   static List<Map<String, dynamic>> nhatKyChung = [];
   static List<Map<String, dynamic>> camNangThucTap = [];
-  static List<Map<String, dynamic>> heThongTaiKhoan = [];
+  static List<Map<String, dynamic>> heThongTaiKhoan = []; // Thông tư 99
+  static List<Map<String, dynamic>> heThongTaiKhoanTT24 = []; // Thông tư 24
+  // Nội dung bài giảng Kế toán HCSN (dạng text thuần, đã rút gọn từ JSON
+  // gốc) - dùng làm ngữ cảnh bắt buộc cho AI khi sinh viên chọn giải/hướng
+  // dẫn theo Thông tư 24. Đây là dữ liệu tham khảo TĨNH, không ai chỉnh sửa
+  // trong app nên không cần lưu qua Hive như các danh mục khác — chỉ đọc 1
+  // lần từ asset lúc khởi động và giữ trong bộ nhớ.
+  static String baiGiangKeToanHCSN = '';
   static List<Map<String, dynamic>> tienDoThucTap = [];
   // Thông báo hiển thị trong trang Thông báo — tách riêng theo đối tượng
   // xem (SV / GV) vì mỗi bên chỉ quan tâm tới thông báo của phía mình.
@@ -31,6 +38,7 @@ class DataBaseGiaLap {
   static const _tenHopCamNang = 'hop_cam_nang';
   static const _tenHopTienDo = 'hop_tien_do';
   static const _tenHopHeThongTK = 'hop_he_thong_tk';
+  static const _tenHopHeThongTKTT24 = 'hop_he_thong_tk_tt24';
   static const _tenHopThongBaoSV = 'hop_thong_bao_sv';
   static const _tenHopThongBaoGV = 'hop_thong_bao_gv';
 
@@ -41,6 +49,7 @@ class DataBaseGiaLap {
     await Hive.openBox(_tenHopCamNang);
     await Hive.openBox(_tenHopTienDo);
     await Hive.openBox(_tenHopHeThongTK);
+    await Hive.openBox(_tenHopHeThongTKTT24);
     await Hive.openBox(_tenHopThongBaoSV);
     await Hive.openBox(_tenHopThongBaoGV);
   }
@@ -133,6 +142,7 @@ class DataBaseGiaLap {
     camNangThucTap = _docHop(_tenHopCamNang);
     tienDoThucTap = _docHop(_tenHopTienDo);
     heThongTaiKhoan = _docHop(_tenHopHeThongTK);
+    heThongTaiKhoanTT24 = _docHop(_tenHopHeThongTKTT24);
     thongBaoSV = _docHop(_tenHopThongBaoSV);
     thongBaoGV = _docHop(_tenHopThongBaoGV);
 
@@ -181,6 +191,34 @@ class DataBaseGiaLap {
       }
     }
 
+    if (heThongTaiKhoanTT24.isEmpty) {
+      try {
+        final String response =
+            await rootBundle.loadString('assets/data/HTTK_TT24_JSON.json');
+        heThongTaiKhoanTT24 = List<Map<String, dynamic>>.from(
+            json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
+        await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
+        debugPrint('NẠP TT24 THÀNH CÔNG: ${heThongTaiKhoanTT24.length} nhóm');
+      } catch (e) {
+        debugPrint('LỖI NẠP TT24: $e');
+        heThongTaiKhoanTT24 = [];
+      }
+    }
+
+    // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
+    // theo box Hive vì đây là text tĩnh, không lưu Hive).
+    if (baiGiangKeToanHCSN.isEmpty) {
+      try {
+        baiGiangKeToanHCSN =
+            await rootBundle.loadString('assets/data/BaiGiangKeToanHCSN.txt');
+        debugPrint(
+            'NẠP BÀI GIẢNG HCSN THÀNH CÔNG: ${baiGiangKeToanHCSN.length} ký tự');
+      } catch (e) {
+        debugPrint('LỖI NẠP BÀI GIẢNG HCSN: $e');
+        baiGiangKeToanHCSN = '';
+      }
+    }
+
     // Sắp xếp lại ngay sau khi tải từ bộ nhớ máy, đảm bảo thứ tự hiển thị
     // luôn nhất quán (mới nhất lên đầu) kể cả khi thiết bị chưa có mạng để
     // đồng bộ với máy chủ.
@@ -214,6 +252,9 @@ class DataBaseGiaLap {
       case 'he_thong_tk':
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
         return;
+      case 'he_thong_tk_tt24':
+        await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
+        return;
       case 'thong_bao_sv':
         await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
         return;
@@ -227,6 +268,7 @@ class DataBaseGiaLap {
         await _ghiHop(_tenHopCamNang, camNangThucTap);
         await _ghiHop(_tenHopTienDo, tienDoThucTap);
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
         await _ghiHop(_tenHopThongBaoSV, thongBaoSV);
         await _ghiHop(_tenHopThongBaoGV, thongBaoGV);
     }

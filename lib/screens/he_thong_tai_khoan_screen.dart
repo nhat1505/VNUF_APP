@@ -20,11 +20,29 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
   late Future<List<LoaiTaiKhoan>> _futureDanhSachLoaiTK;
   final _searchController = TextEditingController();
   String _tuKhoaTimKiem = '';
+  // Phân loại hệ thống tài khoản đang xem: TT99 (mặc định) hoặc TT24.
+  ThongTuTaiKhoan _thongTuDangChon = ThongTuTaiKhoan.tt99;
+
+  // Danh sách "gốc" (dạng Map thô trong DataBaseGiaLap) tương ứng với Thông
+  // tư đang chọn — dùng khi thêm/kiểm tra trùng số hiệu.
+  List<Map<String, dynamic>> get _danhSachGocDangChon =>
+      _thongTuDangChon == ThongTuTaiKhoan.tt24
+          ? DataBaseGiaLap.heThongTaiKhoanTT24
+          : DataBaseGiaLap.heThongTaiKhoan;
+
+  String get _khoaLuuDangChon => _thongTuDangChon == ThongTuTaiKhoan.tt24
+      ? 'he_thong_tk_tt24'
+      : 'he_thong_tk';
+
+  void _taiLaiDuLieu() {
+    _futureDanhSachLoaiTK =
+        DataService.layDuLieuHeThongTaiKhoan(_thongTuDangChon);
+  }
 
   @override
   void initState() {
     super.initState();
-    _futureDanhSachLoaiTK = DataService.layDuLieuHeThongTaiKhoan();
+    _taiLaiDuLieu();
   }
 
   @override
@@ -80,7 +98,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
       return false;
     }
 
-    for (final loai in DataBaseGiaLap.heThongTaiKhoan) {
+    for (final loai in _danhSachGocDangChon) {
       final ds = loai['tai_khoan'];
       if (ds is List && timTrongDanhSach(ds)) return true;
     }
@@ -91,8 +109,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
     final BuildContext manHinhContext = context;
     final soHieuController = TextEditingController();
     final tenController = TextEditingController();
-    String loaiDuocChon = DataBaseGiaLap.heThongTaiKhoan.isNotEmpty
-        ? DataBaseGiaLap.heThongTaiKhoan[0]['loai_tai_khoan']
+    String loaiDuocChon = _danhSachGocDangChon.isNotEmpty
+        ? _danhSachGocDangChon[0]['loai_tai_khoan']
         : '';
 
     showModalBottomSheet(
@@ -190,7 +208,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 16),
                                   ),
-                                  items: DataBaseGiaLap.heThongTaiKhoan
+                                  items: _danhSachGocDangChon
                                       .map((loai) {
                                     return DropdownMenuItem<String>(
                                         value: loai['loai_tai_khoan'],
@@ -243,8 +261,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                                           Colors.red));
                                               return;
                                             }
-                                            for (var loai in DataBaseGiaLap
-                                                .heThongTaiKhoan) {
+                                            for (var loai
+                                                in _danhSachGocDangChon) {
                                               if (loai['loai_tai_khoan'] ==
                                                   loaiDuocChon) {
                                                 List tkList =
@@ -260,17 +278,18 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                                               }
                                             }
                                             DataBaseGiaLap.luuVaoBoNho(
-                                                'he_thong_tk');
+                                                _khoaLuuDangChon);
                                             SyncService.themVaoHangDoi(
                                                 'UPDATE_HTTK', {
-                                              'duLieuJson':
-                                                  DataBaseGiaLap.heThongTaiKhoan
+                                              'thongTu': _thongTuDangChon ==
+                                                      ThongTuTaiKhoan.tt24
+                                                  ? '24'
+                                                  : '99',
+                                              'duLieuJson': _danhSachGocDangChon
                                             });
                                             Navigator.pop(context);
                                             if (mounted) {
-                                              setState(() => _futureDanhSachLoaiTK =
-                                                  DataService
-                                                      .layDuLieuHeThongTaiKhoan());
+                                              setState(_taiLaiDuLieu);
                                             }
                                             ScaffoldMessenger.of(manHinhContext)
                                                 .showSnackBar(const SnackBar(
@@ -555,7 +574,29 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(15, 15, 15, 5),
+              padding: const EdgeInsets.fromLTRB(15, 15, 15, 0),
+              child: SegmentedButton<ThongTuTaiKhoan>(
+                segments: const [
+                  ButtonSegment(
+                      value: ThongTuTaiKhoan.tt99,
+                      label: Text('Thông tư 99'),
+                      icon: Icon(Icons.numbers)),
+                  ButtonSegment(
+                      value: ThongTuTaiKhoan.tt24,
+                      label: Text('Thông tư 24'),
+                      icon: Icon(Icons.numbers)),
+                ],
+                selected: {_thongTuDangChon},
+                onSelectionChanged: (moiChon) {
+                  setState(() {
+                    _thongTuDangChon = moiChon.first;
+                    _taiLaiDuLieu();
+                  });
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 10, 15, 5),
               child: ValueListenableBuilder<double>(
                 valueListenable: TrangThaiUngDung.glassBlurNotifier,
                 builder: (context, blurValue, child) {

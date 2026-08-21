@@ -32,9 +32,18 @@ class LoaiTaiKhoan {
   }
 }
 
+// Phân loại hệ thống tài khoản đang được hỗ trợ trong app.
+enum ThongTuTaiKhoan { tt99, tt24 }
+
 class DataService {
-  static Future<List<LoaiTaiKhoan>> layDuLieuHeThongTaiKhoan() async {
-    return DataBaseGiaLap.heThongTaiKhoan
+  // [thongTu] mặc định TT99 để không phá vỡ những chỗ gọi hàm cũ chưa truyền
+  // tham số. Khi cần HTTK theo Thông tư 24, gọi với ThongTuTaiKhoan.tt24.
+  static Future<List<LoaiTaiKhoan>> layDuLieuHeThongTaiKhoan(
+      [ThongTuTaiKhoan thongTu = ThongTuTaiKhoan.tt99]) async {
+    final nguonDuLieu = thongTu == ThongTuTaiKhoan.tt24
+        ? DataBaseGiaLap.heThongTaiKhoanTT24
+        : DataBaseGiaLap.heThongTaiKhoan;
+    return nguonDuLieu
         .map((loai) => LoaiTaiKhoan.fromJson(Map<String, dynamic>.from(loai)))
         .toList();
   }

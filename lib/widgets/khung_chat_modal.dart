@@ -8,6 +8,7 @@ import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/tien_ich_bao_mat.dart';
 import '../core/gioi_han_gui_ai.dart';
+import '../core/tai_khoan_model.dart' show ThongTuTaiKhoan;
 import 'bong_bong_chat.dart';
 
 const int _soTinNhanGuiAiToiDa = 20;
@@ -109,6 +110,11 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // khi khung chat được mở lại (vì đây là field trong State, không lưu vào
   // SharedPreferences/lịch sử chat) - đúng yêu cầu "thoát chat thì auto bật".
   bool _cheDoHuongDan = true;
+  // Thông tư dùng làm căn cứ giải/hướng dẫn trong khung chat này. Mặc định
+  // TT99 (giữ hành vi cũ). Cũng LUÔN reset về tt99 mỗi khi mở lại khung chat
+  // (field trong State, không lưu lịch sử) - tương tự _cheDoHuongDan, vì mỗi
+  // phiên chat sinh viên nên chủ động chọn lại thông tư đang cần.
+  ThongTuTaiKhoan _thongTuChat = ThongTuTaiKhoan.tt99;
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 
@@ -190,8 +196,12 @@ class _KhungChatModalState extends State<_KhungChatModal>
     });
   }
 
-  String _xayDungSystemPrompt(bool cheDoHuongDan) {
-    final String duLieuHTTK = json.encode(DataBaseGiaLap.heThongTaiKhoan);
+  String _xayDungSystemPrompt(bool cheDoHuongDan, ThongTuTaiKhoan thongTu) {
+    final bool laTT24 = thongTu == ThongTuTaiKhoan.tt24;
+    // Chọn đúng nguồn dữ liệu hệ thống tài khoản theo Thông tư đang được
+    // chọn trong khung chat này - KHÔNG được trộn lẫn 2 hệ thống tài khoản.
+    final String duLieuHTTK = json.encode(
+        laTT24 ? DataBaseGiaLap.heThongTaiKhoanTT24 : DataBaseGiaLap.heThongTaiKhoan);
     // Luật số 1 thay đổi theo trạng thái công tắc "Chế độ hướng dẫn":
     // - Bật: giữ nguyên tinh thần sư phạm gốc, KHÔNG giải hộ, chỉ gợi mở.
     // - Tắt: sinh viên chủ động xin xem lời giải trực tiếp, luật này được
@@ -199,6 +209,20 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final String luatSoMot = cheDoHuongDan
         ? '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang BẬT: KHÔNG đưa đáp án định khoản cuối cùng ngay lập tức. Đóng vai người hướng dẫn, trình bày CHI TIẾT, đầy đủ TỪNG BƯỚC (xác định đối tượng kế toán bị ảnh hưởng, phân tích tăng/giảm Tài sản - Nguồn vốn - Doanh thu - Chi phí, gợi ý tra cứu số hiệu tài khoản), đặt câu hỏi gợi mở để sinh viên tự suy luận ra đáp án, không vội chốt kết quả.'
         : '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang TẮT: Trả lời NGẮN GỌN, đi thẳng vào trọng tâm câu hỏi, TRÁNH lan man dài dòng hay liệt kê lại lý thuyết không cần thiết. Đưa thẳng đáp án định khoản cuối cùng, kèm 1-2 câu giải thích ngắn gọn vì sao ghi Nợ/Có như vậy, KHÔNG đặt câu hỏi gợi mở ngược lại.';
+    // Luật số 2 (chế độ kế toán áp dụng) đổi theo Thông tư đang chọn - đây
+    // là ràng buộc BẮT BUỘC, không được lẫn giữa 2 chế độ kế toán.
+    final String luatSoHai = laTT24
+        ? '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo Thông tư số 24/2024/TT-BTC (áp dụng cho đơn vị kế toán hành chính sự nghiệp - HCSN). BẮT BUỘC bám sát tuyệt đối Thông tư 24 và nội dung BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP được cung cấp bên dưới làm căn cứ chính để giải thích, hướng dẫn hạch toán - TUYỆT ĐỐI KHÔNG dùng số hiệu tài khoản hay quy định của Thông tư 99 khi đang ở chế độ này.'
+        : '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo Thông tư số 99/2025/TT-BTC. Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư này.';
+    // Chỉ nhúng bài giảng HCSN (dữ liệu khá lớn) khi thực sự cần - tức khi
+    // đang ở chế độ Thông tư 24, để không làm chậm/tốn kém các câu hỏi TT99.
+    final String khoiBaiGiang = laTT24 && DataBaseGiaLap.baiGiangKeToanHCSN.isNotEmpty
+        ? '''
+
+      BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP (Thông tư 24/2024/TT-BTC - BẮT BUỘC dùng làm căn cứ chính khi giải thích/hướng dẫn, ưu tiên cách trình bày và ví dụ trong bài giảng này hơn kiến thức chung):
+      ${DataBaseGiaLap.baiGiangKeToanHCSN}
+      '''
+        : '';
     return '''
       Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
       Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
@@ -207,7 +231,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
 
       NGUYÊN TẮC SƯ PHẠM & HOẠT ĐỘNG (RẤT QUAN TRỌNG):
       $luatSoMot
-      2. Chế độ kế toán áp dụng: Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư số 99/2025/TT-BTC.
+      $luatSoHai
       3. Khi sinh viên hỏi về một nghiệp vụ kinh tế phát sinh, hãy hướng dẫn họ theo các bước:
          - Xác định đối tượng kế toán bị ảnh hưởng.
          - Phân tích sự tăng/giảm của Tài sản, Nguồn vốn, Doanh thu, Chi phí.
@@ -219,6 +243,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
 
       DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
       $duLieuHTTK
+      $khoiBaiGiang
     ''';
   }
 
@@ -437,7 +462,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       await GioiHanGuiAI.ghiNhanDaGui(widget.maSV);
 
       final luongPhanHoi = _goiGeminiQuaEdgeFunction(
-        systemPrompt: _xayDungSystemPrompt(_cheDoHuongDan),
+        systemPrompt: _xayDungSystemPrompt(_cheDoHuongDan, _thongTuChat),
         contents: contents,
       );
 
@@ -635,6 +660,45 @@ class _KhungChatModalState extends State<_KhungChatModal>
     );
   }
 
+  // Chip chọn Thông tư (99/24) trong bảng tuỳ chọn - đổi màu nền khi được
+  // chọn, tương tự phong cách các nút tuỳ chọn khác trong khung chat.
+  Widget _nutChonThongTuChat({
+    required String nhan,
+    required bool duocChon,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final Color mauChinh = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: duocChon
+              ? mauChinh.withValues(alpha: 0.18)
+              : (isDark ? const Color(0xFF2A3040) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: duocChon ? mauChinh : Colors.transparent,
+            width: 1.2,
+          ),
+        ),
+        child: Text(
+          nhan,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: duocChon ? FontWeight.bold : FontWeight.normal,
+            color: duocChon
+                ? mauChinh
+                : (isDark ? Colors.white70 : Colors.black87),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _dongBangTuyChon() {
     _overlayTuyChon?.remove();
     _overlayTuyChon = null;
@@ -767,6 +831,65 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                 fontSize: 11.5,
                                 color: isDark ? Colors.white60 : Colors.black54,
                               ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              height: 1,
+                              color: Colors.white.withValues(alpha: 0.25),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.numbers_rounded,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Giải/hướng dẫn theo',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _nutChonThongTuChat(
+                                    nhan: 'Thông tư 99',
+                                    duocChon:
+                                        _thongTuChat == ThongTuTaiKhoan.tt99,
+                                    isDark: isDark,
+                                    onTap: () {
+                                      setState(() => _thongTuChat =
+                                          ThongTuTaiKhoan.tt99);
+                                      capNhatOverlay(() {});
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _nutChonThongTuChat(
+                                    nhan: 'Thông tư 24',
+                                    duocChon:
+                                        _thongTuChat == ThongTuTaiKhoan.tt24,
+                                    isDark: isDark,
+                                    onTap: () {
+                                      setState(() => _thongTuChat =
+                                          ThongTuTaiKhoan.tt24);
+                                      capNhatOverlay(() {});
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

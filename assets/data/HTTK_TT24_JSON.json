@@ -1,0 +1,1291 @@
+{
+  "danh_muc_tai_khoan": {
+    "danh_sach_tai_khoan": [
+      {
+        "loai_tai_khoan": "LOẠI 1 - Tài sản ngắn hạn",
+        "tai_khoan": [
+          {
+            "so_hieu": "111",
+            "ten": "Tiền mặt",
+            "chi_tiet": [
+              {
+                "so_hieu": "1111",
+                "ten": "Tiền Việt Nam",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1112",
+                "ten": "Ngoại tệ",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "112",
+            "ten": "Tiền gửi Ngân hàng, Kho bạc",
+            "chi_tiet": [
+              {
+                "so_hieu": "1121",
+                "ten": "Tiền Việt Nam",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1122",
+                "ten": "Ngoại tệ",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "113",
+            "ten": "Tiền đang chuyển",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "121",
+            "ten": "Đầu tư tài chính",
+            "chi_tiet": [
+              {
+                "so_hieu": "1211",
+                "ten": "Đầu tư nắm giữ đến ngày đáo hạn",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1212",
+                "ten": "Đầu tư góp vốn vào đơn vị khác",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1218",
+                "ten": "Đầu tư khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "131",
+            "ten": "Phải thu khách hàng",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "133",
+            "ten": "Thuế GTGT được khấu trừ",
+            "chi_tiet": [
+              {
+                "so_hieu": "1331",
+                "ten": "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1332",
+                "ten": "Thuế GTGT được khấu trừ của tài sản cố định",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "135",
+            "ten": "Phải thu kinh phí được cấp",
+            "chi_tiet": [
+              {
+                "so_hieu": "1351",
+                "ten": "Phải thu từ ngân sách nhà nước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1352",
+                "ten": "Phải thu từ nhà tài trợ",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1353",
+                "ten": "Phải thu từ đơn vị kế toán cấp trên",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "136",
+            "ten": "Phải thu nội bộ đơn vị kế toán",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "137",
+            "ten": "Phải thu nhận ủy quyền, ủy thác chi trả",
+            "chi_tiet": [
+              {
+                "so_hieu": "1371",
+                "ten": "Phải thu kinh phí ủy quyền từ ngân sách nhà nước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1378",
+                "ten": "Phải thu ủy thác, ủy quyền từ đối tượng khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "138",
+            "ten": "Phải thu khác",
+            "chi_tiet": [
+              {
+                "so_hieu": "1381",
+                "ten": "Tài sản thiếu chờ xử lý",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1382",
+                "ten": "Chi hoạt động liên doanh, liên kết chờ phân bổ",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1383",
+                "ten": "Phải thu phí, lệ phí",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1384",
+                "ten": "Phải thu bán hàng dự trữ quốc gia",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1385",
+                "ten": "Phải thu tiền lãi",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1388",
+                "ten": "Phải thu khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "141",
+            "ten": "Tạm ứng",
+            "chi_tiet": [
+              {
+                "so_hieu": "1411",
+                "ten": "Tạm ứng với người lao động",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1412",
+                "ten": "Tạm ứng với đầu mối chi tiêu",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "151",
+            "ten": "Hàng mua đang đi đường",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "152",
+            "ten": "Nguyên liệu, vật liệu",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "153",
+            "ten": "Công cụ, dụng cụ",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "154",
+            "ten": "Chi phí sản xuất kinh doanh, dịch vụ dở dang",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "155",
+            "ten": "Sản phẩm",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "156",
+            "ten": "Hàng hóa",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "172",
+            "ten": "Hàng dự trữ quốc gia",
+            "chi_tiet": [
+              {
+                "so_hieu": "1721",
+                "ten": "Hàng dự trữ quốc gia đang đi đường",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1722",
+                "ten": "Hàng dự trữ quốc gia trực tiếp bảo quản",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1723",
+                "ten": "Hàng dự trữ quốc gia thuê bảo quản",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "1724",
+                "ten": "Hàng dự trữ quốc gia tạm xuất",
+                "chi_tiet": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 2 - Tài sản dài hạn",
+        "tai_khoan": [
+          {
+            "so_hieu": "211",
+            "ten": "Tài sản cố định của đơn vị",
+            "chi_tiet": [
+              {
+                "so_hieu": "2111",
+                "ten": "Tài sản cố định hữu hình",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2113",
+                "ten": "Tài sản cố định vô hình",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "212",
+            "ten": "Tài sản kết cấu hạ tầng đơn vị trực tiếp khai thác, sử dụng",
+            "chi_tiet": [
+              {
+                "so_hieu": "2121",
+                "ten": "Tài sản cố định hữu hình",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2123",
+                "ten": "Tài sản cố định vô hình",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "214",
+            "ten": "Khấu hao và hao mòn lũy kế tài sản cố định của đơn vị",
+            "chi_tiet": [
+              {
+                "so_hieu": "2141",
+                "ten": "Khấu hao và hao mòn lũy kế tài sản cố định hữu hình",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2143",
+                "ten": "Khấu hao và hao mòn lũy kế tài sản cố định vô hình",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "215",
+            "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng đơn vị trực tiếp khai thác, sử dụng",
+            "chi_tiet": [
+              {
+                "so_hieu": "2151",
+                "ten": "Hao mòn lũy kế tài sản cố định hữu hình",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2153",
+                "ten": "Hao mòn lũy kế tài sản cố định vô hình",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "229",
+            "ten": "Dự phòng tổn thất tài sản",
+            "chi_tiet": [
+              {
+                "so_hieu": "2291",
+                "ten": "Dự phòng giảm giá hàng tồn kho",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2292",
+                "ten": "Dự phòng phải thu khó đòi",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2293",
+                "ten": "Dự phòng tổn thất đầu tư",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "241",
+            "ten": "Mua sắm, đầu tư xây dựng dở dang",
+            "chi_tiet": [
+              {
+                "so_hieu": "2411",
+                "ten": "Mua sắm tài sản cố định",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "2412",
+                "ten": "Đầu tư xây dựng dở dang",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "24121",
+                    "ten": "Chi phí đầu tư xây dựng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "24122",
+                    "ten": "Chi phí đầu tư xây dựng chờ phê duyệt quyết toán",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "2413",
+                "ten": "Nâng cấp tài sản cố định",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "242",
+            "ten": "Chi phí trả trước",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "248",
+            "ten": "Đặt cọc, ký quỹ, ký cược",
+            "chi_tiet": []
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 3 - Nợ phải trả",
+        "tai_khoan": [
+          {
+            "so_hieu": "331",
+            "ten": "Phải trả cho người bán",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "332",
+            "ten": "Các khoản phải nộp theo lương",
+            "chi_tiet": [
+              {
+                "so_hieu": "3321",
+                "ten": "Bảo hiểm xã hội",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3322",
+                "ten": "Bảo hiểm y tế",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3323",
+                "ten": "Bảo hiểm thất nghiệp",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3324",
+                "ten": "Kinh phí công đoàn",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "333",
+            "ten": "Các khoản phải nộp nhà nước",
+            "chi_tiet": [
+              {
+                "so_hieu": "3331",
+                "ten": "Thuế GTGT phải nộp",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "33311",
+                    "ten": "Thuế GTGT đầu ra",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "33312",
+                    "ten": "Thuế GTGT hàng nhập khẩu",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "3332",
+                "ten": "Phí, lệ phí",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3334",
+                "ten": "Thuế thu nhập doanh nghiệp",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3335",
+                "ten": "Thuế thu nhập cá nhân",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3337",
+                "ten": "Thuế khác",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3338",
+                "ten": "Các khoản phải nộp nhà nước khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "334",
+            "ten": "Phải trả người lao động",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "336",
+            "ten": "Phải trả nội bộ đơn vị kế toán",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "338",
+            "ten": "Phải trả khác",
+            "chi_tiet": [
+              {
+                "so_hieu": "3381",
+                "ten": "Tài sản thừa chờ xử lý",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3382",
+                "ten": "Thu hoạt động liên doanh, liên kết chờ phân bổ",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3383",
+                "ten": "Thu phí, lệ phí",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3387",
+                "ten": "Doanh thu nhận trước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3388",
+                "ten": "Phải trả khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "341",
+            "ten": "Phải trả nợ vay",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "348",
+            "ten": "Nhận đặt cọc, ký quỹ, ký cược",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "352",
+            "ten": "Dự phòng phải trả",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "353",
+            "ten": "Các quỹ phải trả",
+            "chi_tiet": [
+              {
+                "so_hieu": "3531",
+                "ten": "Quỹ bổ sung thu nhập",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3532",
+                "ten": "Quỹ khen thưởng",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3533",
+                "ten": "Quỹ phúc lợi",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "35331",
+                    "ten": "Quỹ phúc lợi",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "35332",
+                    "ten": "Quỹ phúc lợi hình thành tài sản",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "3534",
+                "ten": "Quỹ dự phòng ổn định thu nhập",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "3538",
+                "ten": "Các quỹ phải trả khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "356",
+            "ten": "Kinh phí điều hòa tập trung",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "372",
+            "ten": "Kinh phí dự trữ quốc gia",
+            "chi_tiet": []
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 4 - Nguồn vốn",
+        "tai_khoan": [
+          {
+            "so_hieu": "411",
+            "ten": "Vốn góp",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "413",
+            "ten": "Chênh lệch tỷ giá hối đoái",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "421",
+            "ten": "Thặng dư (thâm hụt) lũy kế",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "431",
+            "ten": "Các quỹ thuộc đơn vị",
+            "chi_tiet": [
+              {
+                "so_hieu": "4311",
+                "ten": "Quỹ phát triển hoạt động sự nghiệp",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "4318",
+                "ten": "Quỹ khác thuộc đơn vị",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "468",
+            "ten": "Nguồn kinh phí mang sang năm sau",
+            "chi_tiet": [
+              {
+                "so_hieu": "4681",
+                "ten": "Kinh phí cải cách tiền lương",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "4688",
+                "ten": "Kinh phí khác",
+                "chi_tiet": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 5 - Doanh thu",
+        "tai_khoan": [
+          {
+            "so_hieu": "511",
+            "ten": "Doanh thu từ kinh phí NSNN cấp",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "512",
+            "ten": "Doanh thu từ nhà tài trợ nước ngoài",
+            "chi_tiet": [
+              {
+                "so_hieu": "5121",
+                "ten": "Doanh thu viện trợ nước ngoài",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "5122",
+                "ten": "Doanh thu vay nợ nước ngoài",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "514",
+            "ten": "Doanh thu từ phí được khấu trừ, để lại",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "515",
+            "ten": "Doanh thu tài chính",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "518",
+            "ten": "Doanh thu từ hoạt động nghiệp vụ",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "531",
+            "ten": "Doanh thu từ hoạt động sản xuất kinh doanh, dịch vụ",
+            "chi_tiet": [
+              {
+                "so_hieu": "5311",
+                "ten": "Doanh thu do đơn vị trực tiếp thu",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "5312",
+                "ten": "Doanh thu kinh phí cung cấp dịch vụ sự nghiệp công từ ngân sách nhà nước",
+                "chi_tiet": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 6 - Chi phí",
+        "tai_khoan": [
+          {
+            "so_hieu": "611",
+            "ten": "Chi phí hoạt động không giao tự chủ",
+            "chi_tiet": [
+              {
+                "so_hieu": "6111",
+                "ten": "Chi phí tiền lương, tiền công và chi phí khác cho người lao động",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6112",
+                "ten": "Chi phí vật tư và dịch vụ đã sử dụng",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6113",
+                "ten": "Chi phí hao mòn tài sản cố định",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6118",
+                "ten": "Chi phí khác của hoạt động không giao tự chủ",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "612",
+            "ten": "Chi phí hoạt động giao tự chủ",
+            "chi_tiet": [
+              {
+                "so_hieu": "6121",
+                "ten": "Chi phí tiền lương, tiền công và chi phí khác cho người lao động",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6122",
+                "ten": "Chi phí vật tư và dịch vụ đã sử dụng",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6123",
+                "ten": "Chi phí hao mòn tài sản cố định",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6128",
+                "ten": "Chi phí khác của hoạt động giao tự chủ",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "615",
+            "ten": "Chi phí tài chính",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "632",
+            "ten": "Giá vốn hàng bán",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "641",
+            "ten": "Chi phí bán hàng",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "642",
+            "ten": "Chi phí quản lý hoạt động sản xuất kinh doanh, dịch vụ",
+            "chi_tiet": [
+              {
+                "so_hieu": "6421",
+                "ten": "Chi phí tiền lương, tiền công và chi phí khác cho người lao động",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6422",
+                "ten": "Chi phí vật tư và dịch vụ đã sử dụng",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6423",
+                "ten": "Chi phí hao mòn/khấu hao tài sản cố định",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "6428",
+                "ten": "Chi phí khác của hoạt động quản lý sản xuất kinh doanh, dịch vụ",
+                "chi_tiet": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 7 - Thu nhập khác",
+        "tai_khoan": [
+          {
+            "so_hieu": "711",
+            "ten": "Thu nhập khác",
+            "chi_tiet": []
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 8 - Chi phí khác",
+        "tai_khoan": [
+          {
+            "so_hieu": "811",
+            "ten": "Chi phí khác",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "812",
+            "ten": "Chi phí tài sản bàn giao",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "821",
+            "ten": "Chi phí thuế thu nhập doanh nghiệp",
+            "chi_tiet": []
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "LOẠI 9 - Xác định kết quả",
+        "tai_khoan": [
+          {
+            "so_hieu": "911",
+            "ten": "Xác định kết quả",
+            "chi_tiet": []
+          }
+        ]
+      },
+      {
+        "loai_tai_khoan": "Tài khoản ngoài bảng",
+        "tai_khoan": [
+          {
+            "so_hieu": "001",
+            "ten": "Tài sản đi thuê, mượn",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "002",
+            "ten": "Tài sản nhận giữ hộ, nhận gia công",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "003",
+            "ten": "Công cụ, dụng cụ đang sử dụng",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "004",
+            "ten": "Ngoại tệ các loại",
+            "chi_tiet": []
+          },
+          {
+            "so_hieu": "005",
+            "ten": "Lệnh chi tiền tạm ứng",
+            "chi_tiet": [
+              {
+                "so_hieu": "0051",
+                "ten": "Năm trước",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00511",
+                    "ten": "Kinh phí hoạt động",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00513",
+                    "ten": "Kinh phí chi đầu tư",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00514",
+                    "ten": "Kinh phí chi dự trữ quốc gia",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0052",
+                "ten": "Năm nay",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00521",
+                    "ten": "Kinh phí hoạt động",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00523",
+                    "ten": "Kinh phí chi đầu tư",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00524",
+                    "ten": "Kinh phí chi dự trữ quốc gia",
+                    "chi_tiet": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "so_hieu": "006",
+            "ten": "Dự toán vay nợ nước ngoài",
+            "chi_tiet": [
+              {
+                "so_hieu": "0061",
+                "ten": "Năm trước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0062",
+                "ten": "Năm nay",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "007",
+            "ten": "Dự toán viện trợ không hoàn lại",
+            "chi_tiet": [
+              {
+                "so_hieu": "0071",
+                "ten": "Năm trước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0072",
+                "ten": "Năm nay",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "008",
+            "ten": "Dự toán chi hoạt động",
+            "chi_tiet": [
+              {
+                "so_hieu": "0081",
+                "ten": "Năm trước",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00811",
+                    "ten": "Dự toán không giao tự chủ",
+                    "chi_tiet": [
+                      {
+                        "so_hieu": "008111",
+                        "ten": "Tạm ứng",
+                        "chi_tiet": []
+                      },
+                      {
+                        "so_hieu": "008112",
+                        "ten": "Thực chi",
+                        "chi_tiet": []
+                      }
+                    ]
+                  },
+                  {
+                    "so_hieu": "00812",
+                    "ten": "Dự toán giao tự chủ",
+                    "chi_tiet": [
+                      {
+                        "so_hieu": "008121",
+                        "ten": "Tạm ứng",
+                        "chi_tiet": []
+                      },
+                      {
+                        "so_hieu": "008122",
+                        "ten": "Thực chi",
+                        "chi_tiet": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0082",
+                "ten": "Năm nay",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00821",
+                    "ten": "Dự toán không giao tự chủ",
+                    "chi_tiet": [
+                      {
+                        "so_hieu": "008211",
+                        "ten": "Tạm ứng",
+                        "chi_tiet": []
+                      },
+                      {
+                        "so_hieu": "008212",
+                        "ten": "Thực chi",
+                        "chi_tiet": []
+                      }
+                    ]
+                  },
+                  {
+                    "so_hieu": "00822",
+                    "ten": "Dự toán giao tự chủ",
+                    "chi_tiet": [
+                      {
+                        "so_hieu": "008221",
+                        "ten": "Tạm ứng",
+                        "chi_tiet": []
+                      },
+                      {
+                        "so_hieu": "008222",
+                        "ten": "Thực chi",
+                        "chi_tiet": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "so_hieu": "009",
+            "ten": "Dự toán chi đầu tư",
+            "chi_tiet": [
+              {
+                "so_hieu": "0091",
+                "ten": "Năm trước",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00911",
+                    "ten": "Tạm ứng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00912",
+                    "ten": "Thực chi",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0092",
+                "ten": "Năm nay",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00921",
+                    "ten": "Tạm ứng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00922",
+                    "ten": "Thực chi",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0093",
+                "ten": "Năm sau",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "00931",
+                    "ten": "Tạm ứng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "00932",
+                    "ten": "Thực chi",
+                    "chi_tiet": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "so_hieu": "010",
+            "ten": "Dự toán chi dự trữ quốc gia",
+            "chi_tiet": [
+              {
+                "so_hieu": "0101",
+                "ten": "Năm trước",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "01011",
+                    "ten": "Tạm ứng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01012",
+                    "ten": "Thực chi",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0102",
+                "ten": "Năm nay",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "01021",
+                    "ten": "Tạm ứng",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01022",
+                    "ten": "Thực chi",
+                    "chi_tiet": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "so_hieu": "011",
+            "ten": "Kinh phí ngân sách cấp bằng tiền",
+            "chi_tiet": [
+              {
+                "so_hieu": "0111",
+                "ten": "Năm trước",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "01111",
+                    "ten": "Kinh phí hoạt động không giao tự chủ",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01112",
+                    "ten": "Kinh phí hoạt động giao tự chủ",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01113",
+                    "ten": "Kinh phí chi đầu tư",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01114",
+                    "ten": "Kinh phí chi dự trữ quốc gia",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0112",
+                "ten": "Năm nay",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "01121",
+                    "ten": "Kinh phí hoạt động không giao tự chủ",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01122",
+                    "ten": "Kinh phí hoạt động giao tự chủ",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01123",
+                    "ten": "Kinh phí chi đầu tư",
+                    "chi_tiet": []
+                  },
+                  {
+                    "so_hieu": "01124",
+                    "ten": "Kinh phí chi dự trữ quốc gia",
+                    "chi_tiet": []
+                  }
+                ]
+              },
+              {
+                "so_hieu": "0113",
+                "ten": "Năm sau",
+                "chi_tiet": [
+                  {
+                    "so_hieu": "01133",
+                    "ten": "Kinh phí chi đầu tư",
+                    "chi_tiet": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "so_hieu": "012",
+            "ten": "Phí được khấu trừ, để lại",
+            "chi_tiet": [
+              {
+                "so_hieu": "0121",
+                "ten": "Năm trước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0122",
+                "ten": "Năm nay",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "013",
+            "ten": "Kinh phí hoạt động nghiệp vụ",
+            "chi_tiet": [
+              {
+                "so_hieu": "0131",
+                "ten": "Năm trước",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0132",
+                "ten": "Năm nay",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "021",
+            "ten": "Tài sản kết cấu hạ tầng giao thông",
+            "chi_tiet": [
+              {
+                "so_hieu": "0211",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng giao thông",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0212",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng giao thông",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "022",
+            "ten": "Tài sản kết cấu hạ tầng thủy lợi",
+            "chi_tiet": [
+              {
+                "so_hieu": "0221",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng thủy lợi",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0222",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng thủy lợi",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "023",
+            "ten": "Tài sản kết cấu hạ tầng cấp nước sạch",
+            "chi_tiet": [
+              {
+                "so_hieu": "0231",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng cấp nước sạch",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0232",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng cấp nước sạch",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "024",
+            "ten": "Tài sản kết cấu hạ tầng chợ",
+            "chi_tiet": [
+              {
+                "so_hieu": "0241",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng chợ",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0242",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng chợ",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "025",
+            "ten": "Tài sản kết cấu hạ tầng cụm công nghiệp",
+            "chi_tiet": [
+              {
+                "so_hieu": "0251",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng cụm công nghiệp",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0252",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng cụm công nghiệp",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "029",
+            "ten": "Tài sản kết cấu hạ tầng khác",
+            "chi_tiet": [
+              {
+                "so_hieu": "0291",
+                "ten": "Nguyên giá tài sản kết cấu hạ tầng khác",
+                "chi_tiet": []
+              },
+              {
+                "so_hieu": "0292",
+                "ten": "Hao mòn lũy kế tài sản kết cấu hạ tầng khác",
+                "chi_tiet": []
+              }
+            ]
+          },
+          {
+            "so_hieu": "031",
+            "ten": "Tài sản cố định đặc thù",
+            "chi_tiet": []
+          }
+        ]
+      }
+    ]
+  }
+}
