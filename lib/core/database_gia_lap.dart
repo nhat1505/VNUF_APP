@@ -149,15 +149,16 @@ class DataBaseGiaLap {
     await prefs.remove('kho_he_thong_tk');
   }
 
-  // Nạp 10 bài tập mẫu môn Nguyên lý kế toán (từ đề "20/10/25 - BÀI TẬP
-  // NLKT 2025") vào Ngân hàng bài tập, đúng 1 lần cho mỗi máy. Dùng ID cố
-  // định 'bt_mau_nlkt_xx' nên nếu người dùng lỡ xoá bớt vài bài, lần mở app
-  // sau vẫn không tự chèn lại (đã bật cờ 'da_nap' rồi) — tôn trọng việc
-  // GV/SV đã chỉnh sửa dữ liệu.
-  static Future<void> _napBaiTapMauNLKTNeuCan() async {
+  // Nạp 1 bộ bài tập mẫu (đọc từ file JSON trong assets/data) vào Ngân hàng
+  // bài tập — dùng CHUNG cho mọi môn có sẵn đề mẫu (NLKT, KTTC1, ...). Chỉ
+  // thêm những bài CHƯA CÓ (so theo id, dạng 'bt_mau_<mon>_xx'), nên nếu
+  // người dùng lỡ xoá bớt vài bài, lần mở app sau vẫn không tự chèn lại —
+  // tôn trọng việc GV/SV đã chỉnh sửa dữ liệu. [nhanLog] chỉ dùng để in log
+  // debug cho dễ phân biệt môn nào vừa nạp.
+  static Future<void> _napBoBaiTapMauNeuCan(
+      String duongDanAsset, String nhanLog) async {
     try {
-      final String response =
-          await rootBundle.loadString('assets/data/BaiTapMauNLKT.json');
+      final String response = await rootBundle.loadString(duongDanAsset);
       final List<Map<String, dynamic>> baiTapMau =
           List<Map<String, dynamic>>.from(json.decode(response));
 
@@ -169,12 +170,21 @@ class DataBaseGiaLap {
         nganHangBaiTap.addAll(baiTapCanThem);
         SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
         await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        // QUAN TRỌNG: đẩy từng bài vào hàng đợi đồng bộ ngay sau khi thêm
+        // local. Nếu không làm bước này, khi main() gọi tiếp
+        // SyncService.keoDuLieuVeMay() (kéo dữ liệu server về và GHI ĐÈ
+        // nganHangBaiTap), các bài tập mẫu này sẽ bị loại bỏ hoàn toàn vì
+        // server chưa từng có các id này và không có sự kiện nào trong
+        // hàng đợi để _gopVoiHangDoi() biết mà giữ lại.
+        for (final bt in baiTapCanThem) {
+          await SyncService.themVaoHangDoi('INSERT_BAI_TAP', bt);
+        }
         TrangThaiUngDung.baiTapPhienBanNotifier.value++;
       }
       debugPrint(
-          'NẠP BÀI TẬP MẪU NLKT THÀNH CÔNG: ${baiTapCanThem.length} bài mới');
+          'NẠP BÀI TẬP MẪU $nhanLog THÀNH CÔNG: ${baiTapCanThem.length} bài mới');
     } catch (e) {
-      debugPrint('LỖI NẠP BÀI TẬP MẪU NLKT: $e');
+      debugPrint('LỖI NẠP BÀI TẬP MẪU $nhanLog: $e');
     }
   }
 
@@ -232,6 +242,10 @@ class DataBaseGiaLap {
         heThongTaiKhoan = List<Map<String, dynamic>>.from(
             json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
         await _ghiHop(_tenHopHeThongTK, heThongTaiKhoan);
+        // Đẩy danh mục mặc định (TT99) lên Supabase ngay lần nạp đầu tiên,
+        // để hệ thống tài khoản có sẵn trên server chứ không chỉ nằm local.
+        await SyncService.themVaoHangDoi(
+            'UPDATE_HTTK', {'thongTu': '99', 'duLieuJson': heThongTaiKhoan});
       } catch (e) {
         heThongTaiKhoan = [];
       }
@@ -244,6 +258,8 @@ class DataBaseGiaLap {
         heThongTaiKhoanTT24 = List<Map<String, dynamic>>.from(
             json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
         await _ghiHop(_tenHopHeThongTKTT24, heThongTaiKhoanTT24);
+        await SyncService.themVaoHangDoi('UPDATE_HTTK',
+            {'thongTu': '24', 'duLieuJson': heThongTaiKhoanTT24});
         debugPrint('NẠP TT24 THÀNH CÔNG: ${heThongTaiKhoanTT24.length} nhóm');
       } catch (e) {
         debugPrint('LỖI NẠP TT24: $e');
@@ -258,6 +274,8 @@ class DataBaseGiaLap {
         heThongTaiKhoanTT133 = List<Map<String, dynamic>>.from(
             json.decode(response)['danh_muc_tai_khoan']['danh_sach_tai_khoan']);
         await _ghiHop(_tenHopHeThongTKTT133, heThongTaiKhoanTT133);
+        await SyncService.themVaoHangDoi('UPDATE_HTTK',
+            {'thongTu': '133', 'duLieuJson': heThongTaiKhoanTT133});
         debugPrint('NẠP TT133 THÀNH CÔNG: ${heThongTaiKhoanTT133.length} nhóm');
       } catch (e) {
         debugPrint('LỖI NẠP TT133: $e');
@@ -265,10 +283,11 @@ class DataBaseGiaLap {
       }
     }
 
-    // Nạp bộ bài tập mẫu môn Nguyên lý kế toán (20/10/2025), CHỈ MỘT LẦN
-    // DUY NHẤT cho mỗi máy — dùng cờ SharedPreferences để không chèn lại
-    // mỗi lần mở app, và không đụng tới các bài tập GV đã tự đăng.
-    await _napBaiTapMauNLKTNeuCan();
+    // Nạp các bộ bài tập mẫu có sẵn theo môn — chỉ thêm bài CHƯA CÓ (so
+    // theo id), không đụng tới các bài GV đã tự đăng. Muốn bổ sung đề mẫu
+    // cho môn khác, chỉ cần thêm 1 dòng gọi tương tự ở đây.
+    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauNLKT.json', 'NLKT');
+    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauKTTC1.json', 'KTTC1');
 
     // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
     // theo box Hive vì đây là text tĩnh, không lưu Hive).

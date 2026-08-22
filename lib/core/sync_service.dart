@@ -172,8 +172,13 @@ class SyncService {
                   .delete()
                   .match({'id': data['id']});
             } else if (action == 'UPDATE_HTTK') {
+              // Mỗi thông tư (99/24/133) lưu ở 1 dòng riêng ('httk_99',
+              // 'httk_24', 'httk_133') — KHÔNG dùng chung 1 id 'httk_chinh'
+              // như trước đây, vì như vậy hệ thống nạp sau sẽ ghi đè mất hệ
+              // thống nạp trước trên Supabase.
+              final thongTu = data['thongTu']?.toString() ?? '99';
               await client.from('he_thong_tai_khoan').upsert(
-                  {'id': 'httk_chinh', 'duLieuJson': data['duLieuJson']});
+                  {'id': 'httk_$thongTu', 'duLieuJson': data['duLieuJson']});
             }
             dsThanhCong.add(key);
           } catch (e) {
@@ -287,14 +292,26 @@ class SyncService {
           moiNhatLenDau: false);
 
       try {
+        // Đọc cả 3 dòng (httk_99, httk_24, httk_133) trong 1 lượt, mỗi dòng
+        // gán về đúng danh sách tương ứng theo thông tư.
         final resHTTK = await client
             .from('he_thong_tai_khoan')
             .select('*')
-            .eq('id', 'httk_chinh')
-            .maybeSingle();
-        if (resHTTK != null && resHTTK['duLieuJson'] != null) {
-          DataBaseGiaLap.heThongTaiKhoan =
-              List<Map<String, dynamic>>.from(resHTTK['duLieuJson']);
+            .inFilter('id', ['httk_99', 'httk_24', 'httk_133']);
+        for (final row in List<Map<String, dynamic>>.from(resHTTK)) {
+          if (row['duLieuJson'] == null) continue;
+          final ds = List<Map<String, dynamic>>.from(row['duLieuJson']);
+          switch (row['id']) {
+            case 'httk_99':
+              DataBaseGiaLap.heThongTaiKhoan = ds;
+              break;
+            case 'httk_24':
+              DataBaseGiaLap.heThongTaiKhoanTT24 = ds;
+              break;
+            case 'httk_133':
+              DataBaseGiaLap.heThongTaiKhoanTT133 = ds;
+              break;
+          }
         }
       } catch (e) {
         debugPrint('Bảng HTTK lỗi.');
