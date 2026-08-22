@@ -13,7 +13,8 @@ import 'bong_bong_chat.dart';
 
 const int _soTinNhanGuiAiToiDa = 20;
 
-Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
+Future<void> moKhungChat(BuildContext context,
+    {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh}) async {
   final prefs = await SharedPreferences.getInstance();
   final String maSVHienTai = prefs.getString('ma_sv_dang_nhap') ?? 'khach';
   final String keyLuuTru = 'chat_history_ai_$maSVHienTai';
@@ -75,6 +76,7 @@ Future<void> moKhungChat(BuildContext context, {String? cauHoiGoiY}) async {
       maSV: maSVHienTai,
       danhSachTinNhanBanDau: danhSachTinNhan,
       cauHoiGoiY: cauHoiGoiY,
+      thongTuMacDinh: thongTuMacDinh,
     ),
   );
 }
@@ -84,12 +86,14 @@ class _KhungChatModal extends StatefulWidget {
   final String maSV;
   final List<Map<String, dynamic>> danhSachTinNhanBanDau;
   final String? cauHoiGoiY;
+  final ThongTuTaiKhoan? thongTuMacDinh;
 
   const _KhungChatModal({
     required this.keyLuuTru,
     required this.maSV,
     required this.danhSachTinNhanBanDau,
     this.cauHoiGoiY,
+    this.thongTuMacDinh,
   });
 
   @override
@@ -111,10 +115,12 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // SharedPreferences/lịch sử chat) - đúng yêu cầu "thoát chat thì auto bật".
   bool _cheDoHuongDan = true;
   // Thông tư dùng làm căn cứ giải/hướng dẫn trong khung chat này. Mặc định
-  // TT99 (giữ hành vi cũ). Cũng LUÔN reset về tt99 mỗi khi mở lại khung chat
-  // (field trong State, không lưu lịch sử) - tương tự _cheDoHuongDan, vì mỗi
-  // phiên chat sinh viên nên chủ động chọn lại thông tư đang cần.
-  ThongTuTaiKhoan _thongTuChat = ThongTuTaiKhoan.tt99;
+  // TT99 (giữ hành vi cũ), TRỪ KHI nơi gọi mở khung chat (ví dụ từ 1 bài tập
+  // cụ thể) đã chỉ định sẵn qua widget.thongTuMacDinh (ví dụ mở từ bài tập
+  // môn KT HCSN thì tự động chọn sẵn TT24). Field trong State, không lưu
+  // lịch sử - mỗi phiên chat mới đều tính lại từ đầu theo ngữ cảnh mở.
+  late ThongTuTaiKhoan _thongTuChat =
+      widget.thongTuMacDinh ?? ThongTuTaiKhoan.tt99;
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 

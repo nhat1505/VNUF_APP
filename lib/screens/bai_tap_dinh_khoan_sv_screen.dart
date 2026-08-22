@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
+import '../core/tai_khoan_model.dart' show ThongTuTaiKhoan;
 import '../widgets/khung_chat_modal.dart';
 import '../widgets/bong_bong_chat.dart';
 
@@ -261,22 +262,39 @@ class _BaiTapDinhKhoanSVScreenState extends State<BaiTapDinhKhoanSVScreen>
                                                         fontSize: 12,
                                                         color: Colors.grey)),
                                                 ElevatedButton.icon(
-                                                    onPressed: () =>
-                                                        moKhungChat(context,
-                                                            cauHoiGoiY:
-                                                                bt['noiDung']),
+                                                    onPressed: () => moKhungChat(
+                                                        context,
+                                                        cauHoiGoiY:
+                                                            bt['noiDung'],
+                                                        // Bài tập môn Kế
+                                                        // toán HCSN thì
+                                                        // tự động mở
+                                                        // khung chat với
+                                                        // Thông tư 24
+                                                        // (kéo theo bài
+                                                        // giảng KT HCSN
+                                                        // làm căn cứ bắt
+                                                        // buộc, xem
+                                                        // _xayDungSystemPrompt).
+                                                        // Các môn khác
+                                                        // vẫn giữ mặc
+                                                        // định TT99.
+                                                        thongTuMacDinh: bt['monHoc'] ==
+                                                                'Kế toán hành chính sự nghiệp'
+                                                            ? ThongTuTaiKhoan
+                                                                .tt24
+                                                            : null),
                                                     icon: const Icon(
                                                         Icons.lightbulb_outline,
                                                         size: 16,
                                                         color: Colors.white),
                                                     label: const Text(
                                                         'Hỏi Trợ lý AI',
-                                                        style:
-                                                            TextStyle(
-                                                                color: Colors
-                                                                    .white)),
-                                                    style: ElevatedButton
-                                                        .styleFrom(
+                                                        style: TextStyle(
+                                                            color:
+                                                                Colors.white)),
+                                                    style:
+                                                        ElevatedButton.styleFrom(
                                                             backgroundColor:
                                                                 Colors.orange))
                                               ])
