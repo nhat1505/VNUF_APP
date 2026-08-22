@@ -1,0 +1,163 @@
+[
+  {
+    "tieuDe": "Bài tập 1 (Chương 1) - Góp vốn chủ sở hữu (Công ty An Phát)",
+    "noiDung": "Công ty TNHH Sản xuất nội thất An Phát được thành lập tháng 01/N, chuyên sản xuất bàn ghế gỗ văn phòng. Theo điều lệ công ty, vốn góp cam kết của các thành viên là 5.000.000.000 đồng.\n\nTrong tháng 01/N, phát sinh các nghiệp vụ sau:\n1. Thành viên A góp vốn bằng chuyển khoản vào tài khoản ngân hàng của công ty: 2.000.000.000 đồng.\n2. Thành viên B góp vốn bằng một xe tải phục vụ vận chuyển hàng hóa, được hội đồng thành viên thống nhất định giá: 850.000.000 đồng.\n3. Thành viên C góp vốn bằng nguyên vật liệu gỗ nhập kho, giá trị được chấp thuận: 600.000.000 đồng.\n4. Thành viên D góp vốn bằng tiền mặt: 550.000.000 đồng.\n5. Cuối năm N, công ty xác định lợi nhuận sau thuế chưa phân phối là 1.200.000.000 đồng. Theo quyết định của hội đồng thành viên, công ty bổ sung vốn đầu tư của chủ sở hữu từ lợi nhuận sau thuế chưa phân phối: 700.000.000 đồng.\n\nYêu cầu: Định khoản các nghiệp vụ kinh tế phát sinh.",
+    "id": "bt_mau_kttc2_01",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 2 (Chương 1) - Phân loại khoản mục BCTC (Hòa Phát Xanh)",
+    "noiDung": "Công ty TNHH Thương mại Hòa Phát Xanh là doanh nghiệp nhỏ kinh doanh vật tư nông nghiệp. Ngày 31/12/N, kế toán đã khóa sổ và có số dư một số tài khoản như sau (đơn vị: đồng):\n\nTK 111 - Tiền mặt: Dư Nợ 120.000.000\nTK 112 - Tiền gửi ngân hàng: Dư Nợ 380.000.000\nTK 131-A - Phải thu khách hàng: Dư Nợ 260.000.000\nTK 131-B - Khách hàng trả trước: Dư Có 45.000.000\nTK 331-X - Phải trả người bán: Dư Có 310.000.000\nTK 331-Y - Trả trước cho người bán: Dư Nợ 70.000.000\nTK 156 - Hàng hóa: Dư Nợ 520.000.000\nTK 242 - Chi phí trả trước dài hạn: Dư Nợ 96.000.000\nTK 211 - Nguyên giá TSCĐ hữu hình: Dư Nợ 1.200.000.000\nTK 214 - Hao mòn TSCĐ: Dư Có 360.000.000\nTK 341 - Vay dài hạn ngân hàng: Dư Có 500.000.000\nTK 333 - Thuế và các khoản phải nộp NN: Dư Có 65.000.000\nTK 334 - Phải trả người lao động: Dư Có 85.000.000\nTK 411 - Vốn đầu tư của chủ sở hữu: Dư Có 1.000.000.000\nTK 421 - Lợi nhuận sau thuế chưa phân phối: Dư Có 281.000.000\n\nYêu cầu:\n1. Phân loại các khoản mục vào Tài sản, Nợ phải trả, Vốn chủ sở hữu.\n2. Lập bảng rút gọn Báo cáo tình hình tài chính tại ngày 31/12/N.",
+    "id": "bt_mau_kttc2_02",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3 (Chương 1) - Xác định kết quả kinh doanh (An Minh Food)",
+    "noiDung": "Công ty Cổ phần An Minh Food chuyên sản xuất và phân phối thực phẩm đóng gói. Năm N, kế toán tổng hợp được số liệu sau (đơn vị: đồng):\n\nDoanh thu bán hàng và cung cấp dịch vụ: 3.600.000.000\nChiết khấu thương mại: 80.000.000\nHàng bán bị trả lại: 45.000.000\nGiảm giá hàng bán: 25.000.000\nGiá vốn hàng bán: 2.280.000.000\nDoanh thu hoạt động tài chính: 36.000.000\nChi phí tài chính: 64.000.000 (trong đó chi phí lãi vay: 52.000.000)\nChi phí bán hàng: 310.000.000\nChi phí quản lý doanh nghiệp: 420.000.000\nThu nhập khác: 95.000.000\nChi phí khác: 38.000.000\nThuế suất thuế TNDN: 20%\n\nGiả định: doanh nghiệp không phát sinh chi phí thuế TNDN hoãn lại; lợi nhuận kế toán trước thuế bằng thu nhập tính thuế.\n\nYêu cầu:\n1. Xác định doanh thu thuần về bán hàng và cung cấp dịch vụ.\n2. Xác định lợi nhuận gộp.\n3. Xác định lợi nhuận thuần từ hoạt động kinh doanh.\n4. Xác định lợi nhuận khác.\n5. Xác định tổng lợi nhuận kế toán trước thuế.\n6. Xác định chi phí thuế TNDN hiện hành.\n7. Xác định lợi nhuận sau thuế TNDN.",
+    "id": "bt_mau_kttc2_03",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4 (Chương 1) - Định khoản vốn cổ đông (Công ty ABC)",
+    "noiDung": "Tại Công ty cổ phần ABC trong tháng 1/N có các nghiệp vụ sau:\n1. Cổ đông A góp bằng tiền gửi ngân hàng 6 tỷ đồng.\n2. Cổ đông B góp một TSCĐ có giá trị được các bên thống nhất là 3 tỷ đồng.\n3. Cổ đông C góp hàng hóa trị giá 2 tỷ đồng.\n4. Cổ đông D góp vốn bằng một quyền sử dụng đất trị giá 1 tỷ đồng.\n5. Công ty nhận thêm 1 tỷ đồng vốn góp bằng chuyển khoản.\n6. Công ty hoàn trả cho một cổ đông 500 triệu đồng do cổ đông không tiếp tục góp vốn bằng tiền gửi ngân hàng.\n7. Công ty được bổ sung vốn đầu tư của CSH từ lợi nhuận được chia 300 triệu đồng.\n\nYêu cầu: Định khoản các nghiệp vụ.",
+    "id": "bt_mau_kttc2_04",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 5 (Chương 1) - Phân phối lợi nhuận (Công ty A)",
+    "noiDung": "Công ty A có lợi nhuận sau thuế chưa phân phối năm N là 5 tỷ đồng.\n1. Quyết định phân phối lợi nhuận: Trích quỹ đầu tư phát triển 800 triệu đồng; Trích quỹ khen thưởng, phúc lợi 500 triệu đồng.\n2. Quyết định chia cổ tức 2 tỷ đồng.\n3. Thanh toán cổ tức còn lại bằng chuyển khoản.\n4. Sử dụng quỹ khen thưởng, phúc lợi để chi 200 triệu đồng bằng tiền gửi ngân hàng.\n5. Xác định lợi nhuận chưa phân phối cuối kỳ.\n\nYêu cầu: Định khoản các nghiệp vụ trên và xác định lợi nhuận chưa phân phối cuối kỳ.",
+    "id": "bt_mau_kttc2_05",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 6 (Chương 1) - Cổ phiếu quỹ và tăng vốn (Công ty MB)",
+    "noiDung": "Công ty cổ phần MB tính thuế GTGT theo phương pháp khấu trừ, có tình hình tài chính trong kỳ kinh doanh tháng 12/N như sau:\n\nSố dư đầu tháng:\nTK 419: 340.000.000 đồng (20.000 cổ phiếu)\nTK 421: 1.700.000.000 đồng (dư có)\nTK 414: 280.000.000 đồng\nTK 4111: 10.000.000.000 đồng (1.000.000 cổ phiếu phổ thông mệnh giá 10.000 đồng/cổ phiếu)\nTK 4112: 80.000.000 đồng\nTK 418: 80.000.000 đồng\n\nNghiệp vụ kinh tế phát sinh trong tháng:\n1. Công ty mua cổ phiếu quỹ số lượng 80.000 cổ phiếu, giá mua thực tế 18.000 đồng/cp. Chi phí trả công ty chứng khoán bằng 0,3% tổng trị giá chứng khoán giao dịch, tất cả đã thanh toán bằng TGNH.\n2. Công ty tái phát hành cổ phiếu quỹ chia lãi cho cổ đông theo cơ chế: cứ cổ đông sở hữu 20 cổ phiếu thì được chia 1 cổ phiếu theo giá phát hành là 17.000 đồng/cp. Công ty cần phát hành 50.000 cổ phiếu quỹ.\n3. Theo quyết định của Đại hội đồng cổ đông, trích lập Quỹ đầu tư phát triển từ LN 200.000.000 đồng.\n4. Công ty phát hành thêm cổ phiếu để tăng vốn với số lượng 2.000.000 cổ phiếu phổ thông, mệnh giá 10.000 đồng/cp. Giá phát hành 17.000 đồng/cp. Chi phí phát hành tính bằng 0,3% tổng giá trị chứng khoán giao dịch. Tất cả đã thanh toán bằng TGNH.\n5. Sử dụng quỹ đầu tư phát triển để mua sắm TSCĐ HH sử dụng ở bộ phận bán hàng, giá mua chưa thuế là 150.000.000 đồng, thuế GTGT 10%. Tiền hàng chưa thanh toán, TSCĐ đã được đưa vào sử dụng.\n6. Tái phát hành 10.000 cổ phiếu quỹ với giá 19.000 đồng/cp, chi phí trả công ty chứng khoán là 0,3% trên tổng trị giá chứng khoán giao dịch. Tất cả đã thanh toán bằng TGNH.\n\nYêu cầu: Định khoản các nghiệp vụ kinh tế phát sinh.",
+    "id": "bt_mau_kttc2_06",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 2.1 (Chương 2) - Dự phòng chứng khoán kinh doanh (Thịnh Phát)",
+    "noiDung": "Tình hình giao dịch chứng khoán kinh doanh tại Công ty Cổ phần Thịnh Phát. Ngày 01/01/N, số dư các tài khoản TK 121 và TK 2291 bằng 0.\n\n1. Ngày 15/03/N: Mua 30.000 cổ phiếu công ty K nhằm mục đích kinh doanh lướt sóng. Giá mua thực tế là 15.000 đồng/cổ phiếu, chi phí môi giới mua chứng khoán phát sinh 50.000.000 đồng. Toàn bộ tiền mua và phí môi giới đã thanh toán bằng chuyển khoản.\n2. Ngày 25/04/N: Mua tiếp 8.000 trái phiếu doanh nghiệp Q kỳ hạn 3 năm, mệnh giá 100.000 đồng/tp với giá mua thực tế là 105.000 đồng/tp. Chi phí giao dịch phát sinh là 12.000.000 đồng. Toàn bộ thanh toán bằng TGNH.\n3. Ngày 31/12/N (thời điểm lập BCTC): Giá thị trường của cổ phiếu K là 13.500 đồng/cổ phiếu, giá thị trường của trái phiếu Q là 115.000 đồng/trái phiếu. Kế toán tiến hành trích lập dự phòng giảm giá chứng khoán kinh doanh theo đúng chuẩn mực.\n4. Trong năm N+1: Ngày 03/05/N+1, bán bớt 15.000 cổ phiếu K với giá bán thực tế là 14.500 đồng/cp. Chi phí bán phát sinh 15.000.000 đồng. Toàn bộ giao dịch thu bằng TGNH.\n5. Ngày 31/12/N+1: Giá thị trường của cổ phiếu K còn lại là 12.000 đồng/cp. Kế toán lập dự phòng giảm giá chứng khoán cuối năm N+1.\n\nYêu cầu: Định khoản toàn bộ các nghiệp vụ kinh tế và xác định giá trị hoàn nhập hoặc trích thêm dự phòng vào ngày 31/12/N và 31/12/N+1.",
+    "id": "bt_mau_kttc2_07",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 2.2 (Chương 2) - Dự phòng giảm giá hàng tồn kho (An Đô)",
+    "noiDung": "Công ty Thương mại An Đô có tài liệu về số lượng và đơn giá gốc hàng tồn kho thời điểm ngày 31/12/N như sau:\n\nHàng hóa A: Số lượng 500kg, đơn giá gốc 250.000đ/kg, giá bán ước tính 240.000đ/kg, phí bán ước tính 15.000đ/kg.\nHàng hóa B: Số lượng 800kg, đơn giá gốc 180.000đ/kg, giá bán ước tính 195.000đ/kg, phí bán ước tính 10.000đ/kg.\nHàng hóa C: Số lượng 400kg, đơn giá gốc 400.000đ/kg, giá bán ước tính 390.000đ/kg, phí bán ước tính 25.000đ/kg.\n\nBiết rằng: Số dư đầu kỳ của tài khoản 2294 là 0 đồng. Hàng tồn kho của công ty được lưu giữ phục vụ hoạt động bán thương mại trực tiếp ra ngoài.\n\nYêu cầu:\n1. Xác định tổng giá trị gốc của HTK tại ngày 31/12/N.\n2. Xác định quy mô trích lập dự phòng giảm giá hàng tồn kho cần lập và thực hiện bút toán định khoản kế toán.",
+    "id": "bt_mau_kttc2_08",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 2.3 (Chương 2) - Doanh thu bán hàng và hàng bán trả lại (DN X)",
+    "noiDung": "Doanh nghiệp thương mại X hạch toán hàng tồn kho theo phương pháp kê khai thường xuyên, tính thuế GTGT theo phương pháp khấu trừ. Có tài liệu sau:\n\n1. Xuất kho hàng hóa bán trực tiếp cho doanh nghiệp A: Số lượng 100 sản phẩm, đơn giá bán chưa thuế là 500.000 đồng/sản phẩm, thuế suất thuế GTGT 10%. Khách hàng A đã thanh toán bằng chuyển khoản. Giá vốn là 400.000 đồng/sản phẩm.\n2. Xuất kho hàng hóa gửi đi bán cho doanh nghiệp B: Số lượng 200 sản phẩm, đơn giá bán chưa thuế là 500.000 đồng/sản phẩm, thuế suất thuế GTGT 10%. Hàng đang trên đường vận chuyển. Theo hợp đồng, quyền kiểm soát sẽ được chuyển giao khi giao hàng đến kho của doanh nghiệp B và được B đồng ý thanh toán. Giá vốn là 400.000 đồng/sản phẩm.\n3. Giao hàng tới kho của doanh nghiệp B, khi kiểm nhận, B chỉ đồng ý mua 80% số hàng, 20% còn lại bị từ chối mua do hàng sai quy cách theo hợp đồng. Doanh nghiệp X đã chuyển số hàng này về nhập kho của mình.\n4. Doanh nghiệp A đề nghị trả lại 5 sản phẩm thuộc lô hàng ở NV 1 do hàng kém chất lượng. Doanh nghiệp X đồng ý, nhận hàng về nhập kho và đã chi tiền mặt trả lại cho doanh nghiệp A.\n\nYêu cầu: Định khoản các nghiệp vụ kinh tế trên.",
+    "id": "bt_mau_kttc2_09",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3.1 (Chương 3) - Đầu tư tài chính (Phú Thái)",
+    "noiDung": "Công ty Cổ phần Phú Thái áp dụng phương pháp KKTX hàng tồn kho, tính thuế GTGT khấu trừ.\n\nSố dư đầu tháng 12/N của các tài khoản:\n- TK 1211 (Cổ phiếu X): 400.000.000 đồng (tương ứng 20.000 cổ phiếu).\n- TK 2291 (Dự phòng giảm giá CKKD): 50.000.000 đồng.\n- TK 221 (Đầu tư công ty con YZ): 5.000.000.000 đồng.\n\nCác nghiệp vụ kinh tế phát sinh trong kỳ:\n1. Thực hiện chuyển nhượng một phần vốn góp tại công ty con YZ với giá gốc ban đầu là 2.000.000.000 đồng. Giá chuyển nhượng thực tế thu về bằng TGNH là 2.300.000.000 đồng. Sau khi nhượng bán, tỷ lệ quyền biểu quyết còn lại của Phú Thái tại YZ giảm từ 60% xuống còn 35% (đủ quyền ảnh hưởng đáng kể). Kế toán tiến hành kết chuyển số dư đầu tư phù hợp.\n2. Cuối năm, kế toán xem xét dự phòng giảm giá chứng khoán ngắn hạn. Biết giá đóng cửa của cổ phiếu X tại ngày 31/12/N là 18.500 đồng/cổ phiếu.\n\nYêu cầu: Tính toán và lập bút toán hạch toán kế toán toàn bộ các nghiệp vụ kinh tế trên.",
+    "id": "bt_mau_kttc2_10",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3.2 (Chương 3) - Chứng khoán kinh doanh (An Bình)",
+    "noiDung": "Công ty Cổ phần An Bình phát sinh các nghiệp vụ liên quan đến chứng khoán trong năm tài chính:\n\n1. Ngày 15/03/N: Mua 30.000 cổ phiếu của công ty S trên thị trường niêm yết làm chứng khoán kinh doanh. Giá mua thực tế khớp lệnh là 15.000 đồng/cp. Chi phí môi giới mua chứng khoán thanh toán bằng TGNH tương đương 0,25% trên tổng giá trị giao dịch gốc. Toàn bộ tiền hàng đã thanh toán xong bằng TGNH.\n2. Ngày 20/09/N: Công ty S thông báo chia cổ tức bằng tiền mặt với mức 1.500 đồng/cổ phiếu. Số tiền cổ tức đã nhận đủ bằng tiền gửi ngân hàng.\n3. Ngày 31/12/N: Giá thị trường của cổ phiếu S là 13.000 đồng/cổ phiếu. Kế toán lập dự phòng giảm giá chứng khoán kinh doanh.\n4. Ngày 15/04/N+1: Do cần tiền mặt xoay vòng vốn, An Bình bán toàn bộ 30.000 cổ phiếu S với giá bán thực tế khớp lệnh là 14.500 đồng/cổ phiếu. Chi phí bán chứng khoán trả công ty chứng khoán là 0,2% giá trị bán, thanh toán chuyển khoản.\n\nYêu cầu: Tính toán thặng dư lỗ/lãi và lập định khoản kế toán các nghiệp vụ trên.",
+    "id": "bt_mau_kttc2_11",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3.3 (Chương 3) - Đầu tư vào công ty liên kết (Tây Nguyên)",
+    "noiDung": "Doanh nghiệp Cổ phần Tây Nguyên có tài liệu về nghiệp vụ đầu tư vốn:\n\n1. Ngày 01/03/N: Góp vốn thành lập công ty liên kết H với tỷ lệ nắm giữ quyền biểu quyết là 30%. Doanh nghiệp chuyển khoản góp vốn bằng cách mua 300.000 cổ phần của công ty H với giá trị nộp tiền bằng mệnh giá 10.000 đồng/cổ phần.\n2. Ngày 15/06/N: Tiến hành góp vốn bổ sung vào công ty liên kết H bằng một máy móc thiết bị sản xuất. Máy móc thiết bị này có nguyên giá trên sổ kế toán là 500.000.000 đồng, giá trị hao mòn lũy kế đã trích là 150.000.000 đồng. Hội đồng liên doanh các bên thống nhất đánh giá giá trị hiện còn của tài sản góp vốn là 380.000.000 đồng.\n3. Ngày 31/12/N: Công ty liên kết H thông báo đạt lợi nhuận và chia cổ tức bằng tiền mặt cho Tây Nguyên tương ứng với cổ phần nắm giữ là 2.000 đồng/cổ phần. Số cổ tức đã được ghi nhận tăng phải thu.\n\nYêu cầu: Định khoản chi tiết các nghiệp vụ kinh tế trên, xác định thặng dư/thặng tiến do đánh giá lại tài sản đưa đi góp vốn.",
+    "id": "bt_mau_kttc2_12",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3.4 (Chương 3) - Bất động sản đầu tư cho thuê (Trường Giang)",
+    "noiDung": "Công ty Địa ốc Trường Giang trong năm tài chính N thực hiện các giao dịch sau:\n\n1. Ngày 01/01/N: Mua một tòa nhà văn phòng hoàn thành bàn giao dùng cho thuê hoạt động dài hạn. Giá mua tòa nhà chưa có thuế GTGT là 8.000.000.000 đồng, thuế GTGT 10%. Chi phí môi giới mua bất động sản chi bằng tiền mặt là 60.000.000 đồng. Toàn bộ tiền mua nhà đã thanh toán bằng tiền gửi ngân hàng.\n2. Định kỳ hàng tháng, Trường Giang nhận tiền thuê văn phòng của khách hàng trả tiền trước cho cả năm tài chính là 480.000.000 đồng chưa thuế GTGT, thuế GTGT 10%, thu bằng TGNH. Kế toán ghi nhận vào doanh thu chờ phân bổ và phân bổ dần hàng tháng.\n3. Định kỳ trích khấu hao tòa nhà văn phòng cho thuê hoạt động, biết thời hạn dự kiến trích khấu hao là 20 năm, áp dụng phương pháp khấu hao đường thẳng.\n\nYêu cầu: Tính toán và thực hiện định khoản kế toán các nghiệp vụ trên trong tháng 01/N.",
+    "id": "bt_mau_kttc2_13",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 3.5 (Chương 3) - Thuê tài chính TSCĐ (Tân Phong)",
+    "noiDung": "Công ty Cổ phần Tân Phong ký hợp đồng thuê tài chính một thiết bị sản xuất vào ngày 02/01/N:\n- Thời hạn thuê tài chính: 5 năm, tiền thuê trả vào cuối mỗi năm cố định là 60.000.000 đồng.\n- Giá trị hợp lý của tài sản thuê tại ngày bàn giao là 240.000.000 đồng.\n- Giá trị hiện tại của khoản thanh toán tiền thuê tối thiểu được xác định là 230.000.000 đồng.\n- Lãi suất ngầm định trong hợp đồng thuê là 10%/năm tính trên dư nợ gốc còn lại đầu mỗi năm.\n- Thuế GTGT bên cho thuê đã nộp khi mua tài sản là 25.000.000 đồng được phân bổ đều trả hàng năm cùng tiền thuê là 5.000.000 đồng/năm.\n- Chi phí trực tiếp ban đầu liên quan đến giao dịch đàm phán thuê tài chính Tân Phong đã thanh toán bằng tiền mặt là 5.000.000 đồng.\n\nYêu cầu:\n1. Xác định nguyên giá của TSCĐ thuê tài chính ghi nhận ban đầu.\n2. Lập bảng phân bổ tiền thuê, tách biệt nợ gốc (TK 3412) và chi phí lãi thuê (TK 635) phải trả cho năm đầu tiên.\n3. Định khoản các nghiệp vụ nhận bàn giao tài sản, chi phí ban đầu, và nghiệp vụ thanh toán tiền thuê cuối năm thứ nhất.",
+    "id": "bt_mau_kttc2_14",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4.1 (Chương 4 - TT133) - Tập hợp chi phí, tính giá thành (Hồng Hà)",
+    "noiDung": "Tại Công ty Sản xuất Hồng Hà áp dụng chế độ kế toán theo Thông tư 133/2016/TT-BTC, hạch toán HTK theo KKTX, tính thuế GTGT khấu trừ, trong tháng 03/N có tình hình phát sinh:\n\n1. Xuất kho nguyên vật liệu trực tiếp phục vụ sản xuất sản phẩm trị giá 350.000.000 đồng.\n2. Tính tiền lương và các khoản phụ cấp phải trả cho các bộ phận:\n - Công nhân trực tiếp đứng máy sản xuất: 150.000.000 đồng.\n - Nhân viên quản lý phân xưởng sản xuất: 30.000.000 đồng.\n - Nhân viên bộ phận bán hàng: 20.000.000 đồng.\n - Nhân viên bộ phận quản lý doanh nghiệp: 50.000.000 đồng.\n3. Trích các khoản bảo hiểm (BHXH, BHYT, BHTN) và Kinh phí công đoàn tính vào chi phí doanh nghiệp chịu theo đúng tỷ lệ quy định đối với toàn bộ các bộ phận nêu trên.\n4. Khấu hao tài sản cố định hữu hình phải trích trong tháng:\n - Khấu hao máy móc phục vụ sản xuất ở phân xưởng: 20.000.000 đồng.\n - Khấu hao dùng ở bộ phận văn phòng bán hàng và quản lý: 15.000.000 đồng.\n5. Hoạt động sản xuất hoàn thành bàn giao nhập kho 4.000 sản phẩm X. Chi phí sản xuất sản phẩm dở dang đầu kỳ là 15.000.000 đồng, dở dang cuối kỳ ước tính là 22.000.000 đồng.\n\nYêu cầu:\n1. Thực hiện định khoản kế toán các nghiệp vụ trên, chú ý hạch toán tập hợp chi phí sản xuất trực tiếp vào TK 154 theo đúng quy định của Thông tư 133 (không dùng TK 621, 622, 627).\n2. Tính toán tổng giá thành và giá thành đơn vị sản phẩm X hoàn thành trong tháng.",
+    "id": "bt_mau_kttc2_15",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4.2 (Chương 4 - TT133) - Công cụ dụng cụ phân bổ nhiều kỳ (Đông Á)",
+    "noiDung": "Tại Công ty Sản xuất Đông Á áp dụng Thông tư 133, tính thuế GTGT khấu trừ:\n\n1. Ngày 05/03/N: Xuất kho công cụ dụng cụ (CCDC) loại phân bổ 3 kỳ để sử dụng trực tiếp tại phân xưởng sản xuất, tổng trị giá thực tế xuất kho là 45.000.000 đồng. Tiến hành phân bổ kỳ đầu tiên kể từ tháng này.\n2. Ngày 18/03/N: Bộ phận văn phòng quản lý doanh nghiệp báo hỏng một số CCDC thuộc loại phân bổ 2 lần (xuất dùng từ tháng trước), giá gốc xuất kho ban đầu của lô CCDC này là 12.000.000 đồng. Giá trị phế liệu thu hồi bán thu trực tiếp bằng tiền mặt là 600.000 đồng. Kế toán tiến hành phân bổ giá trị còn lại vào chi phí kinh doanh.\n3. Chi phí dịch vụ mua ngoài (điện, nước, điện thoại) thanh toán bằng tiền gửi ngân hàng phục vụ trực tiếp cho hoạt động phân xưởng sản xuất là 15.000.000 đồng chưa thuế GTGT, thuế GTGT 10%.\n\nYêu cầu: Thực hiện các bút toán định khoản kế toán các nghiệp vụ trên theo Thông tư 133.",
+    "id": "bt_mau_kttc2_16",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4.3 (Chương 4 - TT133) - Bán hàng qua đại lý (Hòa Bình)",
+    "noiDung": "Tại Doanh nghiệp Sản xuất Hòa Bình áp dụng Thông tư 133, tính thuế GTGT khấu trừ:\n\n1. Xuất kho thành phẩm gửi đi bán cho Đại lý K: số lượng 1.000 sản phẩm, đơn giá xuất kho gốc là 120.000 đồng/sản phẩm. Giá bán ký gửi đại lý chưa thuế GTGT là 200.000 đồng/sản phẩm, thuế GTGT 10%, hoa hồng đại lý hưởng là 5% trên giá bán chưa thuế.\n2. Đại lý K thông báo đã tiêu thụ được 80% số lượng hàng gửi bán, đã chuyển khoản thanh toán đủ tiền hàng sau khi khấu trừ tiền hoa hồng đại lý được hưởng theo hợp đồng.\n3. Bán trực tiếp 500 sản phẩm cho khách hàng H, giá bán chưa thuế GTGT là 190.000 đồng/sp, thuế GTGT 10%. Khách hàng H thanh toán chuyển khoản ngay tại thời điểm giao nhận và được hưởng chiết khấu thanh toán 2% trên tổng giá trị thanh toán của đơn hàng.\n\nYêu cầu: Tính toán và thực hiện định khoản kế toán các nghiệp vụ kinh tế trên.",
+    "id": "bt_mau_kttc2_17",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4.4 (Chương 4 - TT133) - Kết chuyển xác định kết quả kinh doanh (Phương Nam)",
+    "noiDung": "Công ty Cổ phần May mặc Phương Nam áp dụng Thông tư 133, tính thuế GTGT khấu trừ. Cuối kỳ kế toán tháng 03/N, phòng kế toán có tài liệu kết chuyển:\n\n1. Tổng doanh thu bán sản phẩm đạt 800.000.000 đồng chưa thuế GTGT. Tổng các khoản giảm trừ doanh thu (chiết khấu thương mại, hàng bán trả lại) phát sinh trong kỳ là 30.000.000 đồng.\n2. Tổng giá vốn hàng bán của sản phẩm đã tiêu thụ kết chuyển sang tài khoản xác định kết quả kinh doanh là 450.000.000 đồng.\n3. Tổng chi phí quản lý kinh doanh (TK 642) phát sinh dồn tích phục vụ hoạt động tiêu thụ và quản lý doanh nghiệp kết chuyển cuối kỳ là 120.000.000 đồng.\n4. Doanh thu hoạt động tài chính (lãi tiền gửi, cổ tức) phát sinh trong kỳ kết chuyển là 15.000.000 đồng. Chi phí tài chính (lãi vay) kết chuyển là 8.000.000 đồng.\n5. Thu nhập khác (thanh lý TSCĐ) kết chuyển là 25.000.000 đồng. Chi phí khác kết chuyển là 12.000.000 đồng.\n\nYêu cầu:\n1. Thực hiện kết chuyển doanh thu, thu nhập và các khoản chi phí để xác định kết quả hoạt động kinh doanh.\n2. Tính toán chi phí thuế thu nhập doanh nghiệp phải nộp (biết thuế suất thuế TNDN hiện hành là 20%, doanh nghiệp không có chênh lệch vĩnh viễn và chênh lệch tạm thời) và thực hiện bút toán kết chuyển xác định lợi nhuận sau thuế chưa phân phối (TK 421).",
+    "id": "bt_mau_kttc2_18",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 4.5 (Chương 4 - TT133) - Tính giá thành theo phương pháp hệ số (Thống Nhất)",
+    "noiDung": "Công ty Hóa chất Thống Nhất áp dụng Thông tư 133, trong kỳ sử dụng một quy trình sản xuất liên tục sử dụng cùng một loại nguyên vật liệu chính để sản xuất ra hai sản phẩm A và B. Hệ số quy đổi sản phẩm do doanh nghiệp quy định: Sản phẩm A là 1.0; Sản phẩm B là 1.2. Tổng chi phí sản xuất phát sinh trong tháng hạch toán trên TK 154 là 600.000.000 đồng (không có sản phẩm dở dang đầu kỳ và cuối kỳ).\n\nSố lượng sản phẩm hoàn thành thu hồi từ xưởng trong tháng:\n- Sản phẩm A: 2.000 sản phẩm.\n- Sản phẩm B: 1.500 sản phẩm.\n\nYêu cầu:\n1. Tính toán giá thành đơn vị và tổng giá thành của từng loại sản phẩm A và B theo phương pháp hệ số.\n2. Thực hiện bút toán nhập kho thành phẩm hoàn thành.",
+    "id": "bt_mau_kttc2_19",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 5.1 (Chương 5 - TT99) - Lập Báo cáo tình hình tài chính (Hải Phong)",
+    "noiDung": "Dưới đây là bảng số liệu số dư tài khoản chi tiết rút gọn vào ngày 31/12/N của Công ty TNHH Hải Phong (áp dụng Thông tư 99/2025/TT-BTC có hiệu lực từ 01/01/2026), ĐVT: Triệu đồng:\n\nTiền mặt và Tiền gửi ngân hàng không kỳ hạn: Dư Nợ 85.000\nKhoản phải thu khách hàng (thời hạn thu hồi dưới 3 tháng): Dư Nợ 62.000\nHàng tồn kho (Nguyên vật liệu, thành phẩm): Dư Nợ 75.000\nChi phí chờ phân bổ (Bảo hiểm hỏa hoạn trả trước 1 năm): Dư Nợ 15.000\nTài sản cố định hữu hình (Nguyên giá): Dư Nợ 180.000\nHao mòn lũy kế Tài sản cố định hữu hình (*): Dư Có 54.000\nTài sản cố định vô hình (Quyền sử dụng đất): Dư Nợ 80.000\nHao mòn lũy kế Tài sản cố định vô hình (*): Dư Có 16.000\nKhoản phải trả người bán ngắn hạn (TK 331): Dư Có 24.000\nLương và các khoản phải trả người lao động (TK 334): Dư Có 18.000\nMệnh giá cổ phiếu phổ thông đã phát hành (TK 4111): Dư Có 120.000\nThặng dư vốn cổ phần (TK 4112): Dư Có 10.000\nLợi nhuận sau thuế chưa phân phối (TK 421): Dư Có 75.000\n\nYêu cầu: Thiết lập Báo cáo tình hình tài chính của Hải Phong tại ngày 31/12/N. Xác định tổng cộng Tài sản và tổng cộng Nguồn vốn, chỉ rõ cách thức trình bày các chỉ tiêu điều chỉnh giảm tài sản mang giá trị âm (*).",
+    "id": "bt_mau_kttc2_20",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 5.2 (Chương 5 - TT99) - Lập Báo cáo kết quả HĐKD (Sao Vàng)",
+    "noiDung": "Trích số liệu dồn tích phát sinh trong năm N của Công ty Cổ phần Sao Vàng phục vụ lập Báo cáo tài chính:\n\n- Tổng doanh thu bán sản phẩm, hàng hóa đạt 1.500.000.000 đồng.\n- Chiết khấu thương mại thực tế phát sinh giảm trừ doanh thu là 40.000.000 đồng. Hàng bán bị trả lại nhập kho trị giá bán là 60.000.000 đồng.\n- Tổng trị giá vốn hàng bán của sản phẩm đã tiêu thụ trong năm là 950.000.000 đồng.\n- Doanh thu hoạt động tài chính (lãi tiền gửi, cổ tức) nhận được là 30.000.000 đồng.\n- Chi phí tài chính (lãi tiền vay kinh doanh) phát sinh là 18.000.000 đồng.\n- Chi phí bán hàng phát sinh dồn tích trong kỳ là 85.000.000 đồng.\n- Chi phí quản lý doanh nghiệp phát sinh dồn tích trong kỳ là 120.000.000 đồng.\n- Hoạt động thanh lý một tài sản cố định cũ thu về thu nhập khác (tiền bán thanh lý) là 45.000.000 đồng, giá trị còn lại sổ sách của TSCĐ thanh lý là 20.000.000 đồng và chi phí phục vụ thanh lý chi bằng tiền mặt là 5.000.000 đồng.\n- Thuế suất thuế TNDN hiện hành là 20%. Doanh nghiệp không phát sinh thuế hoãn lại.\n\nYêu cầu: Lập Báo cáo Kết quả hoạt động kinh doanh hoàn chỉnh năm N của Công ty Cổ phần Sao Vàng.",
+    "id": "bt_mau_kttc2_21",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 5.3 (Chương 5 - TT99) - Lập Báo cáo lưu chuyển tiền tệ (Ánh Dương)",
+    "noiDung": "Trích tài liệu số dư đầu năm N và các nghiệp vụ thu, chi tiền thực tế phát sinh tại Công ty Cổ phần Ánh Dương:\n\n- Số dư đầu kỳ: Tiền mặt và tiền gửi ngân hàng đạt 1.200.000.000 đồng.\n- Tổng số tiền thực tế thu từ bán hàng hóa và cung cấp dịch vụ cho khách hàng bằng chuyển khoản dồn tích cả năm đạt 2.500.000.000 đồng.\n- Tổng số tiền thực chi trả cho người cung cấp hàng hóa và dịch vụ trong năm chuyển khoản là 1.350.000.000 đồng.\n- Tổng số tiền thực tế chi trả lương và các khoản bảo hiểm cho người lao động bằng tiền mặt và chuyển khoản là 450.000.000 đồng.\n- Tổng số tiền chi trả lãi vay ngân hàng cho hoạt động sản xuất kinh doanh bằng TGNH là 40.000.000 đồng.\n- Thuế thu nhập doanh nghiệp đã nộp trực tiếp vào kho bạc nhà nước bằng TGNH là 60.000.000 đồng.\n- Các khoản thực thu bằng tiền từ hoạt động thanh lý tài sản cố định cũ là 80.000.000 đồng.\n- Tiền chi mua sắm thêm một thiết bị sản xuất mới đưa vào phân xưởng sản xuất là 300.000.000 đồng chi bằng TGNH.\n- Chi tiền mặt trả cổ tức cho các cổ đông năm trước là 100.000.000 đồng.\n- Chuyển khoản thanh toán nợ gốc tiền vay ngân hàng đáo hạn là 200.000.000 đồng.\n\nYêu cầu:\n1. Hãy tính toán dòng tiền thuần từ 3 hoạt động lớn: Hoạt động kinh doanh, Hoạt động đầu tư và Hoạt động tài chính.\n2. Lập Báo cáo lưu chuyển tiền tệ của Ánh Dương năm N theo phương pháp Trực tiếp. Xác định số tiền và tương đương tiền cuối năm.",
+    "id": "bt_mau_kttc2_22",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  },
+  {
+    "tieuDe": "Bài tập 5.4 (Chương 5 - TT99) - Phân loại tài khoản lưỡng tính khi lập BCTC (Nam Phát)",
+    "noiDung": "Trích số dư chi tiết cuối kỳ ngày 31/12/N tại Công ty Cổ phần Nam Phát để phục vụ công tác lập Báo cáo tài chính:\n\n1. Tài khoản 131 (Phải thu khách hàng) có số dư Nợ chi tiết: Khách hàng A dư Nợ 450.000.000 đồng (thu hồi ngắn hạn); Khách hàng B dư Có chi tiết là 80.000.000 đồng (người mua trả tiền trước ngắn hạn).\n2. Tài khoản 331 (Phải trả người bán) có số dư Có chi tiết: Người bán X dư Có 300.000.000 đồng (phải trả ngắn hạn); Người bán Y dư Nợ chi tiết là 120.000.000 đồng (ứng trước cho người bán ngắn hạn).\n3. Tài khoản 2293 (Dự phòng phải thu khó đòi) có số dư Có là 35.000.000 đồng (trích lập cho khoản phải thu của Khách hàng A).\n\nYêu cầu:\n1. Hãy phân tích tính chất Không bù trừ công nợ khi lập Báo cáo tài chính.\n2. Thực hiện bóc tách, phân loại số dư chi tiết của các tài khoản lưỡng tính nêu trên và chỉ rõ tên chỉ tiêu, mã số chỉ tiêu, giá trị ghi nhận trên Báo cáo tình hình tài chính (Mẫu B01-DN) cuối năm N.",
+    "id": "bt_mau_kttc2_23",
+    "monHoc": "Kế toán tài chính 2",
+    "ngayTao": "22/08/2026"
+  }
+]

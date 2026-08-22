@@ -288,6 +288,7 @@ class DataBaseGiaLap {
     // cho môn khác, chỉ cần thêm 1 dòng gọi tương tự ở đây.
     await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauNLKT.json', 'NLKT');
     await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauKTTC1.json', 'KTTC1');
+    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauKTTC2.json', 'KTTC2');
 
     // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
     // theo box Hive vì đây là text tĩnh, không lưu Hive).
