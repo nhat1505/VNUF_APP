@@ -10,6 +10,19 @@ import '../screens/dang_nhap/trang_dang_nhap.dart';
 import 'package:flutter/services.dart';
 
 class DataBaseGiaLap {
+  // Danh sách các môn kế toán được hỗ trợ trong Ngân hàng bài tập. Dùng
+  // chung cho cả màn hình GV (đăng bài, lọc theo tab) và SV (xem theo tab).
+  // Mỗi bài tập lưu tên môn (nguyên văn, đúng 1 trong các giá trị dưới đây)
+  // vào field 'monHoc'; bài tập cũ chưa có field này sẽ chỉ hiện ở tab
+  // "Tất cả".
+  static const List<String> danhSachMonHocBaiTap = [
+    'Nguyên lý kế toán',
+    'Kế toán tài chính 1',
+    'Kế toán tài chính 2',
+    'Kế toán hành chính sự nghiệp',
+    'Tổ chức công tác kế toán',
+  ];
+
   static List<Map<String, dynamic>> nganHangBaiTap = [];
   static List<Map<String, dynamic>> bieuMauChungTu = [];
   static List<Map<String, dynamic>> nhatKyChung = [];
@@ -136,6 +149,35 @@ class DataBaseGiaLap {
     await prefs.remove('kho_he_thong_tk');
   }
 
+  // Nạp 10 bài tập mẫu môn Nguyên lý kế toán (từ đề "20/10/25 - BÀI TẬP
+  // NLKT 2025") vào Ngân hàng bài tập, đúng 1 lần cho mỗi máy. Dùng ID cố
+  // định 'bt_mau_nlkt_xx' nên nếu người dùng lỡ xoá bớt vài bài, lần mở app
+  // sau vẫn không tự chèn lại (đã bật cờ 'da_nap' rồi) — tôn trọng việc
+  // GV/SV đã chỉnh sửa dữ liệu.
+  static Future<void> _napBaiTapMauNLKTNeuCan() async {
+    try {
+      final String response =
+          await rootBundle.loadString('assets/data/BaiTapMauNLKT.json');
+      final List<Map<String, dynamic>> baiTapMau =
+          List<Map<String, dynamic>>.from(json.decode(response));
+
+      final idDaCo = nganHangBaiTap.map((bt) => bt['id']).toSet();
+      final baiTapCanThem =
+          baiTapMau.where((bt) => !idDaCo.contains(bt['id'])).toList();
+
+      if (baiTapCanThem.isNotEmpty) {
+        nganHangBaiTap.addAll(baiTapCanThem);
+        SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
+        await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
+        TrangThaiUngDung.baiTapPhienBanNotifier.value++;
+      }
+      debugPrint(
+          'NẠP BÀI TẬP MẪU NLKT THÀNH CÔNG: ${baiTapCanThem.length} bài mới');
+    } catch (e) {
+      debugPrint('LỖI NẠP BÀI TẬP MẪU NLKT: $e');
+    }
+  }
+
   static Future<void> dongBoTuBoNho() async {
     await _diChuyenTuSharedPreferencesNeuCan();
 
@@ -222,6 +264,11 @@ class DataBaseGiaLap {
         heThongTaiKhoanTT133 = [];
       }
     }
+
+    // Nạp bộ bài tập mẫu môn Nguyên lý kế toán (20/10/2025), CHỈ MỘT LẦN
+    // DUY NHẤT cho mỗi máy — dùng cờ SharedPreferences để không chèn lại
+    // mỗi lần mở app, và không đụng tới các bài tập GV đã tự đăng.
+    await _napBaiTapMauNLKTNeuCan();
 
     // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
     // theo box Hive vì đây là text tĩnh, không lưu Hive).
@@ -343,4 +390,3 @@ void dangXuat(BuildContext context) {
     (route) => false,
   );
 }
-
