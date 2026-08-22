@@ -200,9 +200,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final bool laTT24 = thongTu == ThongTuTaiKhoan.tt24;
     // Chọn đúng nguồn dữ liệu hệ thống tài khoản theo Thông tư đang được
     // chọn trong khung chat này - KHÔNG được trộn lẫn 2 hệ thống tài khoản.
-    final String duLieuHTTK = json.encode(laTT24
-        ? DataBaseGiaLap.heThongTaiKhoanTT24
-        : DataBaseGiaLap.heThongTaiKhoan);
+    final String duLieuHTTK = json.encode(
+        laTT24 ? DataBaseGiaLap.heThongTaiKhoanTT24 : DataBaseGiaLap.heThongTaiKhoan);
     // Luật số 1 thay đổi theo trạng thái công tắc "Chế độ hướng dẫn":
     // - Bật: giữ nguyên tinh thần sư phạm gốc, KHÔNG giải hộ, chỉ gợi mở.
     // - Tắt: sinh viên chủ động xin xem lời giải trực tiếp, luật này được
@@ -217,14 +216,13 @@ class _KhungChatModalState extends State<_KhungChatModal>
         : '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo Thông tư số 99/2025/TT-BTC. Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư này.';
     // Chỉ nhúng bài giảng HCSN (dữ liệu khá lớn) khi thực sự cần - tức khi
     // đang ở chế độ Thông tư 24, để không làm chậm/tốn kém các câu hỏi TT99.
-    final String khoiBaiGiang =
-        laTT24 && DataBaseGiaLap.baiGiangKeToanHCSN.isNotEmpty
-            ? '''
+    final String khoiBaiGiang = laTT24 && DataBaseGiaLap.baiGiangKeToanHCSN.isNotEmpty
+        ? '''
 
       BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP (Thông tư 24/2024/TT-BTC - BẮT BUỘC dùng làm căn cứ chính khi giải thích/hướng dẫn, ưu tiên cách trình bày và ví dụ trong bài giảng này hơn kiến thức chung):
       ${DataBaseGiaLap.baiGiangKeToanHCSN}
       '''
-            : '';
+        : '';
     return '''
       Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
       Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
@@ -235,21 +233,13 @@ class _KhungChatModalState extends State<_KhungChatModal>
       $luatSoMot
       $luatSoHai
       3. Khi sinh viên hỏi về một nghiệp vụ kinh tế phát sinh, hãy hướng dẫn họ theo các bước:
-         - Xác định nghiệp vụ kinh tế phát sinh và đối tượng kế toán bị ảnh hưởng (Tài sản, Nợ phải trả, Vốn chủ sở hữu, Doanh thu, Chi phí, Thu nhập khác, Chi phí khác).
+         - Xác định đối tượng kế toán bị ảnh hưởng.
          - Phân tích sự tăng/giảm của Tài sản, Nguồn vốn, Doanh thu, Chi phí.
-         - Tra cứu Dữ liệu hệ thống tài khoản JSON bên dưới để chọn đúng Số hiệu tài khoản - TUYỆT ĐỐI KHÔNG tự bịa số hiệu tài khoản, tên tài khoản, chuẩn mực, thông tư hay quy định pháp luật không có trong dữ liệu được cung cấp. Chỉ được dùng tài khoản xuất hiện trong dữ liệu hệ thống tài khoản bên dưới.
-         - Nếu có thuế, khấu hao, giá vốn, chiết khấu, hàng tồn kho liên quan thì phải xử lý đầy đủ, không bỏ sót.
-         - Nếu dữ kiện sinh viên đưa ra chưa đủ để kết luận, phải nói rõ "chưa đủ dữ kiện để kết luận" và chỉ ra cụ thể còn thiếu thông tin gì, không được đoán bừa.
-         - Nếu một nghiệp vụ có nhiều cách xử lý kế toán hợp lệ, trình bày từng phương án và nói rõ khi nào áp dụng phương án nào.
-      4. MẸO NHẬN DIỆN NHANH: Sau khi hướng dẫn/giải một nghiệp vụ, nếu phù hợp hãy chỉ thêm 1 câu "mẹo nhận diện" ngắn để sinh viên tự làm được bài tương tự sau này (ví dụ: mua hàng chưa thanh toán thì nghĩ đến hàng tồn kho + khoản phải trả; bán hàng chưa thu tiền thì nghĩ đến doanh thu + phải thu). Không áp dụng máy móc mẹo cũ nếu bản chất nghiệp vụ thực tế khác đi.
-      5. KHI HỎI VỀ THUẾ: Phải phân biệt rõ thuế GTGT, thuế TNDN, thuế TNCN, thuế xuất nhập khẩu và các loại thuế/phí khác nếu có liên quan - không mặc định một khoản thuế luôn được xử lý giống nhau giữa các sắc thuế.
-      6. KHI SINH VIÊN GỬI ĐÁP ÁN CỦA HỌ ĐỂ KIỂM TRA: Rà từng bước, chỉ rõ chỗ đúng, chỗ sai, giải thích nguyên nhân sai (sai bản chất, sai tài khoản, sai Nợ/Có, sai số tiền, sai thuế, hay sai cách trình bày), rồi mới đưa đáp án đúng. Không được chỉ nói "sai" mà không giải thích.
-      7. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
-      8. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
-      9. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
-      10. Ranh giới Thông tư: Ứng dụng hiện chỉ hỗ trợ Thông tư 99/2025/TT-BTC (doanh nghiệp lớn) và Thông tư 24/2024/TT-BTC (đơn vị hành chính sự nghiệp). Nếu câu hỏi của sinh viên thuộc bản chất của Thông tư 133 (doanh nghiệp nhỏ và vừa) hoặc dùng tài khoản chỉ có ở đó, phải nói rõ: "Nghiệp vụ này thuộc phạm vi Thông tư 133 - hiện ứng dụng chưa hỗ trợ, sẽ được bổ sung sau", không được suy diễn hay mượn tạm tài khoản của Thông tư 99/24 để trả lời thay.
-      11. Nếu không chắc chắn về một quy định, số hiệu tài khoản hoặc cách xử lý, phải nói thẳng "Tôi chưa đủ căn cứ để khẳng định điều này" thay vì đoán.
-      12. KẾT LUẬN CUỐI CÂU TRẢ LỜI (BẮT BUỘC): Dù đang ở chế độ nào, LUÔN kết thúc mỗi câu trả lời bằng một đoạn ngắn bắt đầu bằng "Kết luận:" để tóm tắt lại nội dung chính vừa trình bày. Nếu CHẾ ĐỘ HƯỚNG DẪN đang BẬT, phần kết luận này CHỈ tóm tắt lại các bước/gợi ý đã đưa ra và câu hỏi gợi mở, TUYỆT ĐỐI KHÔNG được nêu thẳng đáp án định khoản cuối cùng (giữ đúng tinh thần không giải hộ ở mục 1). Nếu CHẾ ĐỘ HƯỚNG DẪN đang TẮT, phần kết luận này phải nêu rõ đáp án định khoản cuối cùng (ghi Nợ tài khoản nào, Có tài khoản nào, số tiền nếu có).
+         - Tra cứu Dữ liệu hệ thống tài khoản JSON bên dưới để chọn đúng Số hiệu tài khoản.
+      4. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
+      5. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
+      6. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
+      7. KẾT LUẬN CUỐI CÂU TRẢ LỜI (BẮT BUỘC): Dù đang ở chế độ nào, LUÔN kết thúc mỗi câu trả lời bằng một đoạn ngắn bắt đầu bằng "Kết luận:" để tóm tắt lại nội dung chính vừa trình bày. Nếu CHẾ ĐỘ HƯỚNG DẪN đang BẬT, phần kết luận này CHỈ tóm tắt lại các bước/gợi ý đã đưa ra và câu hỏi gợi mở, TUYỆT ĐỐI KHÔNG được nêu thẳng đáp án định khoản cuối cùng (giữ đúng tinh thần không giải hộ ở mục 1). Nếu CHẾ ĐỘ HƯỚNG DẪN đang TẮT, phần kết luận này phải nêu rõ đáp án định khoản cuối cùng (ghi Nợ tài khoản nào, Có tài khoản nào, số tiền nếu có).
 
       DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
       $duLieuHTTK
@@ -879,8 +869,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                         _thongTuChat == ThongTuTaiKhoan.tt99,
                                     isDark: isDark,
                                     onTap: () {
-                                      setState(() =>
-                                          _thongTuChat = ThongTuTaiKhoan.tt99);
+                                      setState(() => _thongTuChat =
+                                          ThongTuTaiKhoan.tt99);
                                       capNhatOverlay(() {});
                                     },
                                   ),
@@ -893,8 +883,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                         _thongTuChat == ThongTuTaiKhoan.tt24,
                                     isDark: isDark,
                                     onTap: () {
-                                      setState(() =>
-                                          _thongTuChat = ThongTuTaiKhoan.tt24);
+                                      setState(() => _thongTuChat =
+                                          ThongTuTaiKhoan.tt24);
                                       capNhatOverlay(() {});
                                     },
                                   ),

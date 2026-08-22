@@ -16,12 +16,21 @@ class HeThongTaiKhoanScreen extends StatefulWidget {
   State<HeThongTaiKhoanScreen> createState() => _HeThongTaiKhoanScreenState();
 }
 
-class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
+class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
+    with SingleTickerProviderStateMixin {
   late Future<List<LoaiTaiKhoan>> _futureDanhSachLoaiTK;
   final _searchController = TextEditingController();
   String _tuKhoaTimKiem = '';
-  // Phân loại hệ thống tài khoản đang xem: TT99 (mặc định) hoặc TT24.
+  // Phân loại hệ thống tài khoản đang xem: TT99 (mặc định), TT24 hoặc TT133.
   ThongTuTaiKhoan _thongTuDangChon = ThongTuTaiKhoan.tt99;
+  // Điều khiển thanh tab chuyển đổi giữa 3 hệ thống tài khoản — chỉ số
+  // của tab phải luôn khớp với thứ tự khai báo trong ThongTuTaiKhoan.
+  late final TabController _tabController;
+  static const List<ThongTuTaiKhoan> _danhSachThongTuTheoTab = [
+    ThongTuTaiKhoan.tt99,
+    ThongTuTaiKhoan.tt24,
+    ThongTuTaiKhoan.tt133,
+  ];
 
   // Danh sách "gốc" (dạng Map thô trong DataBaseGiaLap) tương ứng với Thông
   // tư đang chọn — dùng khi thêm/kiểm tra trùng số hiệu.
@@ -46,12 +55,26 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(
+        length: _danhSachThongTuTheoTab.length, vsync: this);
+    _tabController.addListener(() {
+      // TabController bắn listener cả khi đang vuốt (animating) lẫn khi đã
+      // chọn xong; chỉ xử lý lúc đã dừng để tránh gọi lại dữ liệu liên tục.
+      if (_tabController.indexIsChanging) return;
+      final moiChon = _danhSachThongTuTheoTab[_tabController.index];
+      if (moiChon == _thongTuDangChon) return;
+      setState(() {
+        _thongTuDangChon = moiChon;
+        _taiLaiDuLieu();
+      });
+    });
     _taiLaiDuLieu();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
@@ -582,28 +605,38 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(15, 15, 15, 0),
-              child: SegmentedButton<ThongTuTaiKhoan>(
-                segments: const [
-                  ButtonSegment(
-                      value: ThongTuTaiKhoan.tt99,
-                      label: Text('Thông tư 99'),
-                      icon: Icon(Icons.numbers)),
-                  ButtonSegment(
-                      value: ThongTuTaiKhoan.tt24,
-                      label: Text('Thông tư 24'),
-                      icon: Icon(Icons.numbers)),
-                  ButtonSegment(
-                      value: ThongTuTaiKhoan.tt133,
-                      label: Text('Thông tư 133'),
-                      icon: Icon(Icons.numbers)),
-                ],
-                selected: {_thongTuDangChon},
-                onSelectionChanged: (moiChon) {
-                  setState(() {
-                    _thongTuDangChon = moiChon.first;
-                    _taiLaiDuLieu();
-                  });
-                },
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  splashBorderRadius: BorderRadius.circular(10),
+                  indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  labelColor: Colors.white,
+                  unselectedLabelColor:
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : Colors.black87,
+                  labelStyle: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13),
+                  unselectedLabelStyle: const TextStyle(
+                      fontWeight: FontWeight.w500, fontSize: 13),
+                  tabs: const [
+                    Tab(text: 'Thông tư 99'),
+                    Tab(text: 'Thông tư 24'),
+                    Tab(text: 'Thông tư 133'),
+                  ],
+                ),
               ),
             ),
             Padding(
@@ -705,7 +738,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen> {
                           // được coi là widget MỚI nên initiallyExpanded được
                           // áp dụng lại từ đầu -> tự mở nhánh có kết quả khớp.
                           key: ValueKey('${loai.tenLoai}_$tuKhoa'),
-                          initiallyExpanded: dangTimKiem || index == 0,
+                          initiallyExpanded: dangTimKiem,
                           title: Text(loai.tenLoai,
                               style: TextStyle(
                                   fontWeight: FontWeight.bold,
