@@ -127,7 +127,6 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                           child: ChuVNUFHieuUng(
                               key: ValueKey(_vnufHieuUngLan),
                               chu: 'VNUF',
-                              hauTo: ' Admin',
                               fontSize: 22)),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
