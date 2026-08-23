@@ -220,7 +220,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                             };
                                             setState(() => DataBaseGiaLap
                                                 .nganHangBaiTap
-                                                .insert(0, dataMoi));
+                                                .add(dataMoi));
                                             DataBaseGiaLap.luuVaoBoNho(
                                                 'bai_tap');
                                             SyncService.themVaoHangDoi(

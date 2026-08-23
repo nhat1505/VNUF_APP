@@ -168,7 +168,7 @@ class DataBaseGiaLap {
 
       if (baiTapCanThem.isNotEmpty) {
         nganHangBaiTap.addAll(baiTapCanThem);
-        SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
+        SyncService.sapXepCuNhatLenDau(nganHangBaiTap);
         await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
         // QUAN TRỌNG: đẩy từng bài vào hàng đợi đồng bộ ngay sau khi thêm
         // local. Nếu không làm bước này, khi main() gọi tiếp
@@ -288,9 +288,8 @@ class DataBaseGiaLap {
     // cho môn khác, chỉ cần thêm 1 dòng gọi tương tự ở đây.
     await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauNLKT.json', 'NLKT');
     await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauKTTC1.json', 'KTTC1');
-    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauHCSN.json', 'HCSN');
-    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauTCCT.json', 'TCCT');
     await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauKTTC2.json', 'KTTC2');
+    await _napBoBaiTapMauNeuCan('assets/data/BaiTapMauHCSN.json', 'HCSN');
 
     // Bài giảng Kế toán HCSN - chỉ cần nạp 1 lần (không cần isEmpty check
     // theo box Hive vì đây là text tĩnh, không lưu Hive).
@@ -307,9 +306,11 @@ class DataBaseGiaLap {
     }
 
     // Sắp xếp lại ngay sau khi tải từ bộ nhớ máy, đảm bảo thứ tự hiển thị
-    // luôn nhất quán (mới nhất lên đầu) kể cả khi thiết bị chưa có mạng để
-    // đồng bộ với máy chủ.
-    SyncService.sapXepMoiNhatLenDau(nganHangBaiTap);
+    // luôn nhất quán kể cả khi thiết bị chưa có mạng để đồng bộ với máy chủ.
+    // Riêng Ngân hàng bài tập: hiển thị CŨ NHẤT lên đầu (Bài 1 ở trên cùng,
+    // bài đăng mới nhất ở dưới cùng) theo yêu cầu — khác với các danh mục
+    // còn lại (vẫn mới nhất lên đầu).
+    SyncService.sapXepCuNhatLenDau(nganHangBaiTap);
     SyncService.sapXepMoiNhatLenDau(bieuMauChungTu);
     SyncService.sapXepMoiNhatLenDau(nhatKyChung);
     SyncService.sapXepMoiNhatLenDau(camNangThucTap);

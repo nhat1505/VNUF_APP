@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
+import '../widgets/bong_bong_chat.dart';
 
 class CamNangThucTapScreen extends StatelessWidget {
   const CamNangThucTapScreen({super.key});
@@ -37,11 +38,19 @@ class CamNangThucTapScreen extends StatelessWidget {
                                   backgroundColor: Color(0xFFE3F2FD),
                                   child: Icon(Icons.lightbulb,
                                       color: Colors.orange)),
-                              title: Text(camNang[index]['tieuDe'] ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      color: Colors.blueAccent)),
+                              title: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    sttBadge(index + 1),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                        child: Text(
+                                            camNang[index]['tieuDe'] ?? '',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                                color: Colors.blueAccent))),
+                                  ]),
                               children: [
                                 Padding(
                                     padding: const EdgeInsets.all(16.0)

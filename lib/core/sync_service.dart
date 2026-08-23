@@ -258,13 +258,15 @@ class SyncService {
           List<Map<String, dynamic>>.from(resNhatKy),
           DataBaseGiaLap.nhatKyChung);
 
+      // Ngân hàng bài tập: hiển thị CŨ NHẤT lên đầu (Bài 1 ở trên cùng).
       final resBaiTap = await client
           .from('ngan_hang_bai_tap')
           .select('*')
-          .order('thoi_gian_tao', ascending: false);
+          .order('thoi_gian_tao', ascending: true);
       DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBaiTap),
-          DataBaseGiaLap.nganHangBaiTap);
+          DataBaseGiaLap.nganHangBaiTap,
+          moiNhatLenDau: false);
 
       final resBieuMau = await client
           .from('bieu_mau_chung_tu')
