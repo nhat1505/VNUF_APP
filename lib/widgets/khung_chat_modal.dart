@@ -289,8 +289,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
     // phát hiện mất mạng thật sự nhanh, không bắt người dùng chờ vô ích.
     final Duration timeoutKetNoi =
         coAnh ? const Duration(seconds: 20) : const Duration(seconds: 15);
-    final Duration timeoutChoPhanHoiDau =
-        coAnh ? const Duration(seconds: 45) : const Duration(seconds: 20);
+    // Tăng lên 120s cho cả text và ảnh - tránh bị timeout khi Gemini xử lý
+    // lâu (giờ cao điểm, quota chung dùng chậm...) trước khi kịp trả lời.
+    final Duration timeoutChoPhanHoiDau = const Duration(seconds: 120);
     final Duration timeoutGiuaCacDoanStream =
         coAnh ? const Duration(seconds: 30) : const Duration(seconds: 20);
 
