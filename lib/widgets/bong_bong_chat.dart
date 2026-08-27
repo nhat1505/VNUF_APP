@@ -32,6 +32,11 @@ class BongBongChat extends StatefulWidget {
   // "↩ Bạn đã trả lời ..." phía trên bong bóng, tách biệt khỏi nội dung
   final String? traLoiTrichDan;
   final bool? traLoiLaCuaMinh;
+  // Trích dẫn RÚT GỌN của bài tập được đính kèm khi gửi tin nhắn này (nếu
+  // tin nhắn được gửi kèm từ nút "Hỏi Trợ lý AI" ở màn hình bài tập) - hiển
+  // thị dòng "Kèm bài tập: ..." mờ phía trên bong bóng, tách biệt khỏi nội
+  // dung câu hỏi thật của sinh viên.
+  final String? baiTapTrichDan;
 
   const BongBongChat({
     super.key,
@@ -41,6 +46,7 @@ class BongBongChat extends StatefulWidget {
     this.onSwipeRight,
     this.traLoiTrichDan,
     this.traLoiLaCuaMinh,
+    this.baiTapTrichDan,
   });
 
   @override
@@ -188,6 +194,58 @@ class _BongBongChatState extends State<BongBongChat>
       );
     }
 
+    // Dòng "Kèm bài tập: ..." mờ, hiển thị tách biệt phía trên bong bóng -
+    // cùng kiểu dáng với headerTraLoi ở trên nhưng dùng biểu tượng bóng đèn
+    // và nhãn riêng để phân biệt với tính năng "trả lời".
+    Widget? headerBaiTap;
+    if (widget.baiTapTrichDan != null && widget.baiTapTrichDan!.isNotEmpty) {
+      final mauMo = isDark ? Colors.white38 : Colors.black38;
+      headerBaiTap = Opacity(
+        opacity: 0.65,
+        child: Padding(
+          padding: EdgeInsets.only(
+              bottom: 4, left: laCuaMinh ? 0 : 4, right: laCuaMinh ? 4 : 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1.5),
+                  child: Icon(Icons.lightbulb_outline, size: 12, color: mauMo),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: laCuaMinh
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Kèm bài tập',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: mauMo)),
+                      Text(widget.baiTapTrichDan!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontStyle: FontStyle.italic,
+                              color: mauMo)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     Widget bubble = Align(
         alignment: laCuaMinh ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(
@@ -195,6 +253,7 @@ class _BongBongChatState extends State<BongBongChat>
                 laCuaMinh ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (headerBaiTap != null) headerBaiTap,
               if (headerTraLoi != null) headerTraLoi,
               Container(
                   margin: const EdgeInsets.only(bottom: 15),

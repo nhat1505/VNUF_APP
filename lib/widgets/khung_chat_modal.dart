@@ -124,6 +124,15 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 
+  // Bài tập được đính kèm khi mở khung chat từ nút "Hỏi Trợ lý AI" ở màn
+  // hình bài tập (widget.cauHoiGoiY). TRƯỚC ĐÂY nội dung này bị nhồi thẳng
+  // vào _textController -> chiếm hết ô nhập và khi gửi thì hiện nguyên văn,
+  // rất dài, làm phần chat bất tiện. GIỜ chỉ hiện dạng thanh preview MỜ phía
+  // trên ô nhập (giống thanh "Đang trả lời ..."), còn ô nhập để trống cho
+  // sinh viên tự gõ câu hỏi của mình. Nội dung đầy đủ vẫn được gửi kèm cho AI
+  // khi bấm gửi (xem _xuLyGuiTin), chỉ là không còn choán hết khung chat.
+  String? _baiTapDinhKem;
+
   // --- Bảng tuỳ chọn (mở từ nút "+") -------------------------------------
   final GlobalKey _nutThemKey = GlobalKey();
   final LayerLink _lienKetNutThem = LayerLink();
@@ -144,10 +153,10 @@ class _KhungChatModalState extends State<_KhungChatModal>
   void initState() {
     super.initState();
     _danhSachTinNhan = widget.danhSachTinNhanBanDau;
-    _textController = TextEditingController(
-        text: widget.cauHoiGoiY != null
-            ? 'Trợ lý AI hướng dẫn tớ giải bài này với:\n${widget.cauHoiGoiY}'
-            : '');
+    // Ô nhập luôn bắt đầu trống - đề bài (nếu có) chỉ hiện dạng preview mờ
+    // phía trên ô nhập, không nhồi vào đây nữa.
+    _textController = TextEditingController();
+    _baiTapDinhKem = widget.cauHoiGoiY;
     _scrollController = ScrollController()..addListener(_theoDoiViTriCuon);
     _dieuKhienXoayNutThem = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 550));
@@ -332,7 +341,13 @@ class _KhungChatModalState extends State<_KhungChatModal>
 
   Future<void> _xuLyGuiTin() async {
     final text = _textController.text.trim();
-    if (text.isEmpty && _anhDinhKemLocalPath == null) return;
+    // Cho phép gửi ngay cả khi ô nhập trống, MIỄN LÀ đang có bài tập đính
+    // kèm (_baiTapDinhKem) - lúc đó sẽ tự dùng câu hỏi mặc định bên dưới,
+    // giữ đúng trải nghiệm "bấm 1 phát là hỏi được" như trước, nhưng không
+    // còn nhồi cả đề bài vào bong bóng chat hiển thị.
+    if (text.isEmpty && _anhDinhKemLocalPath == null && _baiTapDinhKem == null) {
+      return;
+    }
 
     // --- KIỂM TRA GIỚI HẠN TẦN SUẤT TRƯỚC KHI GỌI AI ---
     // Chặn ở đây (chưa gọi Edge Function/Gemini) để không tốn quota chung
@@ -366,21 +381,46 @@ class _KhungChatModalState extends State<_KhungChatModal>
       traLoiLaCuaMinh = _tinDangDuocTraLoi!['laCuaMinh'] == true;
     }
 
+    // Nếu đang có bài tập đính kèm (mở từ nút "Hỏi Trợ lý AI") -> lưu 1 bản
+    // trích dẫn ngắn để hiện mờ phía trên bong bóng (giống kiểu trả lời ở
+    // trên), còn nội dung ĐẦY ĐỦ của đề bài được giữ riêng để ghép vào phần
+    // gửi cho AI (xem vòng lặp dựng "contents" bên dưới) - không hiện ra
+    // ngoài bong bóng chat. Nếu sinh viên không gõ gì thêm, dùng sẵn 1 câu
+    // hỏi mặc định để bong bóng chat không bị trống trơn.
+    String? baiTapTrichDan;
+    String? baiTapNoiDungDayDu;
+    if (_baiTapDinhKem != null && _baiTapDinhKem!.trim().isNotEmpty) {
+      final noiDungBaiTap = _baiTapDinhKem!.trim();
+      baiTapTrichDan = noiDungBaiTap.length > 80
+          ? '${noiDungBaiTap.substring(0, 80)}...'
+          : noiDungBaiTap;
+      baiTapNoiDungDayDu = noiDungBaiTap;
+    }
+    final String textHienThi = text.isNotEmpty
+        ? text
+        : (baiTapNoiDungDayDu != null
+            ? 'Hãy hướng dẫn tớ giải bài tập này.'
+            : text);
+
     // --- TỰ ĐỘNG TẮT BÀN PHÍM KHI GỬI AI ---
     FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       _danhSachTinNhan.add({
-        'noiDung': text,
+        'noiDung': textHienThi,
         'laCuaMinh': true,
         'hinhAnhLocalPath': anhGuiDi,
         'thoiGian': DateTime.now().toIso8601String(),
         if (traLoiTrichDan != null) 'traLoiTrichDan': traLoiTrichDan,
         if (traLoiLaCuaMinh != null) 'traLoiLaCuaMinh': traLoiLaCuaMinh,
+        if (baiTapTrichDan != null) 'baiTapTrichDan': baiTapTrichDan,
+        if (baiTapNoiDungDayDu != null)
+          'baiTapNoiDungDayDu': baiTapNoiDungDayDu,
       });
       _textController.clear();
       _anhDinhKemLocalPath = null;
       _tinDangDuocTraLoi = null;
+      _baiTapDinhKem = null;
       _dangTraLoi = true;
     });
 
@@ -415,10 +455,19 @@ class _KhungChatModalState extends State<_KhungChatModal>
           List<Map<String, dynamic>> parts = [];
           if (msg['noiDung'] != null && msg['noiDung'].toString().isNotEmpty) {
             final String? trichDan = msg['traLoiTrichDan'];
-            final String noiDungGuiAI =
-                (trichDan != null && trichDan.isNotEmpty)
-                    ? '(Trả lời: "$trichDan")\n${msg['noiDung']}'
-                    : msg['noiDung'];
+            // Đề bài đầy đủ (nếu tin nhắn này được gửi kèm từ 1 bài tập cụ
+            // thể) - ghép vào nội dung gửi AI dù bong bóng chat hiển thị
+            // chỉ hiện câu hỏi ngắn gọn của sinh viên (xem _xuLyGuiTin).
+            final String? baiTapDayDu = msg['baiTapNoiDungDayDu'];
+            String noiDungGuiAI;
+            if (baiTapDayDu != null && baiTapDayDu.toString().isNotEmpty) {
+              noiDungGuiAI =
+                  'Đề bài tập:\n$baiTapDayDu\n\nCâu hỏi của tớ: ${msg['noiDung']}';
+            } else if (trichDan != null && trichDan.isNotEmpty) {
+              noiDungGuiAI = '(Trả lời: "$trichDan")\n${msg['noiDung']}';
+            } else {
+              noiDungGuiAI = msg['noiDung'];
+            }
             parts.add({'text': noiDungGuiAI});
           }
           final bool laTinCuoiCoAnh = identical(
@@ -1034,6 +1083,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         hinhAnhLocalPath: item['hinhAnhLocalPath'],
                         traLoiTrichDan: item['traLoiTrichDan'],
                         traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
+                        baiTapTrichDan: item['baiTapTrichDan'],
                         onSwipeRight: () {
                           final textGoc = item['noiDung'] ?? '';
                           if (textGoc.isNotEmpty) {
@@ -1080,6 +1130,78 @@ class _KhungChatModalState extends State<_KhungChatModal>
                   ]),
               child: Column(
                 children: [
+                  // Preview MỜ của bài tập được đính kèm khi mở khung chat từ
+                  // nút "Hỏi Trợ lý AI" - chỉ để sinh viên biết đang hỏi về
+                  // bài tập nào, KHÔNG chiếm chỗ ô nhập và không tự hiện ra
+                  // bong bóng chat cho tới khi thật sự bấm gửi.
+                  if (_baiTapDinhKem != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF232838)
+                            : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 3,
+                            height: 34,
+                            decoration: BoxDecoration(
+                                color: Colors.orange,
+                                borderRadius: BorderRadius.circular(2)),
+                          ),
+                          const SizedBox(width: 10),
+                          const Icon(Icons.lightbulb_outline,
+                              size: 16, color: Colors.orange),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Đang hỏi về bài tập',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.orange),
+                                ),
+                                const SizedBox(height: 2),
+                                Opacity(
+                                  opacity: 0.65,
+                                  child: Text(
+                                    _baiTapDinhKem!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : Colors.black54),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () =>
+                                setState(() => _baiTapDinhKem = null),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Icon(Icons.close,
+                                  size: 18,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black54),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (_tinDangDuocTraLoi != null)
                     Container(
                       margin: const EdgeInsets.only(bottom: 10),
