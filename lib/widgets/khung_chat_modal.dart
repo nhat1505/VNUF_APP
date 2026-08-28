@@ -12,6 +12,27 @@ import '../core/tai_khoan_model.dart' show ThongTuTaiKhoan;
 import 'bong_bong_chat.dart';
 
 const int _soTinNhanGuiAiToiDa = 20;
+// Số ảnh tối đa được đính kèm cùng lúc trong 1 tin nhắn của khung chat AI.
+const int _soAnhDinhKemToiDa = 5;
+
+// Lấy danh sách đường dẫn ảnh local của 1 tin nhắn, tương thích ngược với
+// dữ liệu lịch sử chat CŨ (trước khi hỗ trợ nhiều ảnh) vốn chỉ lưu 1 đường
+// dẫn duy nhất ở khóa 'hinhAnhLocalPath'. Tin nhắn MỚI lưu danh sách ở khóa
+// 'danhSachAnhLocalPath'.
+List<String> _danhSachAnhTuTinNhan(Map<String, dynamic> msg) {
+  final ds = msg['danhSachAnhLocalPath'];
+  if (ds is List) {
+    return ds
+        .map((e) => e.toString())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+  }
+  final anhCu = msg['hinhAnhLocalPath'];
+  if (anhCu != null && anhCu.toString().isNotEmpty) {
+    return [anhCu.toString()];
+  }
+  return const [];
+}
 
 Future<void> moKhungChat(BuildContext context,
     {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh}) async {
@@ -34,10 +55,10 @@ Future<void> moKhungChat(BuildContext context,
             danhSachTinNhan.add(Map<String, dynamic>.from(item));
           } else {
             coThayDoiBoNho = true;
-            final duongDanAnh = item['hinhAnhLocalPath'];
-            if (duongDanAnh != null && duongDanAnh.toString().isNotEmpty) {
+            for (final duongDanAnh in _danhSachAnhTuTinNhan(
+                Map<String, dynamic>.from(item))) {
               try {
-                final anhCu = File(duongDanAnh.toString());
+                final anhCu = File(duongDanAnh);
                 if (await anhCu.exists()) await anhCu.delete();
               } catch (e) {
                 debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
@@ -105,8 +126,14 @@ class _KhungChatModalState extends State<_KhungChatModal>
   late final TextEditingController _textController;
   late final ScrollController _scrollController;
   final FocusNode _focusOTraLoi = FocusNode();
+  // Người dùng vừa bấm mũi tên ">" để hiện lại 2 nút "+"/camera dù bàn phím
+  // vẫn đang mở. Bị reset về false mỗi khi trạng thái focus đổi (mở/đóng
+  // bàn phím) - nghĩa là hễ rời ô nhập rồi chạm lại thì lại thu gọn như ban
+  // đầu, đúng kiểu Messenger.
+  bool _daBamNutMoRong = false;
   late List<Map<String, dynamic>> _danhSachTinNhan;
-  String? _anhDinhKemLocalPath;
+  // Danh sách ảnh đang đính kèm trước khi gửi (tối đa _soAnhDinhKemToiDa).
+  final List<String> _danhSachAnhDinhKem = [];
   bool _dangTraLoi = false;
   // Công tắc "Chế độ hướng dẫn": true = AI chỉ gợi mở, không giải hộ (đúng
   // luật sư phạm trong system prompt gốc). false = tạm vô hiệu hóa luật đó,
@@ -158,6 +185,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
     _textController = TextEditingController();
     _baiTapDinhKem = widget.cauHoiGoiY;
     _scrollController = ScrollController()..addListener(_theoDoiViTriCuon);
+    // Mỗi khi bàn phím mở/đóng (focus đổi trạng thái) đều thu gọn lại nút
+    // "+"/camera về mặc định (xem _daBamNutMoRong) - vẽ lại UI qua setState.
+    _focusOTraLoi.addListener(_khiFocusDoi);
     _dieuKhienXoayNutThem = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 550));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -179,9 +209,16 @@ class _KhungChatModalState extends State<_KhungChatModal>
     }
   }
 
+  // Gọi mỗi khi ô nhập được/mất focus - luôn reset về trạng thái thu gọn
+  // mặc định để lần chạm tiếp theo vào ô nhập lại thu gọn y như ban đầu.
+  void _khiFocusDoi() {
+    if (mounted) setState(() => _daBamNutMoRong = false);
+  }
+
   @override
   void dispose() {
     _scrollController.removeListener(_theoDoiViTriCuon);
+    _focusOTraLoi.removeListener(_khiFocusDoi);
     _overlayTuyChon?.remove();
     _textController.dispose();
     _scrollController.dispose();
@@ -345,7 +382,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
     // kèm (_baiTapDinhKem) - lúc đó sẽ tự dùng câu hỏi mặc định bên dưới,
     // giữ đúng trải nghiệm "bấm 1 phát là hỏi được" như trước, nhưng không
     // còn nhồi cả đề bài vào bong bóng chat hiển thị.
-    if (text.isEmpty && _anhDinhKemLocalPath == null && _baiTapDinhKem == null) {
+    if (text.isEmpty && _danhSachAnhDinhKem.isEmpty && _baiTapDinhKem == null) {
       return;
     }
 
@@ -367,7 +404,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       return;
     }
 
-    final String? anhGuiDi = _anhDinhKemLocalPath;
+    final List<String> anhGuiDi = List<String>.from(_danhSachAnhDinhKem);
 
     // Nếu đang trả lời một tin nhắn -> lưu trích dẫn riêng để hiển thị
     // dạng "↩ Bạn đã trả lời ..." phía trên bong bóng, KHÔNG ghép vào nội dung
@@ -409,7 +446,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       _danhSachTinNhan.add({
         'noiDung': textHienThi,
         'laCuaMinh': true,
-        'hinhAnhLocalPath': anhGuiDi,
+        if (anhGuiDi.isNotEmpty) 'danhSachAnhLocalPath': anhGuiDi,
         'thoiGian': DateTime.now().toIso8601String(),
         if (traLoiTrichDan != null) 'traLoiTrichDan': traLoiTrichDan,
         if (traLoiLaCuaMinh != null) 'traLoiLaCuaMinh': traLoiLaCuaMinh,
@@ -418,7 +455,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
           'baiTapNoiDungDayDu': baiTapNoiDungDayDu,
       });
       _textController.clear();
-      _anhDinhKemLocalPath = null;
+      _danhSachAnhDinhKem.clear();
       _tinDangDuocTraLoi = null;
       _baiTapDinhKem = null;
       _dangTraLoi = true;
@@ -475,22 +512,25 @@ class _KhungChatModalState extends State<_KhungChatModal>
               tinNhanTrongCuaSo.lastWhere(
                   (m) =>
                       m['laCuaMinh'] == true &&
-                      m['hinhAnhLocalPath'] != null &&
-                      m['hinhAnhLocalPath'].toString().isNotEmpty,
+                      _danhSachAnhTuTinNhan(m).isNotEmpty,
                   orElse: () => const {}));
-          if (laTinCuoiCoAnh &&
-              msg['hinhAnhLocalPath'] != null &&
-              msg['hinhAnhLocalPath'].toString().isNotEmpty) {
-            try {
-              final bytes = await File(msg['hinhAnhLocalPath']).readAsBytes();
-              parts.add({
-                'inlineData': {
-                  'mimeType': 'image/jpeg',
-                  'data': base64Encode(bytes),
-                }
-              });
-            } catch (e) {
-              debugPrint('Lỗi khi đọc/mã hóa ảnh đính kèm gửi AI: $e');
+          if (laTinCuoiCoAnh) {
+            // Gửi TẤT CẢ ảnh của tin nhắn này cho AI (tối đa
+            // _soAnhDinhKemToiDa ảnh/tin nhắn) - chỉ tin nhắn CUỐI có ảnh
+            // mới được gửi kèm, để tránh tốn quota với ảnh cũ không còn
+            // liên quan tới câu hỏi hiện tại.
+            for (final duongDan in _danhSachAnhTuTinNhan(msg)) {
+              try {
+                final bytes = await File(duongDan).readAsBytes();
+                parts.add({
+                  'inlineData': {
+                    'mimeType': 'image/jpeg',
+                    'data': base64Encode(bytes),
+                  }
+                });
+              } catch (e) {
+                debugPrint('Lỗi khi đọc/mã hóa ảnh đính kèm gửi AI: $e');
+              }
             }
           }
           if (parts.isNotEmpty) contents.add({'role': 'user', 'parts': parts});
@@ -596,10 +636,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
     if (xacNhan != true) return;
 
     for (final msg in _danhSachTinNhan) {
-      final duongDanAnh = msg['hinhAnhLocalPath'];
-      if (duongDanAnh != null && duongDanAnh.toString().isNotEmpty) {
+      for (final duongDanAnh in _danhSachAnhTuTinNhan(msg)) {
         try {
-          final anhCu = File(duongDanAnh.toString());
+          final anhCu = File(duongDanAnh);
           if (await anhCu.exists()) await anhCu.delete();
         } catch (e) {
           debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
@@ -625,7 +664,16 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // "Chế độ hướng dẫn" bên dưới: BackdropFilter + TrangThaiUngDung.
   // glassBlurNotifier, nền trong suốt có viền sáng mờ, thay vì nền đặc màu
   // như trước.
+  // Cho phép đính kèm tối đa _soAnhDinhKemToiDa (5) ảnh/tin nhắn: "Chụp
+  // ảnh" thêm từng ảnh 1, "Chọn từ thư viện" cho chọn nhiều ảnh cùng lúc -
+  // cả 2 đều tự cắt bớt nếu vượt quá số chỗ trống còn lại.
   void _hienChonNguonAnh(BuildContext context) {
+    if (_danhSachAnhDinhKem.length >= _soAnhDinhKemToiDa) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text('Chỉ được đính kèm tối đa $_soAnhDinhKemToiDa ảnh/lần.')));
+      return;
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
@@ -682,8 +730,12 @@ class _KhungChatModalState extends State<_KhungChatModal>
                               'chat_img',
                               chatLuong: 60,
                               nguon: ImageSource.camera);
-                          if (duongDanAnh != null && mounted) {
-                            setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                          if (duongDanAnh != null &&
+                              mounted &&
+                              _danhSachAnhDinhKem.length <
+                                  _soAnhDinhKemToiDa) {
+                            setState(
+                                () => _danhSachAnhDinhKem.add(duongDanAnh));
                           }
                         },
                       ),
@@ -706,12 +758,18 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                 fontWeight: FontWeight.w600)),
                         onTap: () async {
                           Navigator.pop(ctx);
-                          final duongDanAnh = await chonVaLuuAnhLocal(
+                          // Số chỗ trống còn lại - chọn bù thêm bao nhiêu
+                          // cũng chỉ lấy đủ số này, không cho vượt quá 5.
+                          final soChoConLai =
+                              _soAnhDinhKemToiDa - _danhSachAnhDinhKem.length;
+                          if (soChoConLai <= 0) return;
+                          final danhSachAnh = await chonVaLuuNhieuAnhLocal(
                               'chat_img',
                               chatLuong: 60,
-                              nguon: ImageSource.gallery);
-                          if (duongDanAnh != null && mounted) {
-                            setState(() => _anhDinhKemLocalPath = duongDanAnh);
+                              soLuongToiDa: soChoConLai);
+                          if (danhSachAnh.isNotEmpty && mounted) {
+                            setState(
+                                () => _danhSachAnhDinhKem.addAll(danhSachAnh));
                           }
                         },
                       ),
@@ -1067,7 +1125,13 @@ class _KhungChatModalState extends State<_KhungChatModal>
             Expanded(
               child: Stack(
                 children: [
-                  ListView.builder(
+                  // "Ấn vào khoảng không" (vùng trống trong danh sách chat)
+                  // sẽ tắt bàn phím -> quay lại đúng trạng thái "chưa nhắn"
+                  // (ô nhập hiện lại 2 nút "+"/camera, thu gọn bàn phím).
+                  GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => FocusScope.of(context).unfocus(),
+                    child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(20),
                     itemCount: _danhSachTinNhan.length + (_dangTraLoi ? 1 : 0),
@@ -1080,7 +1144,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         key: Key(item['thoiGian'] ?? index.toString()),
                         tinNhan: item['noiDung'] ?? '',
                         laCuaMinh: item['laCuaMinh'] ?? false,
-                        hinhAnhLocalPath: item['hinhAnhLocalPath'],
+                        danhSachAnhLocalPath: _danhSachAnhTuTinNhan(item),
                         traLoiTrichDan: item['traLoiTrichDan'],
                         traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
                         baiTapTrichDan: item['baiTapTrichDan'],
@@ -1098,6 +1162,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         },
                       );
                     },
+                  ),
                   ),
                   // Mũi tên "cuộn xuống tin nhắn mới nhất" - chỉ hiện khi
                   // đang lướt lên xem tin nhắn cũ (không ở gần cuối danh
@@ -1268,81 +1333,120 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         ],
                       ),
                     ),
-                  if (_anhDinhKemLocalPath != null)
-                    Stack(
-                      children: [
-                        Container(
-                            margin: const EdgeInsets.only(bottom: 10, left: 10),
-                            height: 80,
-                            width: 80,
-                            decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                image: DecorationImage(
-                                    image:
-                                        FileImage(File(_anhDinhKemLocalPath!)),
-                                    fit: BoxFit.cover))),
-                        Positioned(
-                            top: -10,
-                            right: -10,
-                            child: IconButton(
-                                icon:
-                                    const Icon(Icons.cancel, color: Colors.red),
-                                onPressed: () => setState(
-                                    () => _anhDinhKemLocalPath = null))),
-                      ],
+                  if (_danhSachAnhDinhKem.isNotEmpty)
+                    SizedBox(
+                      height: 88,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(bottom: 10, left: 4),
+                        itemCount: _danhSachAnhDinhKem.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, i) => Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                                height: 80,
+                                width: 80,
+                                decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    image: DecorationImage(
+                                        image: FileImage(
+                                            File(_danhSachAnhDinhKem[i])),
+                                        fit: BoxFit.cover))),
+                            Positioned(
+                                top: -10,
+                                right: -10,
+                                child: IconButton(
+                                    icon: const Icon(Icons.cancel,
+                                        color: Colors.red),
+                                    onPressed: () => setState(
+                                        () => _danhSachAnhDinhKem
+                                            .removeAt(i)))),
+                          ],
+                        ),
+                      ),
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Nút "+" - mở bảng tuỳ chọn (hiện có: Chế độ hướng
-                      // dẫn) trong 1 ô kính mờ (glassmorphic), gom tất cả
-                      // tuỳ chọn phụ vào 1 chỗ thay vì chiếm chỗ cố định.
-                      CompositedTransformTarget(
-                        link: _lienKetNutThem,
-                        child: Container(
-                          key: _nutThemKey,
-                          decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isDark
-                                  ? const Color(0xFF232838)
-                                  : Colors.grey.shade100),
-                          child: IconButton(
-                            icon: RotationTransition(
-                              turns: _dieuKhienXoayNutThem,
-                              child: Icon(Icons.add_rounded,
+                  // Thu gọn 2 nút "+"/camera lại khi bàn phím đang mở (giống
+                  // Messenger) để ô nhập có thêm chỗ - trừ khi người dùng vừa
+                  // bấm mũi tên ">" để hiện lại (_daBamNutMoRong). Hễ rời ô
+                  // nhập rồi chạm lại thì tự thu gọn như ban đầu (xử lý ở
+                  // _khiFocusDoi).
+                  Builder(builder: (context) {
+                    final bool thuGonNutPhu =
+                        _focusOTraLoi.hasFocus && !_daBamNutMoRong;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (thuGonNutPhu)
+                          // Mũi tên ">" thay thế tạm cho 2 nút "+"/camera -
+                          // bấm vào để hiện lại 2 nút đó ngay tại chỗ, không
+                          // tắt bàn phím.
+                          Container(
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isDark
+                                    ? const Color(0xFF232838)
+                                    : Colors.grey.shade100),
+                            child: IconButton(
+                              icon: Icon(Icons.chevron_right_rounded,
                                   color: isDark
                                       ? const Color(0xFFBAE6FD)
                                       : Colors.blueGrey.shade600),
+                              onPressed: () =>
+                                  setState(() => _daBamNutMoRong = true),
                             ),
-                            onPressed: () {
-                              // Xoay đúng 1/4 vòng (như 1 trong 4 phần chia
-                              // đều mặt đồng hồ) khi mở, và tự xoay ngược lại
-                              // khi đóng - được xử lý bên trong
-                              // _hienThiBangTuyChon/_dongBangTuyChon.
-                              _hienThiBangTuyChon(context);
-                            },
+                          )
+                        else ...[
+                          // Nút "+" - mở bảng tuỳ chọn (hiện có: Chế độ hướng
+                          // dẫn) trong 1 ô kính mờ (glassmorphic), gom tất cả
+                          // tuỳ chọn phụ vào 1 chỗ thay vì chiếm chỗ cố định.
+                          CompositedTransformTarget(
+                            link: _lienKetNutThem,
+                            child: Container(
+                              key: _nutThemKey,
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDark
+                                      ? const Color(0xFF232838)
+                                      : Colors.grey.shade100),
+                              child: IconButton(
+                                icon: RotationTransition(
+                                  turns: _dieuKhienXoayNutThem,
+                                  child: Icon(Icons.add_rounded,
+                                      color: isDark
+                                          ? const Color(0xFFBAE6FD)
+                                          : Colors.blueGrey.shade600),
+                                ),
+                                onPressed: () {
+                                  // Xoay đúng 1/4 vòng (như 1 trong 4 phần
+                                  // chia đều mặt đồng hồ) khi mở, và tự xoay
+                                  // ngược lại khi đóng - được xử lý bên trong
+                                  // _hienThiBangTuyChon/_dongBangTuyChon.
+                                  _hienThiBangTuyChon(context);
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isDark
-                                ? const Color(0xFF232838)
-                                : Colors.grey.shade100),
-                        child: IconButton(
-                          icon: Icon(Icons.camera_alt_rounded,
-                              color: isDark
-                                  ? const Color(0xFFBAE6FD)
-                                  : Colors.blueGrey.shade600),
-                          onPressed: () => _hienChonNguonAnh(context),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _textController,
+                          const SizedBox(width: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isDark
+                                    ? const Color(0xFF232838)
+                                    : Colors.grey.shade100),
+                            child: IconButton(
+                              icon: Icon(Icons.camera_alt_rounded,
+                                  color: isDark
+                                      ? const Color(0xFFBAE6FD)
+                                      : Colors.blueGrey.shade600),
+                              onPressed: () => _hienChonNguonAnh(context),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _textController,
                           focusNode: _focusOTraLoi,
                           // Bổ sung 3 dòng này để khung chat tự dãn tối đa 5 dòng
                           keyboardType: TextInputType.multiline,
@@ -1402,7 +1506,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         ),
                       ),
                     ],
-                  ),
+                  );
+                }),
                 ],
               ),
             ),

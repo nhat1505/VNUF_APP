@@ -87,6 +87,39 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
   return newImage.path;
 }
 
+// Chọn NHIỀU ảnh cùng lúc từ thư viện (ví dụ: khung chat AI cho phép đính
+// kèm tối đa 5 ảnh). soLuongToiDa chỉ dùng để giới hạn số ảnh XỬ LÝ/LƯU lại
+// (không truyền thẳng vào pickMultiImage để tương thích với các phiên bản
+// image_picker cũ chưa có tham số limit) - nếu người dùng chọn nhiều hơn,
+// phần dư sẽ bị cắt bớt ở cuối danh sách trả về.
+Future<List<String>> chonVaLuuNhieuAnhLocal(String tienTo,
+    {int chatLuong = 70, double kichThuocToiDa = 1280, int soLuongToiDa = 5}) async {
+  final picker = ImagePicker();
+  final danhSachDaChon = await picker.pickMultiImage(
+    imageQuality: chatLuong,
+    maxWidth: kichThuocToiDa,
+    maxHeight: kichThuocToiDa,
+  );
+  if (danhSachDaChon.isEmpty) return [];
+
+  final cacFileDaChon = danhSachDaChon.length > soLuongToiDa
+      ? danhSachDaChon.sublist(0, soLuongToiDa)
+      : danhSachDaChon;
+
+  final directory = await getApplicationDocumentsDirectory();
+  final List<String> ketQua = [];
+  for (final tep in cacFileDaChon) {
+    try {
+      final File newImage = await File(tep.path).copy(
+          '${directory.path}/${tienTo}_${DateTime.now().millisecondsSinceEpoch}_${ketQua.length}.jpg');
+      ketQua.add(newImage.path);
+    } catch (e) {
+      debugPrint('Lỗi khi lưu 1 ảnh trong lúc chọn nhiều ảnh: $e');
+    }
+  }
+  return ketQua;
+}
+
 // ==========================================
 // TẢI ẢNH LÊN SUPABASE STORAGE (ĐÁM MÂY)
 // ==========================================

@@ -23,10 +23,44 @@ Widget sttBadge(int stt, {Color color = const Color(0xFF0284C7)}) {
   );
 }
 
+// Hiển thị danh sách ảnh đính kèm trong 1 bong bóng chat (tối đa 5 ảnh/tin
+// nhắn). Nếu chỉ có 1 ảnh -> hiện to như cũ (width 200). Nếu nhiều hơn ->
+// chia thành lưới tối đa 3 ảnh/hàng, mỗi ô vuông ~90px. Chạm vào bất kỳ ảnh
+// nào cũng phóng to xem toàn màn hình (moAnhBieuMauPhongTo).
+Widget _luoiAnhDinhKem(List<String> duongDanAnh) {
+  if (duongDanAnh.length == 1) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Builder(
+        builder: (context) => GestureDetector(
+          onTap: () => moAnhBieuMauPhongTo(context, duongDanAnh[0]),
+          child: widgetAnhBieuMau(duongDanAnh[0], width: 200, fit: BoxFit.cover),
+        ),
+      ),
+    );
+  }
+  return Wrap(
+    spacing: 4,
+    runSpacing: 4,
+    children: duongDanAnh
+        .map((duongDan) => Builder(
+              builder: (context) => ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: GestureDetector(
+                  onTap: () => moAnhBieuMauPhongTo(context, duongDan),
+                  child: widgetAnhBieuMau(duongDan,
+                      width: 90, height: 90, fit: BoxFit.cover),
+                ),
+              ),
+            ))
+        .toList(),
+  );
+}
+
 class BongBongChat extends StatefulWidget {
   final String tinNhan;
   final bool laCuaMinh;
-  final String? hinhAnhLocalPath;
+  final List<String>? danhSachAnhLocalPath;
   final VoidCallback? onSwipeRight;
   // Trích dẫn tin nhắn được trả lời (nếu có) - hiển thị dòng
   // "↩ Bạn đã trả lời ..." phía trên bong bóng, tách biệt khỏi nội dung
@@ -42,7 +76,7 @@ class BongBongChat extends StatefulWidget {
     super.key,
     required this.tinNhan,
     required this.laCuaMinh,
-    this.hinhAnhLocalPath,
+    this.danhSachAnhLocalPath,
     this.onSwipeRight,
     this.traLoiTrichDan,
     this.traLoiLaCuaMinh,
@@ -287,16 +321,12 @@ class _BongBongChatState extends State<BongBongChat>
                           ? CrossAxisAlignment.end
                           : CrossAxisAlignment.start,
                       children: [
-                        if (widget.hinhAnhLocalPath != null &&
-                            widget.hinhAnhLocalPath!.isNotEmpty)
+                        if (widget.danhSachAnhLocalPath != null &&
+                            widget.danhSachAnhLocalPath!.isNotEmpty)
                           Padding(
                               padding: const EdgeInsets.only(bottom: 8.0),
-                              child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: widgetAnhBieuMau(
-                                      widget.hinhAnhLocalPath!,
-                                      width: 200,
-                                      fit: BoxFit.cover))),
+                              child: _luoiAnhDinhKem(
+                                  widget.danhSachAnhLocalPath!)),
                         if (tinNhan.isNotEmpty)
                           Text(tinNhan.replaceAll('**', ''),
                               style: TextStyle(
