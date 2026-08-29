@@ -141,13 +141,33 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // khi khung chat được mở lại (vì đây là field trong State, không lưu vào
   // SharedPreferences/lịch sử chat) - đúng yêu cầu "thoát chat thì auto bật".
   bool _cheDoHuongDan = true;
-  // Thông tư dùng làm căn cứ giải/hướng dẫn trong khung chat này. Mặc định
-  // TT99 (giữ hành vi cũ), TRỪ KHI nơi gọi mở khung chat (ví dụ từ 1 bài tập
-  // cụ thể) đã chỉ định sẵn qua widget.thongTuMacDinh (ví dụ mở từ bài tập
-  // môn KT HCSN thì tự động chọn sẵn TT24). Field trong State, không lưu
-  // lịch sử - mỗi phiên chat mới đều tính lại từ đầu theo ngữ cảnh mở.
-  late ThongTuTaiKhoan _thongTuChat =
-      widget.thongTuMacDinh ?? ThongTuTaiKhoan.tt99;
+  // (CÁC) Thông tư dùng làm căn cứ giải/hướng dẫn trong khung chat này.
+  // Cho phép chọn ĐỒNG THỜI cả 3 Thông tư (99/24/133), không còn giới hạn
+  // chọn 1. Mặc định chỉ chọn sẵn TT99 (giữ hành vi cũ), TRỪ KHI nơi gọi mở
+  // khung chat (ví dụ từ 1 bài tập cụ thể) đã chỉ định sẵn qua
+  // widget.thongTuMacDinh (ví dụ mở từ bài tập môn KT HCSN thì tự động chọn
+  // sẵn TT24). Luôn phải còn lại ít nhất 1 Thông tư được chọn (xem
+  // _bamChonThongTu) - Field trong State, không lưu lịch sử - mỗi phiên chat
+  // mới đều tính lại từ đầu theo ngữ cảnh mở.
+  late Set<ThongTuTaiKhoan> _thongTuChat = {
+    widget.thongTuMacDinh ?? ThongTuTaiKhoan.tt99
+  };
+
+  // Bật/tắt 1 Thông tư trong tập đang chọn. Không cho bỏ chọn nếu đó là lựa
+  // chọn cuối cùng - luôn phải có ít nhất 1 Thông tư để AI có căn cứ trả
+  // lời (không được rơi vào trạng thái không chọn gì).
+  void _bamChonThongTu(
+      ThongTuTaiKhoan tt, void Function(void Function()) capNhatOverlay) {
+    setState(() {
+      if (_thongTuChat.contains(tt)) {
+        if (_thongTuChat.length > 1) _thongTuChat.remove(tt);
+      } else {
+        _thongTuChat.add(tt);
+      }
+    });
+    capNhatOverlay(() {});
+  }
+
   // Tin nhắn đang được trả lời (hiện thanh preview phía trên ô nhập) -----
   Map<String, dynamic>? _tinDangDuocTraLoi;
 
@@ -248,13 +268,31 @@ class _KhungChatModalState extends State<_KhungChatModal>
     });
   }
 
-  String _xayDungSystemPrompt(bool cheDoHuongDan, ThongTuTaiKhoan thongTu) {
-    final bool laTT24 = thongTu == ThongTuTaiKhoan.tt24;
-    // Chọn đúng nguồn dữ liệu hệ thống tài khoản theo Thông tư đang được
-    // chọn trong khung chat này - KHÔNG được trộn lẫn 2 hệ thống tài khoản.
-    final String duLieuHTTK = json.encode(laTT24
-        ? DataBaseGiaLap.heThongTaiKhoanTT24
-        : DataBaseGiaLap.heThongTaiKhoan);
+  String _xayDungSystemPrompt(
+      bool cheDoHuongDan, Set<ThongTuTaiKhoan> dsThongTu) {
+    final bool coTT99 = dsThongTu.contains(ThongTuTaiKhoan.tt99);
+    final bool coTT24 = dsThongTu.contains(ThongTuTaiKhoan.tt24);
+    final bool coTT133 = dsThongTu.contains(ThongTuTaiKhoan.tt133);
+    // Tên đầy đủ từng Thông tư đang được chọn - dùng lại ở nhiều chỗ bên
+    // dưới (luật số 2, ranh giới Thông tư) nên gom sẵn thành danh sách.
+    final List<String> tenCacThongTuDaChon = [
+      if (coTT99) 'Thông tư số 99/2025/TT-BTC (áp dụng cho doanh nghiệp lớn)',
+      if (coTT24)
+        'Thông tư số 24/2024/TT-BTC (áp dụng cho đơn vị kế toán hành chính sự nghiệp - HCSN)',
+      if (coTT133)
+        'Thông tư số 133/2016/TT-BTC (áp dụng cho doanh nghiệp nhỏ và vừa)',
+    ];
+    // Gộp dữ liệu hệ thống tài khoản của TẤT CẢ Thông tư đang được chọn,
+    // nhưng vẫn nhóm riêng theo từng Thông tư trong JSON (KHÔNG trộn lẫn
+    // thành 1 danh sách phẳng) để AI luôn biết 1 tài khoản đang tra thuộc
+    // Thông tư nào, tránh gán nhầm tài khoản giữa các Thông tư.
+    final Map<String, dynamic> duLieuTheoThongTu = {
+      if (coTT99) 'Thông tư 99/2025/TT-BTC': DataBaseGiaLap.heThongTaiKhoan,
+      if (coTT24) 'Thông tư 24/2024/TT-BTC': DataBaseGiaLap.heThongTaiKhoanTT24,
+      if (coTT133)
+        'Thông tư 133/2016/TT-BTC': DataBaseGiaLap.heThongTaiKhoanTT133,
+    };
+    final String duLieuHTTK = json.encode(duLieuTheoThongTu);
     // Luật số 1 thay đổi theo trạng thái công tắc "Chế độ hướng dẫn":
     // - Bật: giữ nguyên tinh thần sư phạm gốc, KHÔNG giải hộ, chỉ gợi mở.
     // - Tắt: sinh viên chủ động xin xem lời giải trực tiếp, luật này được
@@ -262,15 +300,29 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final String luatSoMot = cheDoHuongDan
         ? '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang BẬT: KHÔNG đưa đáp án định khoản cuối cùng ngay lập tức. Đóng vai người hướng dẫn, trình bày CHI TIẾT, đầy đủ TỪNG BƯỚC (xác định đối tượng kế toán bị ảnh hưởng, phân tích tăng/giảm Tài sản - Nguồn vốn - Doanh thu - Chi phí, gợi ý tra cứu số hiệu tài khoản), đặt câu hỏi gợi mở để sinh viên tự suy luận ra đáp án, không vội chốt kết quả.'
         : '1. CHẾ ĐỘ HƯỚNG DẪN CHI TIẾT đang TẮT: Trả lời NGẮN GỌN, đi thẳng vào trọng tâm câu hỏi, TRÁNH lan man dài dòng hay liệt kê lại lý thuyết không cần thiết. Đưa thẳng đáp án định khoản cuối cùng, kèm 1-2 câu giải thích ngắn gọn vì sao ghi Nợ/Có như vậy, KHÔNG đặt câu hỏi gợi mở ngược lại.';
-    // Luật số 2 (chế độ kế toán áp dụng) đổi theo Thông tư đang chọn - đây
-    // là ràng buộc BẮT BUỘC, không được lẫn giữa 2 chế độ kế toán.
-    final String luatSoHai = laTT24
-        ? '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo Thông tư số 24/2024/TT-BTC (áp dụng cho đơn vị kế toán hành chính sự nghiệp - HCSN). BẮT BUỘC bám sát tuyệt đối Thông tư 24 và nội dung BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP được cung cấp bên dưới làm căn cứ chính để giải thích, hướng dẫn hạch toán - TUYỆT ĐỐI KHÔNG dùng số hiệu tài khoản hay quy định của Thông tư 99 khi đang ở chế độ này.'
-        : '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo Thông tư số 99/2025/TT-BTC. Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư này.';
+    // Luật số 2 (chế độ kế toán áp dụng) đổi theo (các) Thông tư đang chọn -
+    // đây là ràng buộc BẮT BUỘC, không được lẫn số hiệu tài khoản giữa các
+    // chế độ kế toán khác nhau. Khi sinh viên bật nhiều hơn 1 Thông tư cùng
+    // lúc, phải nói rõ AI cần xác định đúng nghiệp vụ thuộc Thông tư nào
+    // trước khi trả lời (thay vì mặc định 1 Thông tư duy nhất như trước).
+    final String luatSoHai = dsThongTu.length > 1
+        ? '2. Chế độ kế toán áp dụng: Sinh viên đang bật ĐỒNG THỜI ${dsThongTu.length} chế độ kế toán: ${tenCacThongTuDaChon.join('; ')}. Dữ liệu hệ thống tài khoản bên dưới được nhóm riêng theo từng Thông tư - trước khi trả lời, BẮT BUỘC xác định rõ nghiệp vụ sinh viên hỏi thuộc Thông tư nào (nếu sinh viên đã nói rõ hoặc ngữ cảnh cho thấy rõ thì làm theo, nếu KHÔNG rõ thì hỏi lại sinh viên đang hạch toán theo Thông tư nào trong số đang bật, hoặc trình bày riêng từng Thông tư nếu cách hạch toán khác nhau giữa chúng). TUYỆT ĐỐI KHÔNG lấy số hiệu tài khoản của Thông tư này gán nhầm cho Thông tư khác.'
+        : '2. Chế độ kế toán áp dụng: Sinh viên đang chọn giải/hướng dẫn theo ${tenCacThongTuDaChon.first}. Bám sát tuyệt đối chuẩn mực và quy định theo Thông tư này${coTT24 ? ' và nội dung BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP được cung cấp bên dưới làm căn cứ chính để giải thích, hướng dẫn hạch toán' : ''} - TUYỆT ĐỐI KHÔNG dùng số hiệu tài khoản hay quy định của Thông tư khác khi đang ở chế độ này.';
+    // Ranh giới Thông tư (luật số 10) - chỉ còn cần cảnh báo/từ chối đối với
+    // (các) Thông tư CHƯA được bật trong bảng tuỳ chọn, vì giờ cả 3 Thông tư
+    // (99/24/133) đều đã có dữ liệu và đều có thể được chọn cùng lúc.
+    final List<String> tenCacThongTuChuaChon = [
+      if (!coTT99) 'Thông tư 99/2025/TT-BTC',
+      if (!coTT24) 'Thông tư 24/2024/TT-BTC',
+      if (!coTT133) 'Thông tư 133/2016/TT-BTC',
+    ];
+    final String ranhGioiThongTu = tenCacThongTuChuaChon.isEmpty
+        ? '10. Ranh giới Thông tư: Sinh viên đang bật cả 3 Thông tư (99/24/133) cùng lúc - luôn trả lời đúng phạm vi Thông tư mà nghiệp vụ thuộc về theo luật số 2 ở trên, không suy diễn hay mượn tài khoản của Thông tư khác.'
+        : '10. Ranh giới Thông tư: Ứng dụng hiện đang chỉ bật: ${tenCacThongTuDaChon.join(', ')}. Nếu câu hỏi của sinh viên thuộc bản chất của ${tenCacThongTuChuaChon.join(', ')} (Thông tư chưa được bật ở trên) hoặc dùng tài khoản chỉ có ở đó, phải nói rõ nghiệp vụ này thuộc Thông tư chưa bật và gợi ý sinh viên bật thêm Thông tư tương ứng trong bảng tuỳ chọn "Giải/hướng dẫn theo", không được suy diễn hay mượn tạm tài khoản của Thông tư khác để trả lời thay.';
     // Chỉ nhúng bài giảng HCSN (dữ liệu khá lớn) khi thực sự cần - tức khi
-    // đang ở chế độ Thông tư 24, để không làm chậm/tốn kém các câu hỏi TT99.
+    // Thông tư 24 đang được bật, để không làm chậm/tốn kém các câu hỏi khác.
     final String khoiBaiGiang =
-        laTT24 && DataBaseGiaLap.baiGiangKeToanHCSN.isNotEmpty
+        coTT24 && DataBaseGiaLap.baiGiangKeToanHCSN.isNotEmpty
             ? '''
 
       BÀI GIẢNG KẾ TOÁN HÀNH CHÍNH SỰ NGHIỆP (Thông tư 24/2024/TT-BTC - BẮT BUỘC dùng làm căn cứ chính khi giải thích/hướng dẫn, ưu tiên cách trình bày và ví dụ trong bài giảng này hơn kiến thức chung):
@@ -299,7 +351,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       7. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
       8. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
       9. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
-      10. Ranh giới Thông tư: Ứng dụng hiện chỉ hỗ trợ Thông tư 99/2025/TT-BTC (doanh nghiệp lớn) và Thông tư 24/2024/TT-BTC (đơn vị hành chính sự nghiệp). Nếu câu hỏi của sinh viên thuộc bản chất của Thông tư 133 (doanh nghiệp nhỏ và vừa) hoặc dùng tài khoản chỉ có ở đó, phải nói rõ: "Nghiệp vụ này thuộc phạm vi Thông tư 133 - hiện ứng dụng chưa hỗ trợ, sẽ được bổ sung sau", không được suy diễn hay mượn tạm tài khoản của Thông tư 99/24 để trả lời thay.
+      $ranhGioiThongTu
       11. Nếu không chắc chắn về một quy định, số hiệu tài khoản hoặc cách xử lý, phải nói thẳng "Tôi chưa đủ căn cứ để khẳng định điều này" thay vì đoán.
       12. KẾT LUẬN CUỐI CÂU TRẢ LỜI (BẮT BUỘC): Dù đang ở chế độ nào, LUÔN kết thúc mỗi câu trả lời bằng một đoạn ngắn bắt đầu bằng "Kết luận:" để tóm tắt lại nội dung chính vừa trình bày. Nếu CHẾ ĐỘ HƯỚNG DẪN đang BẬT, phần kết luận này CHỈ tóm tắt lại các bước/gợi ý đã đưa ra và câu hỏi gợi mở, TUYỆT ĐỐI KHÔNG được nêu thẳng đáp án định khoản cuối cùng (giữ đúng tinh thần không giải hộ ở mục 1). Nếu CHẾ ĐỘ HƯỚNG DẪN đang TẮT, phần kết luận này phải nêu rõ đáp án định khoản cuối cùng (ghi Nợ tài khoản nào, Có tài khoản nào, số tiền nếu có).
 
@@ -568,7 +620,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
       await GioiHanGuiAI.ghiNhanDaGui(widget.maSV);
 
       final luongPhanHoi = _goiGeminiQuaEdgeFunction(
-        systemPrompt: _xayDungSystemPrompt(_cheDoHuongDan, _thongTuChat),
+        systemPrompt:
+            _xayDungSystemPrompt(_cheDoHuongDan, Set.of(_thongTuChat)),
         contents: contents,
       );
 
@@ -810,8 +863,11 @@ class _KhungChatModalState extends State<_KhungChatModal>
         ),
         child: Text(
           nhan,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: duocChon ? FontWeight.bold : FontWeight.normal,
             color: duocChon
                 ? mauChinh
@@ -982,34 +1038,47 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Có thể chọn nhiều Thông tư cùng lúc.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? Colors.white54 : Colors.black45,
+                              ),
+                            ),
                             const SizedBox(height: 8),
                             Row(
                               children: [
                                 Expanded(
                                   child: _nutChonThongTuChat(
                                     nhan: 'Thông tư 99',
-                                    duocChon:
-                                        _thongTuChat == ThongTuTaiKhoan.tt99,
+                                    duocChon: _thongTuChat
+                                        .contains(ThongTuTaiKhoan.tt99),
                                     isDark: isDark,
-                                    onTap: () {
-                                      setState(() =>
-                                          _thongTuChat = ThongTuTaiKhoan.tt99);
-                                      capNhatOverlay(() {});
-                                    },
+                                    onTap: () => _bamChonThongTu(
+                                        ThongTuTaiKhoan.tt99, capNhatOverlay),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
                                 Expanded(
                                   child: _nutChonThongTuChat(
                                     nhan: 'Thông tư 24',
-                                    duocChon:
-                                        _thongTuChat == ThongTuTaiKhoan.tt24,
+                                    duocChon: _thongTuChat
+                                        .contains(ThongTuTaiKhoan.tt24),
                                     isDark: isDark,
-                                    onTap: () {
-                                      setState(() =>
-                                          _thongTuChat = ThongTuTaiKhoan.tt24);
-                                      capNhatOverlay(() {});
-                                    },
+                                    onTap: () => _bamChonThongTu(
+                                        ThongTuTaiKhoan.tt24, capNhatOverlay),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: _nutChonThongTuChat(
+                                    nhan: 'Thông tư 133',
+                                    duocChon: _thongTuChat
+                                        .contains(ThongTuTaiKhoan.tt133),
+                                    isDark: isDark,
+                                    onTap: () => _bamChonThongTu(
+                                        ThongTuTaiKhoan.tt133, capNhatOverlay),
                                   ),
                                 ),
                               ],
@@ -1073,9 +1142,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final double chieuCaoBanPhim = MediaQuery.of(context).viewInsets.bottom;
 
     final double chieuCaoKhung = chieuCaoBanPhim > 0
-        ? (chieuCaoManHinh * 0.95 - chieuCaoBanPhim)
-            .clamp(chieuCaoManHinh * 0.5, chieuCaoManHinh * 0.95)
-        : chieuCaoManHinh * 0.92;
+        ? (chieuCaoManHinh * 0.80 - chieuCaoBanPhim)
+            .clamp(chieuCaoManHinh * 0.5, chieuCaoManHinh * 0.80)
+        : chieuCaoManHinh * 0.80;
     return Padding(
       padding: EdgeInsets.only(bottom: chieuCaoBanPhim),
       child: Container(
