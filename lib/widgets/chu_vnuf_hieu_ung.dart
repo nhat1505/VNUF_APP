@@ -16,6 +16,7 @@ class ChuVNUFHieuUng extends StatefulWidget {
   final String hauTo; // Chuỗi tĩnh nối thêm phía sau, vd " Admin"
   final double fontSize;
   final Color mauChu;
+  final double doDayChu; // letterSpacing - mặc định 0.5 như bản gốc chữ VNUF
   final Duration thoiLuong; // tổng thời lượng toàn bộ chuỗi hiệu ứng
   final Duration thoiLuongMoiChu; // thời lượng riêng của mỗi ký tự
   final Duration doTreMoiChu; // độ trễ giữa ký tự sau so với ký tự trước
@@ -26,6 +27,7 @@ class ChuVNUFHieuUng extends StatefulWidget {
     this.hauTo = '',
     this.fontSize = 22,
     this.mauChu = Colors.white,
+    this.doDayChu = 0.5,
     this.thoiLuong = const Duration(milliseconds: 1300),
     this.thoiLuongMoiChu = const Duration(milliseconds: 650),
     this.doTreMoiChu = const Duration(milliseconds: 150),
@@ -42,8 +44,39 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
   @override
   void initState() {
     super.initState();
-    _dieuKhien = AnimationController(vsync: this, duration: widget.thoiLuong)
-      ..forward();
+
+    // Tổng thời lượng KHÔNG được để cố định 1 con số cho mọi chuỗi, vì tên
+    // người dùng thật (vd "NGUYỄN LONG NHẬT") dài hơn nhiều so với "VNUF".
+    // Nếu giữ nguyên khung giờ cố định, ký tự cuối sẽ bị "hết giờ" trước khi
+    // tới lượt (SNAP hiện ngay, không animate) - hoặc nếu nén nhịp so le lại
+    // cho vừa khít thì cả chuỗi lại chạy vụt quá nhanh, không còn đẹp.
+    //
+    // Cách đúng: để tổng thời lượng animation TỰ GIÃN RA theo độ dài chuỗi,
+    // giữ nguyên nhịp so le gốc (doTreMoiChu) giữa các ký tự. Đồng thời đảm
+    // bảo tối thiểu GẤP ĐÔI thời lượng gốc cho những chuỗi dài hơn "VNUF",
+    // để tên dài luôn có đủ thời gian chạy chậm rãi, rõ ràng, không bị gấp.
+    final int soKyTu = widget.chu.length;
+    final int msGocMoiChu = widget.thoiLuongMoiChu.inMilliseconds;
+    final int msDoTre = widget.doTreMoiChu.inMilliseconds;
+    final int msTheoDoDaiTuNhien =
+        soKyTu > 0 ? (soKyTu - 1) * msDoTre + msGocMoiChu : msGocMoiChu;
+    final int msGoc = widget.thoiLuong.inMilliseconds;
+
+    int msThucTe = msTheoDoDaiTuNhien > msGoc ? msTheoDoDaiTuNhien : msGoc;
+    // Chuỗi dài hơn hẳn "VNUF" (4 ký tự) -> đảm bảo tối thiểu gấp đôi.
+    if (soKyTu > 4 && msThucTe < msGoc * 2) {
+      msThucTe = msGoc * 2;
+    }
+
+    _dieuKhien = AnimationController(
+        vsync: this, duration: Duration(milliseconds: msThucTe));
+
+    // Đợi đúng 1 frame sau khi layout/route-transition ổn định rồi mới bắt
+    // đầu chạy hiệu ứng, tránh bị "va" vào hiệu ứng chuyển trang lúc mới vào
+    // Dashboard hoặc rebuild do dữ liệu đang tải xong đúng lúc.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _dieuKhien.forward(from: 0);
+    });
   }
 
   @override
@@ -55,26 +88,31 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
   @override
   Widget build(BuildContext context) {
     final int soKyTu = widget.chu.length;
-    final double tongMs = widget.thoiLuong.inMilliseconds.toDouble();
+    // Dùng ĐÚNG thời lượng thật của controller (đã tự giãn theo độ dài ở
+    // initState) làm mốc quy đổi phần trăm, không dùng widget.thoiLuong gốc
+    // nữa - nếu không các mốc batDau/ketThuc sẽ tính sai tỉ lệ.
+    final double tongMs = _dieuKhien.duration!.inMilliseconds.toDouble();
     final double doTre = widget.doTreMoiChu.inMilliseconds / tongMs;
     final double doDaiHienThi = widget.thoiLuongMoiChu.inMilliseconds / tongMs;
+
 
     final TextStyle kieuMong = TextStyle(
       color: widget.mauChu,
       fontSize: widget.fontSize,
       fontWeight: FontWeight.w400,
-      letterSpacing: 0.5,
+      letterSpacing: widget.doDayChu,
     );
     final TextStyle kieuDam = TextStyle(
       color: widget.mauChu,
       fontSize: widget.fontSize,
       fontWeight: FontWeight.w800,
-      letterSpacing: 0.5,
+      letterSpacing: widget.doDayChu,
     );
 
-    return AnimatedBuilder(
-      animation: _dieuKhien,
-      builder: (context, _) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _dieuKhien,
+        builder: (context, _) {
         final List<Widget> danhSachKyTu = [];
         for (int i = 0; i < soKyTu; i++) {
           final double batDau = (i * doTre).clamp(0.0, 1.0);
@@ -152,6 +190,7 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
           ],
         );
       },
+      ),
     );
   }
 }

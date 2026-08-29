@@ -11,6 +11,7 @@ import 'quan_ly_tien_do_gv_screen.dart';
 import 'trang_thong_bao.dart';
 import '../widgets/thanh_dieu_huong.dart';
 import '../widgets/chu_vnuf_hieu_ung.dart';
+import '../widgets/vung_cuon_co_lam_moi.dart';
 
 class DashboardGiangVien extends StatefulWidget {
   const DashboardGiangVien({super.key});
@@ -105,7 +106,8 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
   }
 
   Widget _buildTeacherHomeContent() {
-    return RefreshIndicator(
+    return VungCuonCoLamMoi(
+      mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: _lamMoiTrangChu,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -234,12 +236,13 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                           fontSize: 14,
                           letterSpacing: 0.3)),
                   const SizedBox(height: 4),
-                  const Text('THẦY/CÔ HƯỚNG DẪN',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                          fontSize: 22)),
+                  ChuVNUFHieuUng(
+                    key: ValueKey('${_vnufHieuUngLan}_ten'),
+                    chu: 'THẦY/CÔ HƯỚNG DẪN',
+                    fontSize: 22,
+                    mauChu: Colors.white,
+                    doDayChu: 1.0,
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     width: 36,

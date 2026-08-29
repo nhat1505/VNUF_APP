@@ -15,6 +15,7 @@ import 'trang_thong_bao.dart';
 import '../widgets/khung_chat_modal.dart';
 import '../widgets/thanh_dieu_huong.dart';
 import '../widgets/chu_vnuf_hieu_ung.dart';
+import '../widgets/vung_cuon_co_lam_moi.dart';
 
 class DashboardSinhVien extends StatefulWidget {
   final String tenSinhVien;
@@ -152,7 +153,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   }
 
   Widget _buildHomeContent() {
-    return RefreshIndicator(
+    return VungCuonCoLamMoi(
+      mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: () async {
         setState(() => _vnufHieuUngLan++); // buộc chữ VNUF chạy lại
         await _taiDuLieuThucTe();
@@ -286,12 +288,13 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                           fontSize: 14,
                           letterSpacing: 0.3)),
                   const SizedBox(height: 4),
-                  Text(widget.tenSinhVien.toUpperCase(),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                          fontSize: 24)),
+                  ChuVNUFHieuUng(
+                    key: ValueKey('${_vnufHieuUngLan}_ten'),
+                    chu: widget.tenSinhVien.toUpperCase(),
+                    fontSize: 24,
+                    mauChu: Colors.white,
+                    doDayChu: 1.0,
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     width: 36,

@@ -55,8 +55,8 @@ Future<void> moKhungChat(BuildContext context,
             danhSachTinNhan.add(Map<String, dynamic>.from(item));
           } else {
             coThayDoiBoNho = true;
-            for (final duongDanAnh in _danhSachAnhTuTinNhan(
-                Map<String, dynamic>.from(item))) {
+            for (final duongDanAnh
+                in _danhSachAnhTuTinNhan(Map<String, dynamic>.from(item))) {
               try {
                 final anhCu = File(duongDanAnh);
                 if (await anhCu.exists()) await anhCu.delete();
@@ -732,8 +732,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                               nguon: ImageSource.camera);
                           if (duongDanAnh != null &&
                               mounted &&
-                              _danhSachAnhDinhKem.length <
-                                  _soAnhDinhKemToiDa) {
+                              _danhSachAnhDinhKem.length < _soAnhDinhKemToiDa) {
                             setState(
                                 () => _danhSachAnhDinhKem.add(duongDanAnh));
                           }
@@ -1074,9 +1073,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final double chieuCaoBanPhim = MediaQuery.of(context).viewInsets.bottom;
 
     final double chieuCaoKhung = chieuCaoBanPhim > 0
-        ? (chieuCaoManHinh * 0.85 - chieuCaoBanPhim)
-            .clamp(chieuCaoManHinh * 0.4, chieuCaoManHinh * 0.85)
-        : chieuCaoManHinh * 0.75;
+        ? (chieuCaoManHinh * 0.95 - chieuCaoBanPhim)
+            .clamp(chieuCaoManHinh * 0.5, chieuCaoManHinh * 0.95)
+        : chieuCaoManHinh * 0.92;
     return Padding(
       padding: EdgeInsets.only(bottom: chieuCaoBanPhim),
       child: Container(
@@ -1132,37 +1131,39 @@ class _KhungChatModalState extends State<_KhungChatModal>
                     behavior: HitTestBehavior.translucent,
                     onTap: () => FocusScope.of(context).unfocus(),
                     child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(20),
-                    itemCount: _danhSachTinNhan.length + (_dangTraLoi ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == _danhSachTinNhan.length && _dangTraLoi) {
-                        return const BongBongDangGo();
-                      }
-                      final item = _danhSachTinNhan[index];
-                      return BongBongChat(
-                        key: Key(item['thoiGian'] ?? index.toString()),
-                        tinNhan: item['noiDung'] ?? '',
-                        laCuaMinh: item['laCuaMinh'] ?? false,
-                        danhSachAnhLocalPath: _danhSachAnhTuTinNhan(item),
-                        traLoiTrichDan: item['traLoiTrichDan'],
-                        traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
-                        baiTapTrichDan: item['baiTapTrichDan'],
-                        onSwipeRight: () {
-                          final textGoc = item['noiDung'] ?? '';
-                          if (textGoc.isNotEmpty) {
-                            FocusScope.of(context).requestFocus(_focusOTraLoi);
-                            setState(() {
-                              _tinDangDuocTraLoi = {
-                                'noiDung': textGoc,
-                                'laCuaMinh': item['laCuaMinh'] ?? false,
-                              };
-                            });
-                          }
-                        },
-                      );
-                    },
-                  ),
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(20),
+                      itemCount:
+                          _danhSachTinNhan.length + (_dangTraLoi ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == _danhSachTinNhan.length && _dangTraLoi) {
+                          return const BongBongDangGo();
+                        }
+                        final item = _danhSachTinNhan[index];
+                        return BongBongChat(
+                          key: Key(item['thoiGian'] ?? index.toString()),
+                          tinNhan: item['noiDung'] ?? '',
+                          laCuaMinh: item['laCuaMinh'] ?? false,
+                          danhSachAnhLocalPath: _danhSachAnhTuTinNhan(item),
+                          traLoiTrichDan: item['traLoiTrichDan'],
+                          traLoiLaCuaMinh: item['traLoiLaCuaMinh'],
+                          baiTapTrichDan: item['baiTapTrichDan'],
+                          onSwipeRight: () {
+                            final textGoc = item['noiDung'] ?? '';
+                            if (textGoc.isNotEmpty) {
+                              FocusScope.of(context)
+                                  .requestFocus(_focusOTraLoi);
+                              setState(() {
+                                _tinDangDuocTraLoi = {
+                                  'noiDung': textGoc,
+                                  'laCuaMinh': item['laCuaMinh'] ?? false,
+                                };
+                              });
+                            }
+                          },
+                        );
+                      },
+                    ),
                   ),
                   // Mũi tên "cuộn xuống tin nhắn mới nhất" - chỉ hiện khi
                   // đang lướt lên xem tin nhắn cũ (không ở gần cuối danh
@@ -1178,7 +1179,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
             ),
             Container(
               padding: EdgeInsets.fromLTRB(
-                  15, 15, 15, 15 + MediaQuery.of(context).padding.bottom),
+                  15, 8, 15, 8 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius:
@@ -1254,8 +1255,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                           ),
                           InkWell(
                             borderRadius: BorderRadius.circular(20),
-                            onTap: () =>
-                                setState(() => _baiTapDinhKem = null),
+                            onTap: () => setState(() => _baiTapDinhKem = null),
                             child: Padding(
                               padding: const EdgeInsets.all(4.0),
                               child: Icon(Icons.close,
@@ -1359,9 +1359,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
                                 child: IconButton(
                                     icon: const Icon(Icons.cancel,
                                         color: Colors.red),
-                                    onPressed: () => setState(
-                                        () => _danhSachAnhDinhKem
-                                            .removeAt(i)))),
+                                    onPressed: () => setState(() =>
+                                        _danhSachAnhDinhKem.removeAt(i)))),
                           ],
                         ),
                       ),
@@ -1447,67 +1446,68 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         Expanded(
                           child: TextField(
                             controller: _textController,
-                          focusNode: _focusOTraLoi,
-                          // Bổ sung 3 dòng này để khung chat tự dãn tối đa 5 dòng
-                          keyboardType: TextInputType.multiline,
-                          minLines: 1,
-                          maxLines: 5,
-                          // ----------------------------------------------------
-                          decoration: InputDecoration(
-                              hintText: 'Nhập câu hỏi hoặc gửi ảnh...',
-                              filled: true,
-                              fillColor: isDark
-                                  ? const Color(0xFF232838)
-                                  : Colors.grey.shade100,
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 10),
-                              // Cố định viền bo tròn chặn Dark Mode ghi đè
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide.none),
-                              enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide.none),
-                              focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide.none)),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFE0B84C), Color(0xFFB8860B)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                            focusNode: _focusOTraLoi,
+                            // Bổ sung 3 dòng này để khung chat tự dãn tối đa 5 dòng
+                            keyboardType: TextInputType.multiline,
+                            minLines: 1,
+                            maxLines: 4,
+                            // ----------------------------------------------------
+                            decoration: InputDecoration(
+                                hintText: 'Nhập câu hỏi hoặc gửi ảnh...',
+                                filled: true,
+                                fillColor: isDark
+                                    ? const Color(0xFF232838)
+                                    : Colors.grey.shade100,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 8),
+                                // Cố định viền bo tròn chặn Dark Mode ghi đè
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                    borderSide: BorderSide.none),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                    borderSide: BorderSide.none),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                    borderSide: BorderSide.none)),
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                                color: const Color(0xFFB8860B)
-                                    .withValues(alpha: 0.4),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3)),
-                          ],
                         ),
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: _xuLyGuiTin,
-                            child: const Center(
-                              child: Icon(Icons.send_rounded,
-                                  color: Colors.white, size: 20),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFE0B84C), Color(0xFFB8860B)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: const Color(0xFFB8860B)
+                                      .withValues(alpha: 0.4),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3)),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _xuLyGuiTin,
+                              child: const Center(
+                                child: Icon(Icons.send_rounded,
+                                    color: Colors.white, size: 20),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                }),
+                      ],
+                    );
+                  }),
                 ],
               ),
             ),
