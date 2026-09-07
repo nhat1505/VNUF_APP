@@ -15,32 +15,42 @@ class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
   final List<IconData> danhSachIcon;
   final ValueChanged<int> onChonTab;
-  // true: thanh hiện bình thường. false: vuốt lên đang cuộn nội dung nên thanh
-  // sẽ thụt (trượt) xuống dưới mép màn hình để nhường chỗ đọc, kéo xuống lại
-  // (cuộn ngược lên) sẽ cho thanh trượt lên hiện lại như cũ.
-  final bool hienThi;
+  // 0.0 = hiện đầy đủ, 1.0 = thụt xuống ẩn hẳn. Giá trị trung gian dùng khi
+  // đang kéo tay để thanh BÁM SÁT đúng khoảng cách vuốt (giống Facebook),
+  // không phải chỉ bật/tắt.
+  final double tienDoAn;
+  // true trong lúc ngón tay đang thực sự kéo trên màn hình -> thanh đi theo
+  // tay tức thì (không animate). false khi vừa buông tay -> "chốt" mượt về
+  // hẳn hiện hoặc hẳn ẩn bằng animation.
+  final bool dangKeoTay;
 
   const ThanhDieuHuongKinhMo({
     super.key,
     required this.currentTab,
     required this.danhSachIcon,
     required this.onChonTab,
-    this.hienThi = true,
+    this.tienDoAn = 0.0,
+    this.dangKeoTay = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final double an = tienDoAn.clamp(0.0, 1.0);
     return IgnorePointer(
-      ignoring: !hienThi,
+      ignoring: an > 0.5,
       child: AnimatedSlide(
-        duration: const Duration(milliseconds: 260),
+        // Kéo tay: bám theo ngay lập tức, không độ trễ. Buông tay: có
+        // animation ngắn để thanh "chốt" mượt về đúng 1 trong 2 trạng thái.
+        duration:
+            dangKeoTay ? Duration.zero : const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         // offset tính theo % chiều cao của chính widget này nên khi ẩn,
         // thanh sẽ trượt thụt xuống đúng bằng chiều cao của nó (khuất hẳn).
-        offset: hienThi ? Offset.zero : const Offset(0, 1.4),
+        offset: Offset(0, an * 1.4),
         child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: hienThi ? 1 : 0,
+          duration:
+              dangKeoTay ? Duration.zero : const Duration(milliseconds: 220),
+          opacity: 1 - an,
           child: Container(
             color: Colors.transparent,
             padding: EdgeInsets.only(

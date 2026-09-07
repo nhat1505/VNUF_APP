@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
@@ -63,17 +62,31 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   // tức thì như IndexedStack cũ.
   late final PageController _pageController;
   int _vnufHieuUngLan = 0; // đổi key để buộc chữ VNUF chạy lại hiệu ứng
-  // true: thanh điều hướng dưới hiện bình thường. Vuốt lên (cuộn nội dung
-  // xuống) ở BẤT KỲ tab nào trong 5 tab cũng sẽ set false để thanh thụt
-  // xuống; kéo xuống (cuộn ngược lên) set lại true để thanh hiện lên.
-  bool _hienThanhTab = true;
 
-  bool _xuLyCuonDoiThanhTab(UserScrollNotification thongBao) {
-    final huong = thongBao.direction;
-    if (huong == ScrollDirection.reverse && _hienThanhTab) {
-      setState(() => _hienThanhTab = false);
-    } else if (huong == ScrollDirection.forward && !_hienThanhTab) {
-      setState(() => _hienThanhTab = true);
+  // Khoảng cách (px) cần vuốt để thanh đi từ hiện đầy đủ -> ẩn hẳn. Số càng
+  // nhỏ thanh càng ẩn/hiện nhanh tay.
+  static const double _khoangVuotDeAn = 80.0;
+  // 0.0 = hiện đầy đủ, 1.0 = ẩn hẳn. Cập nhật LIÊN TỤC theo đúng khoảng cách
+  // ngón tay đã kéo (giống hiệu ứng thò thụt của thanh Facebook) thay vì chỉ
+  // bật/tắt theo hướng cuộn.
+  double _tienDoAnThanhTab = 0.0;
+  bool _dangKeoTayThanhTab = false;
+
+  bool _xuLyCuonDoiThanhTab(ScrollNotification thongBao) {
+    if (thongBao is ScrollUpdateNotification) {
+      final double delta = thongBao.scrollDelta ?? 0;
+      if (delta == 0) return false;
+      setState(() {
+        _dangKeoTayThanhTab = true;
+        _tienDoAnThanhTab =
+            (_tienDoAnThanhTab + delta / _khoangVuotDeAn).clamp(0.0, 1.0);
+      });
+    } else if (thongBao is ScrollEndNotification) {
+      // Buông tay: chốt mượt về hẳn ẩn hoặc hẳn hiện, tuỳ bên nào gần hơn.
+      setState(() {
+        _dangKeoTayThanhTab = false;
+        _tienDoAnThanhTab = _tienDoAnThanhTab > 0.5 ? 1.0 : 0.0;
+      });
     }
     return false;
   }
@@ -435,7 +448,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       },
       child: Scaffold(
         extendBody: true,
-        body: NotificationListener<UserScrollNotification>(
+        body: NotificationListener<ScrollNotification>(
           onNotification: _xuLyCuonDoiThanhTab,
           child: PageView(
             controller: _pageController,
@@ -462,7 +475,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
         ),
         bottomNavigationBar: ThanhDieuHuongKinhMo(
           currentTab: _currentTab,
-          hienThi: _hienThanhTab,
+          tienDoAn: _tienDoAnThanhTab,
+          dangKeoTay: _dangKeoTayThanhTab,
           danhSachIcon: const [
             Icons.folder_open_rounded,
             Icons.account_balance_wallet_outlined,
