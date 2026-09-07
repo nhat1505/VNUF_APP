@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
@@ -62,6 +63,20 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   // tức thì như IndexedStack cũ.
   late final PageController _pageController;
   int _vnufHieuUngLan = 0; // đổi key để buộc chữ VNUF chạy lại hiệu ứng
+  // true: thanh điều hướng dưới hiện bình thường. Vuốt lên (cuộn nội dung
+  // xuống) ở BẤT KỲ tab nào trong 5 tab cũng sẽ set false để thanh thụt
+  // xuống; kéo xuống (cuộn ngược lên) set lại true để thanh hiện lên.
+  bool _hienThanhTab = true;
+
+  bool _xuLyCuonDoiThanhTab(UserScrollNotification thongBao) {
+    final huong = thongBao.direction;
+    if (huong == ScrollDirection.reverse && _hienThanhTab) {
+      setState(() => _hienThanhTab = false);
+    } else if (huong == ScrollDirection.forward && !_hienThanhTab) {
+      setState(() => _hienThanhTab = true);
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -420,28 +435,34 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       },
       child: Scaffold(
         extendBody: true,
-        body: PageView(
-          controller: _pageController,
-          // Chỉ cho chuyển tab qua thanh điều hướng dưới (animateToPage),
-          // không cho vuốt tay trực tiếp trên nội dung để tránh xung đột với
-          // các cử chỉ vuốt khác sẵn có trong từng màn hình con.
-          physics: const NeverScrollableScrollPhysics(),
-          onPageChanged: (i) => setState(() => _currentTab = i),
-          children: [
-            _GiuTrangThaiTab(
-                child: BieuMauChungTuSVScreen(onQuayLai: () => _chuyenTab(2))),
-            _GiuTrangThaiTab(
-                child: HeThongTaiKhoanScreen(
-                    laGiangVien: false, onQuayLai: () => _chuyenTab(2))),
-            _GiuTrangThaiTab(child: _buildHomeContent()),
-            _GiuTrangThaiTab(
-                child: NhatKyThucTapScreen(onQuayLai: () => _chuyenTab(2))),
-            _GiuTrangThaiTab(
-                child: BaiTapDinhKhoanSVScreen(onQuayLai: () => _chuyenTab(2))),
-          ],
+        body: NotificationListener<UserScrollNotification>(
+          onNotification: _xuLyCuonDoiThanhTab,
+          child: PageView(
+            controller: _pageController,
+            // Chỉ cho chuyển tab qua thanh điều hướng dưới (animateToPage),
+            // không cho vuốt tay trực tiếp trên nội dung để tránh xung đột với
+            // các cử chỉ vuốt khác sẵn có trong từng màn hình con.
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: (i) => setState(() => _currentTab = i),
+            children: [
+              _GiuTrangThaiTab(
+                  child:
+                      BieuMauChungTuSVScreen(onQuayLai: () => _chuyenTab(2))),
+              _GiuTrangThaiTab(
+                  child: HeThongTaiKhoanScreen(
+                      laGiangVien: false, onQuayLai: () => _chuyenTab(2))),
+              _GiuTrangThaiTab(child: _buildHomeContent()),
+              _GiuTrangThaiTab(
+                  child: NhatKyThucTapScreen(onQuayLai: () => _chuyenTab(2))),
+              _GiuTrangThaiTab(
+                  child:
+                      BaiTapDinhKhoanSVScreen(onQuayLai: () => _chuyenTab(2))),
+            ],
+          ),
         ),
         bottomNavigationBar: ThanhDieuHuongKinhMo(
           currentTab: _currentTab,
+          hienThi: _hienThanhTab,
           danhSachIcon: const [
             Icons.folder_open_rounded,
             Icons.account_balance_wallet_outlined,

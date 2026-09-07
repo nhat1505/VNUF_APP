@@ -15,114 +15,135 @@ class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
   final List<IconData> danhSachIcon;
   final ValueChanged<int> onChonTab;
+  // true: thanh hiện bình thường. false: vuốt lên đang cuộn nội dung nên thanh
+  // sẽ thụt (trượt) xuống dưới mép màn hình để nhường chỗ đọc, kéo xuống lại
+  // (cuộn ngược lên) sẽ cho thanh trượt lên hiện lại như cũ.
+  final bool hienThi;
 
   const ThanhDieuHuongKinhMo({
     super.key,
     required this.currentTab,
     required this.danhSachIcon,
     required this.onChonTab,
+    this.hienThi = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.transparent,
-      padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: MediaQuery.of(context).padding.bottom + 8,
-          top: 8),
-      child: ValueListenableBuilder<double>(
-        valueListenable: TrangThaiUngDung.glassBlurNotifier,
-        builder: (context, blurValue, child) {
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(35),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
-              child: Container(
-                height: 70,
-                decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(35),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      )
-                    ]),
-                // LayoutBuilder để biết chiều rộng thực tế của thanh, từ đó
-                // chia đều thành từng "ô" cho mỗi icon - viên kính mờ (pill)
-                // trượt dựa theo đúng các ô này nên sẽ LƯỚT QUA vị trí của
-                // các icon nằm giữa khi bấm 1 tab ở xa, giống hệt tab bar
-                // Telegram, dù nội dung màn hình vẫn đổi tức thì như cũ.
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const double duongKinhVien = 52;
-                    final double rongMoiO =
-                        constraints.maxWidth / danhSachIcon.length;
-                    final Color mauChinh =
-                        Theme.of(context).colorScheme.primary;
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        AnimatedPositioned(
-                          duration: const Duration(milliseconds: 380),
-                          curve: Curves.easeInOutCubic,
-                          left: rongMoiO * currentTab +
-                              (rongMoiO - duongKinhVien) / 2,
-                          top: (70 - duongKinhVien) / 2,
-                          child: Container(
-                            width: duongKinhVien,
-                            height: duongKinhVien,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: mauChinh,
-                              border: Border.all(
-                                  color: const Color(0xFFD4AF37), width: 2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: mauChinh.withValues(alpha: 0.4),
-                                  blurRadius: 15,
-                                  spreadRadius: 3,
-                                ),
-                              ],
-                            ),
+    return IgnorePointer(
+      ignoring: !hienThi,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        // offset tính theo % chiều cao của chính widget này nên khi ẩn,
+        // thanh sẽ trượt thụt xuống đúng bằng chiều cao của nó (khuất hẳn).
+        offset: hienThi ? Offset.zero : const Offset(0, 1.4),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 220),
+          opacity: hienThi ? 1 : 0,
+          child: Container(
+            color: Colors.transparent,
+            padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                bottom: MediaQuery.of(context).padding.bottom + 8,
+                top: 8),
+            child: ValueListenableBuilder<double>(
+              valueListenable: TrangThaiUngDung.glassBlurNotifier,
+              builder: (context, blurValue, child) {
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(35),
+                  child: BackdropFilter(
+                    filter:
+                        ImageFilter.blur(sigmaX: blurValue, sigmaY: blurValue),
+                    child: Container(
+                      height: 70,
+                      decoration: BoxDecoration(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.white.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(35),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.5),
+                            width: 1.2,
                           ),
-                        ),
-                        Row(
-                          children: List.generate(
-                            danhSachIcon.length,
-                            (index) => Expanded(
-                              child: Center(
-                                child: dieuHuongMucBieuTuong(
-                                  context,
-                                  icon: danhSachIcon[index],
-                                  index: index,
-                                  currentTab: currentTab,
-                                  onTap: () => onChonTab(index),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.05),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            )
+                          ]),
+                      // LayoutBuilder để biết chiều rộng thực tế của thanh, từ đó
+                      // chia đều thành từng "ô" cho mỗi icon - viên kính mờ (pill)
+                      // trượt dựa theo đúng các ô này nên sẽ LƯỚT QUA vị trí của
+                      // các icon nằm giữa khi bấm 1 tab ở xa, giống hệt tab bar
+                      // Telegram, dù nội dung màn hình vẫn đổi tức thì như cũ.
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const double duongKinhVien = 52;
+                          final double rongMoiO =
+                              constraints.maxWidth / danhSachIcon.length;
+                          final Color mauChinh =
+                              Theme.of(context).colorScheme.primary;
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              AnimatedPositioned(
+                                duration: const Duration(milliseconds: 380),
+                                curve: Curves.easeInOutCubic,
+                                left: rongMoiO * currentTab +
+                                    (rongMoiO - duongKinhVien) / 2,
+                                top: (70 - duongKinhVien) / 2,
+                                child: Container(
+                                  width: duongKinhVien,
+                                  height: duongKinhVien,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: mauChinh,
+                                    border: Border.all(
+                                        color: const Color(0xFFD4AF37),
+                                        width: 2),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: mauChinh.withValues(alpha: 0.4),
+                                        blurRadius: 15,
+                                        spreadRadius: 3,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                              Row(
+                                children: List.generate(
+                                  danhSachIcon.length,
+                                  (index) => Expanded(
+                                    child: Center(
+                                      child: dieuHuongMucBieuTuong(
+                                        context,
+                                        icon: danhSachIcon[index],
+                                        index: index,
+                                        currentTab: currentTab,
+                                        onTap: () => onChonTab(index),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

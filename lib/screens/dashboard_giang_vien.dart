@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
@@ -53,6 +54,20 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
   // các tab nằm giữa trong lúc chuyển - giống hệt cảm giác thanh tab bar
   // của Telegram - thay vì nhảy tức thì như IndexedStack cũ.
   late final PageController _pageController;
+  // true: thanh điều hướng dưới hiện bình thường. Vuốt lên (cuộn nội dung
+  // xuống) ở BẤT KỲ tab nào trong 5 tab cũng sẽ set false để thanh thụt
+  // xuống; kéo xuống (cuộn ngược lên) set lại true để thanh hiện lên.
+  bool _hienThanhTab = true;
+
+  bool _xuLyCuonDoiThanhTab(UserScrollNotification thongBao) {
+    final huong = thongBao.direction;
+    if (huong == ScrollDirection.reverse && _hienThanhTab) {
+      setState(() => _hienThanhTab = false);
+    } else if (huong == ScrollDirection.forward && !_hienThanhTab) {
+      setState(() => _hienThanhTab = true);
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -359,27 +374,32 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
       },
       child: Scaffold(
         extendBody: true,
-        body: PageView(
-          controller: _pageController,
-          physics: const NeverScrollableScrollPhysics(),
-          onPageChanged: (i) => setState(() => _currentTab = i),
-          children: [
-            _GiuTrangThaiTab(
-                child: NganHangBaiTapGVScreen(
-                    onQuayLai: () => _chuyenTab(2))), // 0
-            _GiuTrangThaiTab(
-                child: DuyetNhatKyScreen(onQuayLai: () => _chuyenTab(2))), // 1
-            _GiuTrangThaiTab(child: _buildTeacherHomeContent()), // 2
-            _GiuTrangThaiTab(
-                child:
-                    QuanLyBieuMauGVScreen(onQuayLai: () => _chuyenTab(2))), // 3
-            _GiuTrangThaiTab(
-                child:
-                    QuanLyTienDoGVScreen(onQuayLai: () => _chuyenTab(2))), // 4
-          ],
+        body: NotificationListener<UserScrollNotification>(
+          onNotification: _xuLyCuonDoiThanhTab,
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: (i) => setState(() => _currentTab = i),
+            children: [
+              _GiuTrangThaiTab(
+                  child: NganHangBaiTapGVScreen(
+                      onQuayLai: () => _chuyenTab(2))), // 0
+              _GiuTrangThaiTab(
+                  child:
+                      DuyetNhatKyScreen(onQuayLai: () => _chuyenTab(2))), // 1
+              _GiuTrangThaiTab(child: _buildTeacherHomeContent()), // 2
+              _GiuTrangThaiTab(
+                  child: QuanLyBieuMauGVScreen(
+                      onQuayLai: () => _chuyenTab(2))), // 3
+              _GiuTrangThaiTab(
+                  child: QuanLyTienDoGVScreen(
+                      onQuayLai: () => _chuyenTab(2))), // 4
+            ],
+          ),
         ),
         bottomNavigationBar: ThanhDieuHuongKinhMo(
           currentTab: _currentTab,
+          hienThi: _hienThanhTab,
           danhSachIcon: const [
             Icons.library_books_outlined,
             Icons.fact_check_outlined,
