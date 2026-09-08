@@ -144,7 +144,7 @@ class SyncService {
                   .delete()
                   .match({'id': data['id']});
             } else if (action == 'INSERT_BAI_TAP') {
-              await client.from('ngan_hang_bai_tap').insert(data);
+              await client.from('ngan_hang_bai_tap').upsert(data);
             } else if (action == 'DELETE_BAI_TAP') {
               await client
                   .from('ngan_hang_bai_tap')
