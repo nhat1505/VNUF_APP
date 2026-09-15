@@ -196,6 +196,11 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // tự xoay ngược lại về vị trí gốc (0°).
   late final AnimationController _dieuKhienXoayNutThem;
 
+  // true khi ô nhập đang CÓ chữ - dùng để chạy hiệu ứng morph: nút camera
+  // thu nhỏ/mờ dần như "chui vào" nút "+" đứng cạnh nó, nhường chỗ cho ô
+  // nhập chữ dãn dài ra thêm (xem chỗ dùng ở phần build danh sách nút).
+  bool _dangCoChu = false;
+
   @override
   void initState() {
     super.initState();
@@ -208,6 +213,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
     // Mỗi khi bàn phím mở/đóng (focus đổi trạng thái) đều thu gọn lại nút
     // "+"/camera về mặc định (xem _daBamNutMoRong) - vẽ lại UI qua setState.
     _focusOTraLoi.addListener(_khiFocusDoi);
+    _textController.addListener(_khiChuTrongONhapDoi);
     _dieuKhienXoayNutThem = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 550));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,10 +241,20 @@ class _KhungChatModalState extends State<_KhungChatModal>
     if (mounted) setState(() => _daBamNutMoRong = false);
   }
 
+  // Chỉ setState khi trạng thái "có chữ hay không" thực sự đổi (rỗng <->
+  // không rỗng) - tránh vẽ lại cả khung mỗi lần gõ 1 ký tự.
+  void _khiChuTrongONhapDoi() {
+    final bool coChu = _textController.text.isNotEmpty;
+    if (coChu != _dangCoChu && mounted) {
+      setState(() => _dangCoChu = coChu);
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.removeListener(_theoDoiViTriCuon);
     _focusOTraLoi.removeListener(_khiFocusDoi);
+    _textController.removeListener(_khiChuTrongONhapDoi);
     _overlayTuyChon?.remove();
     _textController.dispose();
     _scrollController.dispose();
@@ -1495,19 +1511,50 @@ class _KhungChatModalState extends State<_KhungChatModal>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isDark
-                                    ? const Color(0xFF232838)
-                                    : Colors.grey.shade100),
-                            child: IconButton(
-                              icon: Icon(Icons.camera_alt_rounded,
-                                  color: isDark
-                                      ? const Color(0xFFBAE6FD)
-                                      : Colors.blueGrey.shade600),
-                              onPressed: () => _hienChonNguonAnh(context),
+                          // Nút camera: khi người dùng ĐANG GÕ CHỮ, nút này co
+                          // nhỏ + mờ dần như bị "hút" vào nút "+" đứng ngay
+                          // bên trái (AnimatedScale co về Alignment.centerLeft
+                          // - đúng hướng nút "+"), đồng thời ClipRect +
+                          // AnimatedAlign thu hẹp bề rộng nó về 0 - nhờ đó ô
+                          // nhập chữ (Expanded) tự động DÃN DÀI thêm ra đúng
+                          // phần chỗ trống vừa nhường lại, mượt theo cùng 1
+                          // animation chứ không giật cục. Gõ hết chữ (xoá về
+                          // rỗng) thì camera "hiện lại/nhả ra" theo chiều
+                          // ngược lại.
+                          ClipRect(
+                            child: AnimatedAlign(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.centerRight,
+                              widthFactor: _dangCoChu ? 0.0 : 1.0,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 180),
+                                opacity: _dangCoChu ? 0.0 : 1.0,
+                                child: AnimatedScale(
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                  scale: _dangCoChu ? 0.3 : 1.0,
+                                  alignment: Alignment.centerLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 8),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: isDark
+                                              ? const Color(0xFF232838)
+                                              : Colors.grey.shade100),
+                                      child: IconButton(
+                                        icon: Icon(Icons.camera_alt_rounded,
+                                            color: isDark
+                                                ? const Color(0xFFBAE6FD)
+                                                : Colors.blueGrey.shade600),
+                                        onPressed: () =>
+                                            _hienChonNguonAnh(context),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],

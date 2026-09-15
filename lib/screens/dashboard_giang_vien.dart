@@ -64,7 +64,18 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
   bool _dangKeoTayThanhTab = false;
 
   bool _xuLyCuonDoiThanhTab(ScrollNotification thongBao) {
+    // CHỈ xử lý cuộn DỌC thật sự do NGÓN TAY đang kéo trên list. Bỏ qua:
+    // 1) Cuộn NGANG của chính PageView (vd: animateToPage khi bấm 1 icon
+    //    trên thanh điều hướng) - trước đây bị "dính" chung 1 listener nên
+    //    cứ bấm sang tab khác là thanh bị ẩn dù chưa hề vuốt.
+    // 2) Cuộn "nảy lại" (ballistic) sau khi buông tay quá đỉnh/quá đáy (vd:
+    //    kéo xuống hết mức để làm mới rồi buông) - loại cuộn này không có
+    //    dragDetails (không phải do tay đang kéo) nên trước đây vẫn bị tính
+    //    làm ẩn thanh dù người dùng chỉ đang kéo XUỐNG chứ không vuốt lên.
+    if (thongBao.metrics.axis != Axis.vertical) return false;
+
     if (thongBao is ScrollUpdateNotification) {
+      if (thongBao.dragDetails == null) return false;
       final double delta = thongBao.scrollDelta ?? 0;
       if (delta == 0) return false;
       setState(() {
@@ -73,7 +84,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
             (_tienDoAnThanhTab + delta / _khoangVuotDeAn).clamp(0.0, 1.0);
       });
     } else if (thongBao is ScrollEndNotification) {
-      // Buông tay: chốt mượt về hẳn ẩn hoặc hẳn hiện, tuỳ bên nào gần hơn.
+      // Chỉ "chốt" trạng thái nếu trước đó thực sự có 1 lượt tay đang kéo -
+      // tránh trường hợp ScrollEndNotification tự phát ra từ cuộn animation
+      // (không phải do tay) làm chốt nhầm khi thanh đang ở giữa chừng.
+      if (!_dangKeoTayThanhTab) return false;
       setState(() {
         _dangKeoTayThanhTab = false;
         _tienDoAnThanhTab = _tienDoAnThanhTab > 0.5 ? 1.0 : 0.0;
