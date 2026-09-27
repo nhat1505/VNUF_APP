@@ -55,8 +55,18 @@ Future<void> main() async {
   }
 
   // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ
-  await SyncService.dongBoLenMay();
-  await SyncService.keoDuLieuVeMay();
+  // Bọc thêm 1 lớp timeout tổng (15 giây) làm lưới an toàn cuối cùng - dù
+  // bên trong SyncService đã tự kiểm tra mạng thật (coMangThucSu) và có
+  // timeout riêng cho từng truy vấn, vẫn giữ lớp này để CHẮC CHẮN main()
+  // luôn tới được runApp() trong thời gian hợp lý, không bao giờ treo trắng
+  // vô thời hạn dù phát sinh tình huống mạng bất thường nào khác.
+  try {
+    await SyncService.dongBoLenMay().timeout(const Duration(seconds: 15));
+    await SyncService.keoDuLieuVeMay().timeout(const Duration(seconds: 15));
+  } catch (e) {
+    debugPrint(
+        'Cảnh báo: Đồng bộ lúc khởi động bị bỏ qua (mạng chậm/lỗi) - $e');
+  }
 
   // LẮNG NGHE MẠNG
   SyncService.khoiDongLangNgheMang();

@@ -80,8 +80,12 @@ class SyncService {
   static void khoiDongLangNgheMang() {
     _sub?.cancel();
     _sub = Connectivity().onConnectivityChanged.listen((results) async {
-      final coMang = results.any((r) => r != ConnectivityResult.none);
-      if (!coMang) return;
+      final coGiaoDien = results.any((r) => r != ConnectivityResult.none);
+      if (!coGiaoDien) return;
+      // Có giao diện mạng theo connectivity_plus KHÔNG có nghĩa là mạng đó
+      // dùng được thật (xem coMangThucSu) - kiểm tra thêm 1 lớp trước khi
+      // chạy đồng bộ, tránh chạy vô ích/kẹt hàng đợi khi wifi/4G "chết".
+      if (!await coMangThucSu()) return;
       if (_dangDongBo) return;
       _dangDongBo = true;
       try {
@@ -116,9 +120,7 @@ class SyncService {
   static Future<void> dongBoLenMay() async {
     await _chayTuanTu(() async {
       try {
-        final connectivityResult = await (Connectivity().checkConnectivity());
-        final coMang =
-            connectivityResult.any((r) => r != ConnectivityResult.none);
+        final coMang = await coMangThucSu();
         if (!coMang) return;
 
         final box = Hive.box(_tenHopHangDoi);
@@ -132,53 +134,76 @@ class SyncService {
           try {
             final action = item['action'];
             final data = item['data'];
+            // Mỗi item chỉ chờ tối đa 8 giây - phòng trường hợp mạng vừa
+            // "chết" ngay sau khi qua được bước kiểm tra coMangThucSu() ở
+            // trên (mạng chập chờn), để không kẹt cả hàng đợi vì 1 item.
+            const gioiHanCho = Duration(seconds: 8);
 
             if (action == 'INSERT_NHAT_KY') {
-              await client.from('nhat_ky_thuc_tap').upsert(data);
+              await client
+                  .from('nhat_ky_thuc_tap')
+                  .upsert(data)
+                  .timeout(gioiHanCho);
             } else if (action == 'UPDATE_TRANG_THAI') {
-              await client.from('nhat_ky_thuc_tap').update(
-                  {'trangThai': data['trangThai']}).match({'id': data['id']});
+              await client
+                  .from('nhat_ky_thuc_tap')
+                  .update({'trangThai': data['trangThai']}).match(
+                      {'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'DELETE_NHAT_KY') {
               await client
                   .from('nhat_ky_thuc_tap')
                   .delete()
-                  .match({'id': data['id']});
+                  .match({'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'INSERT_BAI_TAP') {
-              await client.from('ngan_hang_bai_tap').upsert(data);
+              await client
+                  .from('ngan_hang_bai_tap')
+                  .upsert(data)
+                  .timeout(gioiHanCho);
             } else if (action == 'DELETE_BAI_TAP') {
               await client
                   .from('ngan_hang_bai_tap')
                   .delete()
-                  .match({'id': data['id']});
+                  .match({'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'INSERT_BIEU_MAU') {
-              await client.from('bieu_mau_chung_tu').upsert(data);
+              await client
+                  .from('bieu_mau_chung_tu')
+                  .upsert(data)
+                  .timeout(gioiHanCho);
             } else if (action == 'DELETE_BIEU_MAU') {
               await client
                   .from('bieu_mau_chung_tu')
                   .delete()
-                  .match({'id': data['id']});
+                  .match({'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'INSERT_CAM_NANG') {
-              await client.from('cam_nang_thuc_tap').upsert(data);
+              await client
+                  .from('cam_nang_thuc_tap')
+                  .upsert(data)
+                  .timeout(gioiHanCho);
             } else if (action == 'DELETE_CAM_NANG') {
               await client
                   .from('cam_nang_thuc_tap')
                   .delete()
-                  .match({'id': data['id']});
+                  .match({'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'INSERT_TIEN_DO') {
-              await client.from('tien_do_thuc_tap').upsert(data);
+              await client
+                  .from('tien_do_thuc_tap')
+                  .upsert(data)
+                  .timeout(gioiHanCho);
             } else if (action == 'DELETE_TIEN_DO') {
               await client
                   .from('tien_do_thuc_tap')
                   .delete()
-                  .match({'id': data['id']});
+                  .match({'id': data['id']}).timeout(gioiHanCho);
             } else if (action == 'UPDATE_HTTK') {
               // Mỗi thông tư (99/24/133) lưu ở 1 dòng riêng ('httk_99',
               // 'httk_24', 'httk_133') — KHÔNG dùng chung 1 id 'httk_chinh'
               // như trước đây, vì như vậy hệ thống nạp sau sẽ ghi đè mất hệ
               // thống nạp trước trên Supabase.
               final thongTu = data['thongTu']?.toString() ?? '99';
-              await client.from('he_thong_tai_khoan').upsert(
-                  {'id': 'httk_$thongTu', 'duLieuJson': data['duLieuJson']});
+              await client.from('he_thong_tai_khoan').upsert({
+                'id': 'httk_$thongTu',
+                'duLieuJson': data['duLieuJson']
+              }).timeout(gioiHanCho);
             }
             dsThanhCong.add(key);
           } catch (e) {
@@ -243,17 +268,22 @@ class SyncService {
 
   static Future<void> keoDuLieuVeMay() async {
     try {
-      final connectivityResult = await (Connectivity().checkConnectivity());
-      final coMang =
-          connectivityResult.any((r) => r != ConnectivityResult.none);
+      final coMang = await coMangThucSu();
       if (!coMang) return;
 
       final client = Supabase.instance.client;
+      // Mỗi truy vấn chờ tối đa 10 giây - phòng trường hợp mạng "chết" ngay
+      // sau khi qua được coMangThucSu() (mạng chập chờn) - nếu không có
+      // timeout này, dù đã kiểm tra mạng ở trên, app vẫn có thể bị treo
+      // trắng ở đúng bước gọi Supabase bên dưới (đây là bước main() đang
+      // await TRƯỚC KHI chạy runApp()).
+      const gioiHanCho = Duration(seconds: 10);
 
       final resNhatKy = await client
           .from('nhat_ky_thuc_tap')
           .select('*')
-          .order('thoi_gian_tao', ascending: false);
+          .order('thoi_gian_tao', ascending: false)
+          .timeout(gioiHanCho);
       DataBaseGiaLap.nhatKyChung = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resNhatKy),
           DataBaseGiaLap.nhatKyChung);
@@ -262,7 +292,8 @@ class SyncService {
       final resBaiTap = await client
           .from('ngan_hang_bai_tap')
           .select('*')
-          .order('thoi_gian_tao', ascending: true);
+          .order('thoi_gian_tao', ascending: true)
+          .timeout(gioiHanCho);
       DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBaiTap),
           DataBaseGiaLap.nganHangBaiTap,
@@ -271,7 +302,8 @@ class SyncService {
       final resBieuMau = await client
           .from('bieu_mau_chung_tu')
           .select('*')
-          .order('thoi_gian_tao', ascending: false);
+          .order('thoi_gian_tao', ascending: false)
+          .timeout(gioiHanCho);
       DataBaseGiaLap.bieuMauChungTu = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBieuMau),
           DataBaseGiaLap.bieuMauChungTu);
@@ -279,7 +311,8 @@ class SyncService {
       final resCamNang = await client
           .from('cam_nang_thuc_tap')
           .select('*')
-          .order('thoi_gian_tao', ascending: false);
+          .order('thoi_gian_tao', ascending: false)
+          .timeout(gioiHanCho);
       DataBaseGiaLap.camNangThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resCamNang),
           DataBaseGiaLap.camNangThucTap);
@@ -287,7 +320,8 @@ class SyncService {
       final resTienDo = await client
           .from('tien_do_thuc_tap')
           .select('*')
-          .order('thoi_gian_tao', ascending: true);
+          .order('thoi_gian_tao', ascending: true)
+          .timeout(gioiHanCho);
       DataBaseGiaLap.tienDoThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resTienDo),
           DataBaseGiaLap.tienDoThucTap,
@@ -299,7 +333,8 @@ class SyncService {
         final resHTTK = await client
             .from('he_thong_tai_khoan')
             .select('*')
-            .inFilter('id', ['httk_99', 'httk_24', 'httk_133']);
+            .inFilter(
+                'id', ['httk_99', 'httk_24', 'httk_133']).timeout(gioiHanCho);
         for (final row in List<Map<String, dynamic>>.from(resHTTK)) {
           if (row['duLieuJson'] == null) continue;
           final ds = List<Map<String, dynamic>>.from(row['duLieuJson']);

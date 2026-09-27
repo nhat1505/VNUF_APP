@@ -40,6 +40,45 @@ bool kiemTraMatKhau(
   return hashMatKhau(matKhauNhap, salt) == mkDaHash;
 }
 
+// ==========================================
+// KIỂM TRA MẠNG "THỰC SỰ" (KHÔNG CHỈ DỰA VÀO connectivity_plus)
+// ==========================================
+// connectivity_plus CHỈ báo máy đang bắt được sóng wifi/4G hay không, KHÔNG
+// biết wifi/4G đó có Internet thật hay không (wifi quán cần đăng nhập, wifi
+// nhà mất mạng ngoài, hết dung lượng 4G, router hỏng...). Nếu chỉ tin vào
+// connectivity_plus, app tưởng "có mạng" rồi cố gọi Supabase - request đó
+// không có phản hồi cũng không báo lỗi ngay, mà treo tới khi hết timeout rất
+// dài của hệ điều hành => màn hình trắng lâu mỗi khi mở app trong tình huống
+// này. Hàm này kiểm tra thêm một bước: thử phân giải DNS domain Supabase thật
+// của app (rút ra từ SUPABASE_URL trong .env) với timeout NGẮN (3 giây) - nếu
+// không xong trong 3 giây hoặc lỗi, coi như KHÔNG có mạng dùng được, để các
+// nơi gọi hàm này chủ động bỏ qua đồng bộ thay vì treo app.
+Future<bool> coMangThucSu() async {
+  try {
+    final connectivityResult = await Connectivity().checkConnectivity();
+    final coGiaoDien =
+        connectivityResult.any((r) => r != ConnectivityResult.none);
+    if (!coGiaoDien) return false; // Chắc chắn không bắt được sóng nào cả.
+
+    String host;
+    try {
+      host = Uri.parse(supabaseUrl).host;
+    } catch (_) {
+      host = '';
+    }
+    if (host.isEmpty) host = 'supabase.com';
+
+    final ds =
+        await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
+    return ds.isNotEmpty && ds.first.rawAddress.isNotEmpty;
+  } catch (_) {
+    // Bao gồm SocketException (không phân giải được DNS - mất mạng thật) và
+    // TimeoutException (mạng chập chờn/quá chậm) - cả 2 đều coi như KHÔNG có
+    // mạng dùng được, để tránh treo app.
+    return false;
+  }
+}
+
 Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     Map<String, dynamic> body) async {
   final client = HttpClient();
@@ -93,7 +132,9 @@ Future<String?> chonVaLuuAnhLocal(String tienTo,
 // image_picker cũ chưa có tham số limit) - nếu người dùng chọn nhiều hơn,
 // phần dư sẽ bị cắt bớt ở cuối danh sách trả về.
 Future<List<String>> chonVaLuuNhieuAnhLocal(String tienTo,
-    {int chatLuong = 70, double kichThuocToiDa = 1280, int soLuongToiDa = 5}) async {
+    {int chatLuong = 70,
+    double kichThuocToiDa = 1280,
+    int soLuongToiDa = 5}) async {
   final picker = ImagePicker();
   final danhSachDaChon = await picker.pickMultiImage(
     imageQuality: chatLuong,
@@ -137,8 +178,7 @@ Future<String?> taiAnhLenSupabaseStorage(
     final file = File(duongDanLocal);
     if (!await file.exists()) return null;
 
-    final connectivityResult = await Connectivity().checkConnectivity();
-    final coMang = connectivityResult.any((r) => r != ConnectivityResult.none);
+    final coMang = await coMangThucSu();
     if (!coMang) return null;
 
     final tenTep = '${tienTo}_${DateTime.now().millisecondsSinceEpoch}.jpg';

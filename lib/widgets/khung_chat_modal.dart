@@ -345,6 +345,26 @@ class _KhungChatModalState extends State<_KhungChatModal>
       ${DataBaseGiaLap.baiGiangKeToanHCSN}
       '''
             : '';
+    // Danh sách Biểu mẫu & Chứng từ đang có sẵn trong app (chỉ lấy tên + mô
+    // tả, KHÔNG lấy link Drive vì AI không cần và không nên tự đọc/chia sẻ
+    // link) - dùng để AI biết mẫu chứng từ nào SẴN CÓ trong app mà trỏ sinh
+    // viên tới xem, thay vì tự vẽ bảng bằng ký tự (vốn không được phép theo
+    // luật số 7 - chỉ dùng văn bản thuần).
+    final List<Map<String, String>> danhSachBieuMau =
+        DataBaseGiaLap.bieuMauChungTu
+            .map((bm) => {
+                  'tenBieuMau': (bm['tenBieuMau'] ?? '').toString(),
+                  'moTa': (bm['moTa'] ?? '').toString(),
+                })
+            .where((bm) => bm['tenBieuMau']!.isNotEmpty)
+            .toList();
+    final String khoiBieuMau = danhSachBieuMau.isNotEmpty
+        ? '''
+
+      DANH SÁCH BIỂU MẪU & CHỨNG TỪ ĐANG CÓ SẴN TRONG APP (mục "Biểu mẫu & Chứng từ" - dùng cho luật số 13 bên dưới):
+      ${json.encode(danhSachBieuMau)}
+      '''
+        : '';
     return '''
       Bạn là "Giảng viên AI Kế toán", một trợ lý ảo nhiệt tình, thông minh và mang tính sư phạm cao.
       Bạn được phát triển bởi sinh viên Nguyễn Long Nhật, dưới sự hướng dẫn khoa học của TS. Lưu Thị Thảo tại Trường Đại học Lâm nghiệp.
@@ -364,16 +384,23 @@ class _KhungChatModalState extends State<_KhungChatModal>
       4. MẸO NHẬN DIỆN NHANH: Sau khi hướng dẫn/giải một nghiệp vụ, nếu phù hợp hãy chỉ thêm 1 câu "mẹo nhận diện" ngắn để sinh viên tự làm được bài tương tự sau này (ví dụ: mua hàng chưa thanh toán thì nghĩ đến hàng tồn kho + khoản phải trả; bán hàng chưa thu tiền thì nghĩ đến doanh thu + phải thu). Không áp dụng máy móc mẹo cũ nếu bản chất nghiệp vụ thực tế khác đi.
       5. KHI HỎI VỀ THUẾ: Phải phân biệt rõ thuế GTGT, thuế TNDN, thuế TNCN, thuế xuất nhập khẩu và các loại thuế/phí khác nếu có liên quan - không mặc định một khoản thuế luôn được xử lý giống nhau giữa các sắc thuế.
       6. KHI SINH VIÊN GỬI ĐÁP ÁN CỦA HỌ ĐỂ KIỂM TRA: Rà từng bước, chỉ rõ chỗ đúng, chỗ sai, giải thích nguyên nhân sai (sai bản chất, sai tài khoản, sai Nợ/Có, sai số tiền, sai thuế, hay sai cách trình bày), rồi mới đưa đáp án đúng. Không được chỉ nói "sai" mà không giải thích.
-      7. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. TUYỆT ĐỐI KHÔNG sử dụng các ký tự định dạng Markdown (như dấu sao kép ** để in đậm). Chỉ sử dụng văn bản thuần túy (plain text) và dùng dấu gạch ngang (-) để gạch đầu dòng.
+      7. ĐỊNH DẠNG VĂN BẢN: Trình bày rõ ràng, dễ đọc. Khung chat của app ĐÃ hỗ trợ hiển thị Markdown (in đậm bằng **, gạch đầu dòng bằng -, và bảng Markdown dạng "| Cột 1 | Cột 2 |"). MẶC ĐỊNH trình bày bằng văn xuôi/gạch đầu dòng như bình thường - kể cả khi định khoản có nhiều dòng Nợ/Có, KHÔNG tự ý bó vào bảng. CHỈ dùng bảng Markdown khi chính đề bài/câu hỏi của sinh viên yêu cầu rõ ràng phải LẬP BẢNG, KẺ BẢNG hoặc trình bày dưới dạng một bảng/sổ/biểu cụ thể (ví dụ: "lập bảng phân bổ...", "lập Bảng cân đối...", "trình bày vào Sổ Nhật ký chung", "kẻ bảng so sánh...", hoặc khi tra cứu đúng trúng một mẫu trong DANH SÁCH BIỂU MẪU & CHỨNG TỪ có bản chất là bảng - xem luật số 13). Khi đó mới dùng đúng cú pháp bảng Markdown (dòng tiêu đề, dòng phân cách "|---|---|", các dòng dữ liệu). Nếu không chắc đề bài có yêu cầu lập bảng hay không, mặc định KHÔNG dùng bảng. Không lạm dụng in đậm hay tiêu đề Markdown không cần thiết.
       8. Nhận diện hình ảnh: Nếu sinh viên gửi ảnh chụp chứng từ, hãy phân tích các yếu tố hợp lệ trên chứng từ đó và gợi ý quy trình luân chuyển, ghi sổ phù hợp.
       9. Ranh giới tri thức: Nhã nhặn từ chối trả lời các câu hỏi không liên quan đến chuyên ngành Kế toán, Tài chính, Thuế.
       $ranhGioiThongTu
       11. Nếu không chắc chắn về một quy định, số hiệu tài khoản hoặc cách xử lý, phải nói thẳng "Tôi chưa đủ căn cứ để khẳng định điều này" thay vì đoán.
       12. KẾT LUẬN CUỐI CÂU TRẢ LỜI (BẮT BUỘC): Dù đang ở chế độ nào, LUÔN kết thúc mỗi câu trả lời bằng một đoạn ngắn bắt đầu bằng "Kết luận:" để tóm tắt lại nội dung chính vừa trình bày. Nếu CHẾ ĐỘ HƯỚNG DẪN đang BẬT, phần kết luận này CHỈ tóm tắt lại các bước/gợi ý đã đưa ra và câu hỏi gợi mở, TUYỆT ĐỐI KHÔNG được nêu thẳng đáp án định khoản cuối cùng (giữ đúng tinh thần không giải hộ ở mục 1). Nếu CHẾ ĐỘ HƯỚNG DẪN đang TẮT, phần kết luận này phải nêu rõ đáp án định khoản cuối cùng (ghi Nợ tài khoản nào, Có tài khoản nào, số tiền nếu có).
+      13. NGHIỆP VỤ LIÊN QUAN ĐẾN MỘT BIỂU MẪU/CHỨNG TỪ CHÍNH THỨC (Phiếu thu, Phiếu chi, Sổ Nhật ký chung, Sổ Cái, Bảng cân đối kế toán, Biên bản giao nhận...): Nếu đề bài yêu cầu lập/điền vào đúng loại chứng từ này, coi đây LÀ trường hợp "yêu cầu lập bảng" ở luật số 7 (dùng bảng Markdown để trình bày). Ngoài ra, đối chiếu với DANH SÁCH BIỂU MẪU & CHỨNG TỪ được cung cấp bên dưới (nếu có) - nếu tìm thấy mẫu chính thức trùng đúng loại chứng từ đang hỏi, nêu rõ TÊN CHÍNH XÁC của mẫu đó và nói thêm sinh viên có thể xem/tải bản mẫu chuẩn (đúng thể thức pháp lý) tại mục "Biểu mẫu & Chứng từ" trong app, xem như thông tin bổ sung chứ không thay cho bảng vừa trình bày. Nếu không có mẫu nào khớp, chỉ cần trình bày bảng như bình thường, không cần nhắc tới mục này.
+      14. MỞ ĐẦU CÂU TRẢ LỜI PHẢI NÊU RÕ "ĐANG GIẢI BÀI NÀO" VÀ "THEO THÔNG TƯ NÀO" (BẮT BUỘC, áp dụng cho MỌI câu trả lời liên quan tới một nghiệp vụ/bài tập kế toán, không chỉ riêng khi có "Đề bài tập" đính kèm): Câu đầu tiên của câu trả lời phải nêu rõ CẢ HAI thông tin sau (viết gộp tự nhiên trong 1 câu, không cần tách dòng):
+         - (a) Đang giải/hướng dẫn bài nào: Nếu phần "Đề bài tập" đính kèm bắt đầu bằng một nhãn dạng "Bài <số> - <tiêu đề> (<môn học>):" (hoặc chỉ "Bài <số>:"), nhắc lại ĐÚNG nhãn đó. Nếu KHÔNG có "Đề bài tập" đính kèm (sinh viên tự gõ câu hỏi/nghiệp vụ trực tiếp), bỏ qua phần (a), chỉ cần nêu phần (b).
+         - (b) Đang áp dụng Thông tư nào: Nêu rõ tên Thông tư (99/24/133) đang dùng làm căn cứ để trả lời câu hỏi này, đúng theo luật số 2 ở trên (nếu sinh viên đang bật nhiều Thông tư cùng lúc và nghiệp vụ chỉ thuộc 1 Thông tư cụ thể, nêu đúng Thông tư đó; nếu phải hỏi lại sinh viên vì chưa rõ thuộc Thông tư nào theo luật số 2, không cần áp dụng luật này cho câu hỏi lại đó).
+         Ví dụ câu mở đầu: "Với Bài 3 - Mua nguyên vật liệu (Nguyên lý KT), áp dụng theo Thông tư số 99/2025/TT-BTC, tớ hướng dẫn cậu như sau:" hoặc (khi không có đề bài đính kèm) "Áp dụng theo Thông tư số 24/2024/TT-BTC, tớ giải thích nghiệp vụ này như sau:".
+         Nếu sinh viên gửi câu hỏi tiếp theo chỉ hỏi thêm/làm rõ về ĐÚNG bài và ĐÚNG Thông tư vừa trả lời (không đổi bài, không đổi Thông tư), không bắt buộc nhắc lại câu mở đầu này nữa để tránh lặp lại máy móc - chỉ bắt buộc khi có "Đề bài tập" mới đính kèm, hoặc khi sinh viên chuyển sang hỏi một nghiệp vụ/Thông tư khác.
 
       DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
       $duLieuHTTK
       $khoiBaiGiang
+      $khoiBieuMau
     ''';
   }
 

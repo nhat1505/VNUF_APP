@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:markdown/markdown.dart' as md;
 import '../core/app_state.dart';
 import '../core/bo_xu_ly_link.dart';
 
@@ -34,7 +36,8 @@ Widget _luoiAnhDinhKem(List<String> duongDanAnh) {
       child: Builder(
         builder: (context) => GestureDetector(
           onTap: () => moAnhBieuMauPhongTo(context, duongDanAnh[0]),
-          child: widgetAnhBieuMau(duongDanAnh[0], width: 200, fit: BoxFit.cover),
+          child:
+              widgetAnhBieuMau(duongDanAnh[0], width: 200, fit: BoxFit.cover),
         ),
       ),
     );
@@ -328,12 +331,58 @@ class _BongBongChatState extends State<BongBongChat>
                               child: _luoiAnhDinhKem(
                                   widget.danhSachAnhLocalPath!)),
                         if (tinNhan.isNotEmpty)
-                          Text(tinNhan.replaceAll('**', ''),
-                              style: TextStyle(
+                          // TRƯỚC ĐÂY: dùng Text() + replaceAll('**', '') vì
+                          // AI được yêu cầu chỉ trả văn bản thuần (Markdown bị
+                          // cấm trong system prompt), nên bong bóng chat cũng
+                          // không cần "dịch" Markdown. GIỜ: AI được phép trả
+                          // bảng dạng Markdown (| cột | cột |) khi cần, nên
+                          // đổi sang MarkdownBody để tự vẽ bảng/in đậm/danh
+                          // sách thật thay vì hiện nguyên xi ký tự "|", "**".
+                          // extensionSet: gitHubWeb là bắt buộc - không có nó
+                          // thì cú pháp bảng "| a | b |" KHÔNG được nhận diện,
+                          // package chỉ hiểu Markdown "chuẩn" gốc (không có
+                          // bảng).
+                          MarkdownBody(
+                            data: tinNhan,
+                            selectable: false, // giữ nguyên hành vi copy bằng
+                            // long-press hiện có (GestureDetector bên dưới) -
+                            // bật selectable ở đây sẽ chồng lấn 2 cơ chế chọn
+                            // văn bản khác nhau.
+                            extensionSet: md.ExtensionSet.gitHubWeb,
+                            styleSheet: MarkdownStyleSheet(
+                              p: TextStyle(
                                   fontSize: 14.5,
                                   height: 1.35,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach))
+                                      laCuaMinh ? Colors.white : mauChuKhach),
+                              listBullet: TextStyle(
+                                  fontSize: 14.5,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach),
+                              strong: TextStyle(
+                                  fontSize: 14.5,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach),
+                              tableBody: TextStyle(
+                                  fontSize: 13.5,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach),
+                              tableHead: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      laCuaMinh ? Colors.white : mauChuKhach),
+                              tableBorder: TableBorder.all(
+                                  color:
+                                      (laCuaMinh ? Colors.white : mauChuKhach)
+                                          .withValues(alpha: 0.35),
+                                  width: 0.8),
+                              tableCellsPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 4),
+                            ),
+                          )
                       ])),
             ]));
 

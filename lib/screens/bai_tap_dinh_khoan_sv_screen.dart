@@ -264,8 +264,27 @@ class _BaiTapDinhKhoanSVScreenState extends State<BaiTapDinhKhoanSVScreen>
                                                 ElevatedButton.icon(
                                                     onPressed: () => moKhungChat(
                                                         context,
+                                                        // Ghép sẵn nhãn "Bài
+                                                        // <STT> - <tiêu đề>
+                                                        // (<môn học>)" lên
+                                                        // đầu đề bài gửi cho
+                                                        // AI (cùng số thứ tự
+                                                        // sttBadge sinh viên
+                                                        // đang thấy trên màn
+                                                        // hình) - TRƯỚC ĐÂY
+                                                        // chỉ gửi mỗi
+                                                        // bt['noiDung'] nên
+                                                        // AI không biết đang
+                                                        // giải bài nào để
+                                                        // nhắc lại trong câu
+                                                        // trả lời (xem luật
+                                                        // số 3b trong
+                                                        // _xayDungSystemPrompt).
                                                         cauHoiGoiY:
-                                                            bt['noiDung'],
+                                                            'Bài ${index + 1}'
+                                                            '${(bt['tieuDe'] ?? '').toString().isNotEmpty ? ' - ${bt['tieuDe']}' : ''}'
+                                                            '${(bt['monHoc'] ?? '').toString().isNotEmpty ? ' (${bt['monHoc']})' : ''}'
+                                                            ':\n${bt['noiDung'] ?? ''}',
                                                         // Bài tập môn Kế
                                                         // toán HCSN thì
                                                         // tự động mở
