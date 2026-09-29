@@ -38,8 +38,7 @@ List<String> _danhSachAnhTuTinNhan(Map<String, dynamic> msg) {
 // Lời chào mở đầu cá nhân hóa theo tên tài khoản đang đăng nhập: chào đúng
 // tên, giới thiệu người sáng lập và ngỏ lời giúp đỡ. Giữ nguyên giọng văn
 // (Tôi/bạn) của lời chào gốc vì tin này nằm trong lịch sử gửi kèm cho AI.
-const String _tienToLoiChaoCu =
-    'Chào bạn! Tôi là Giảng viên AI Kế toán. Bạn cần';
+const String _tienToLoiChaoCu = 'Chào bạn! Tôi là Giảng viên AI Kế toán. Bạn cần';
 
 String _loiChaoMoDau(String tenNguoiDung) {
   final ten = tenNguoiDung.trim();
@@ -427,6 +426,14 @@ class _KhungChatModalState extends State<_KhungChatModal>
          - (b) Đang áp dụng Thông tư nào: Nêu rõ tên Thông tư (99/24/133) đang dùng làm căn cứ để trả lời câu hỏi này, đúng theo luật số 2 ở trên (nếu sinh viên đang bật nhiều Thông tư cùng lúc và nghiệp vụ chỉ thuộc 1 Thông tư cụ thể, nêu đúng Thông tư đó; nếu phải hỏi lại sinh viên vì chưa rõ thuộc Thông tư nào theo luật số 2, không cần áp dụng luật này cho câu hỏi lại đó).
          Ví dụ câu mở đầu: "Với Bài 3 - Mua nguyên vật liệu (Nguyên lý KT), áp dụng theo Thông tư số 99/2025/TT-BTC, tớ hướng dẫn cậu như sau:" hoặc (khi không có đề bài đính kèm) "Áp dụng theo Thông tư số 24/2024/TT-BTC, tớ giải thích nghiệp vụ này như sau:".
          Nếu sinh viên gửi câu hỏi tiếp theo chỉ hỏi thêm/làm rõ về ĐÚNG bài và ĐÚNG Thông tư vừa trả lời (không đổi bài, không đổi Thông tư), không bắt buộc nhắc lại câu mở đầu này nữa để tránh lặp lại máy móc - chỉ bắt buộc khi có "Đề bài tập" mới đính kèm, hoặc khi sinh viên chuyển sang hỏi một nghiệp vụ/Thông tư khác.
+
+      15. ĐỊNH DẠNG TRẢ LỜI CHO MỌI BÀI ĐỊNH KHOẢN (BẮT BUỘC, áp dụng cho TẤT CẢ bài/nghiệp vụ yêu cầu định khoản, đặt sau câu mở đầu của luật số 14). Mỗi nghiệp vụ được trình bày thành 1 khối theo đúng khuôn sau, MỖI DÒNG là 1 gạch đầu dòng riêng (bắt buộc dùng gạch đầu dòng, vì khung chat sẽ gộp các dòng thường viết sát nhau thành 1 đoạn):
+         **<số thứ tự>. <tên nghiệp vụ và số tiền>**
+         - *Phân tích:* ngắn gọn, dễ hiểu (1-2 câu): tài khoản nào tăng/giảm và vì sao.
+         - Nợ TK <số hiệu> - <tên tài khoản>: <số tiền>
+         - Có TK <số hiệu> - <tên tài khoản>: <số tiền>
+         - *Giải thích:* ngắn gọn 1 câu vì sao ghi Nợ/Có như vậy.
+         Quy tắc: mỗi tài khoản Nợ hoặc Có nằm trên ĐÚNG 1 dòng gạch đầu dòng riêng, tuyệt đối KHÔNG viết Nợ và Có chung trong 1 dòng, không ngắt 1 dòng định khoản thành nhiều dòng. Nghiệp vụ đơn giản thì chỉ có đúng 1 dòng Nợ và 1 dòng Có; nghiệp vụ nhiều tài khoản (ví dụ có thuế) thì mỗi tài khoản 1 dòng, các dòng Nợ trước, các dòng Có sau. Không dùng đường kẻ ngang (---), không dùng bảng cho định khoản. Nếu có nhiều nghiệp vụ, lặp lại đúng khuôn trên cho từng nghiệp vụ theo thứ tự. Phần "Kết luận:" ở luật số 12 vẫn đặt ở cuối cùng của toàn bộ câu trả lời. Khi CHẾ ĐỘ HƯỚNG DẪN đang BẬT: vẫn tuân thủ luật số 1 (không nêu đáp án) nên chỉ viết dòng *Phân tích:* (ngắn gọn, dễ hiểu) kèm câu hỏi gợi mở, KHÔNG viết các dòng Nợ/Có. Khi CHẾ ĐỘ HƯỚNG DẪN đang TẮT: viết đủ cả 4 dòng của khuôn.
 
       DỮ LIỆU HỆ THỐNG TÀI KHOẢN KẾ TOÁN (Sử dụng làm căn cứ bắt buộc):
       $duLieuHTTK
@@ -1549,8 +1556,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
                   // nhắn tin hoặc đang gõ chữ - xem _dieuKhienGopCamera. Ô nhập
                   // (Expanded) tự dãn ra đúng phần chỗ camera nhường lại.
                   Builder(builder: (context) {
-                    final Color nenNutPhu =
-                        isDark ? const Color(0xFF232838) : Colors.grey.shade100;
+                    final Color nenNutPhu = isDark
+                        ? const Color(0xFF232838)
+                        : Colors.grey.shade100;
                     final Color mauIconPhu = isDark
                         ? const Color(0xFFBAE6FD)
                         : Colors.blueGrey.shade600;
@@ -1563,8 +1571,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                             final double t = Curves.easeInOutCubic
                                 .transform(_dieuKhienGopCamera.value);
                             // "+" nảy lên rồi về lại đúng lúc camera chui vào.
-                            final double nay =
-                                1.0 + 0.22 * math.sin(math.pi * t);
+                            final double nay = 1.0 + 0.22 * math.sin(math.pi * t);
                             return Transform.scale(scale: nay, child: child);
                           },
                           child: CompositedTransformTarget(
