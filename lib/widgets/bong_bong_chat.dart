@@ -330,6 +330,31 @@ class _BongBongChatState extends State<BongBongChat>
                               padding: const EdgeInsets.only(bottom: 8.0),
                               child: _luoiAnhDinhKem(
                                   widget.danhSachAnhLocalPath!)),
+                        // AI đã có bong bóng nhưng chữ chưa về (đang chờ đoạn
+                        // stream đầu tiên) -> hiện dòng chờ thay vì bong bóng
+                        // trống.
+                        if (!laCuaMinh &&
+                            tinNhan.isEmpty &&
+                            (widget.danhSachAnhLocalPath == null ||
+                                widget.danhSachAnhLocalPath!.isEmpty))
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .primary))),
+                            const SizedBox(width: 12),
+                            Text('Đang tìm câu trả lời phù hợp nhất...',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black54)),
+                          ]),
                         if (tinNhan.isNotEmpty)
                           // TRƯỚC ĐÂY: dùng Text() + replaceAll('**', '') vì
                           // AI được yêu cầu chỉ trả văn bản thuần (Markdown bị
@@ -474,7 +499,7 @@ class BongBongDangGo extends StatelessWidget {
                       valueColor: AlwaysStoppedAnimation<Color>(
                           Theme.of(context).colorScheme.primary))),
               const SizedBox(width: 12),
-              Text('Chuyên gia ảo đang xử lý...',
+              Text('Đang tìm câu trả lời phù hợp nhất...',
                   style: TextStyle(
                       fontSize: 13,
                       color: isDark ? Colors.white70 : Colors.black54))

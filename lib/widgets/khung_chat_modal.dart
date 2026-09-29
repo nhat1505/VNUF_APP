@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,11 +35,25 @@ List<String> _danhSachAnhTuTinNhan(Map<String, dynamic> msg) {
   return const [];
 }
 
+// Lời chào mở đầu cá nhân hóa theo tên tài khoản đang đăng nhập: chào đúng
+// tên, giới thiệu người sáng lập và ngỏ lời giúp đỡ.
+const String _tienToLoiChaoCu = 'Chào bạn! ';
+
+String _loiChaoMoDau(String tenNguoiDung) {
+  final ten = tenNguoiDung.trim();
+  final loiChao = ten.isEmpty ? 'Chào cậu!' : 'Chào $ten!';
+  return '$loiChao Tớ là Giảng viên AI Kế toán, được phát triển bởi sinh viên '
+      'Nguyễn Long Nhật (người sáng lập ứng dụng) dưới sự hướng dẫn khoa học '
+      'của TS. Lưu Thị Thảo. Cậu cần tớ giúp gì hôm nay - hướng dẫn định '
+      'khoản, phân tích nghiệp vụ hay giải đáp về thực tập? Cứ hỏi tớ nhé!';
+}
+
 Future<void> moKhungChat(BuildContext context,
     {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh}) async {
   final prefs = await SharedPreferences.getInstance();
   final String maSVHienTai = prefs.getString('ma_sv_dang_nhap') ?? 'khach';
   final String keyLuuTru = 'chat_history_ai_$maSVHienTai';
+  final String tenNguoiDung = prefs.getString('ten_sv_dang_nhap') ?? '';
 
   final String? chatHistoryJson = prefs.getString(keyLuuTru);
   List<Map<String, dynamic>> danhSachTinNhan = [];
@@ -72,10 +87,20 @@ Future<void> moKhungChat(BuildContext context,
     }
   }
 
+  // Lịch sử cũ còn lời chào chung chung "Chào bạn! ..." (chưa có tên) ->
+  // thay bằng lời chào cá nhân hóa mới, giữ nguyên thời gian/khóa tin nhắn.
+  if (danhSachTinNhan.isNotEmpty &&
+      danhSachTinNhan.first['laCuaMinh'] == false &&
+      (danhSachTinNhan.first['noiDung'] ?? '')
+          .toString()
+          .startsWith(_tienToLoiChaoCu)) {
+    danhSachTinNhan.first['noiDung'] = _loiChaoMoDau(tenNguoiDung);
+    coThayDoiBoNho = true;
+  }
+
   if (danhSachTinNhan.isEmpty) {
     danhSachTinNhan.add({
-      'noiDung':
-          'Chào bạn! Tôi là Giảng viên AI Kế toán. Bạn cần hướng dẫn định khoản hay phân tích nghiệp vụ nào?',
+      'noiDung': _loiChaoMoDau(tenNguoiDung),
       'laCuaMinh': false,
       'thoiGian': now.toIso8601String(),
     });
@@ -95,6 +120,7 @@ Future<void> moKhungChat(BuildContext context,
     builder: (_) => _KhungChatModal(
       keyLuuTru: keyLuuTru,
       maSV: maSVHienTai,
+      tenNguoiDung: tenNguoiDung,
       danhSachTinNhanBanDau: danhSachTinNhan,
       cauHoiGoiY: cauHoiGoiY,
       thongTuMacDinh: thongTuMacDinh,
@@ -105,6 +131,7 @@ Future<void> moKhungChat(BuildContext context,
 class _KhungChatModal extends StatefulWidget {
   final String keyLuuTru;
   final String maSV;
+  final String tenNguoiDung;
   final List<Map<String, dynamic>> danhSachTinNhanBanDau;
   final String? cauHoiGoiY;
   final ThongTuTaiKhoan? thongTuMacDinh;
@@ -112,6 +139,7 @@ class _KhungChatModal extends StatefulWidget {
   const _KhungChatModal({
     required this.keyLuuTru,
     required this.maSV,
+    required this.tenNguoiDung,
     required this.danhSachTinNhanBanDau,
     this.cauHoiGoiY,
     this.thongTuMacDinh,
@@ -122,15 +150,10 @@ class _KhungChatModal extends StatefulWidget {
 }
 
 class _KhungChatModalState extends State<_KhungChatModal>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final TextEditingController _textController;
   late final ScrollController _scrollController;
   final FocusNode _focusOTraLoi = FocusNode();
-  // Người dùng vừa bấm mũi tên ">" để hiện lại 2 nút "+"/camera dù bàn phím
-  // vẫn đang mở. Bị reset về false mỗi khi trạng thái focus đổi (mở/đóng
-  // bàn phím) - nghĩa là hễ rời ô nhập rồi chạm lại thì lại thu gọn như ban
-  // đầu, đúng kiểu Messenger.
-  bool _daBamNutMoRong = false;
   late List<Map<String, dynamic>> _danhSachTinNhan;
   // Danh sách ảnh đang đính kèm trước khi gửi (tối đa _soAnhDinhKemToiDa).
   final List<String> _danhSachAnhDinhKem = [];
@@ -196,10 +219,14 @@ class _KhungChatModalState extends State<_KhungChatModal>
   // tự xoay ngược lại về vị trí gốc (0°).
   late final AnimationController _dieuKhienXoayNutThem;
 
-  // true khi ô nhập đang CÓ chữ - dùng để chạy hiệu ứng morph: nút camera
-  // thu nhỏ/mờ dần như "chui vào" nút "+" đứng cạnh nó, nhường chỗ cho ô
-  // nhập chữ dãn dài ra thêm (xem chỗ dùng ở phần build danh sách nút).
-  bool _dangCoChu = false;
+  // Hiệu ứng GỘP nút camera vào nút "+": 0 = camera đứng cạnh "+", 1 = camera
+  // đã trượt vào "+" (thu nhỏ, mờ dần, "+" nảy nhẹ 1 nhịp). Chạy khi chạm
+  // vào ô nhắn tin (bàn phím mở) hoặc khi ô nhập đang có chữ; thả ra (chạy
+  // ngược) khi rời ô nhập và ô nhập trống. Chạy 550ms để mắt thường nhìn thấy.
+  late final AnimationController _dieuKhienGopCamera;
+
+  bool get _camNenGopVaoCong =>
+      _focusOTraLoi.hasFocus || _textController.text.isNotEmpty;
 
   @override
   void initState() {
@@ -210,10 +237,11 @@ class _KhungChatModalState extends State<_KhungChatModal>
     _textController = TextEditingController();
     _baiTapDinhKem = widget.cauHoiGoiY;
     _scrollController = ScrollController()..addListener(_theoDoiViTriCuon);
-    // Mỗi khi bàn phím mở/đóng (focus đổi trạng thái) đều thu gọn lại nút
-    // "+"/camera về mặc định (xem _daBamNutMoRong) - vẽ lại UI qua setState.
-    _focusOTraLoi.addListener(_khiFocusDoi);
-    _textController.addListener(_khiChuTrongONhapDoi);
+    // Chạm vào ô nhập / gõ chữ -> camera gộp vào "+" (xem _capNhatGopCamera).
+    _focusOTraLoi.addListener(_capNhatGopCamera);
+    _textController.addListener(_capNhatGopCamera);
+    _dieuKhienGopCamera = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 550));
     _dieuKhienXoayNutThem = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 550));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,26 +263,27 @@ class _KhungChatModalState extends State<_KhungChatModal>
     }
   }
 
-  // Gọi mỗi khi ô nhập được/mất focus - luôn reset về trạng thái thu gọn
-  // mặc định để lần chạm tiếp theo vào ô nhập lại thu gọn y như ban đầu.
-  void _khiFocusDoi() {
-    if (mounted) setState(() => _daBamNutMoRong = false);
-  }
-
-  // Chỉ setState khi trạng thái "có chữ hay không" thực sự đổi (rỗng <->
-  // không rỗng) - tránh vẽ lại cả khung mỗi lần gõ 1 ký tự.
-  void _khiChuTrongONhapDoi() {
-    final bool coChu = _textController.text.isNotEmpty;
-    if (coChu != _dangCoChu && mounted) {
-      setState(() => _dangCoChu = coChu);
+  // Gọi khi ô nhập đổi focus hoặc đổi nội dung: chạy hiệu ứng gộp camera vào
+  // "+" (hoặc nhả ra). Chỉ điều khiển animation, không setState cả khung.
+  void _capNhatGopCamera() {
+    if (!mounted) return;
+    if (_camNenGopVaoCong) {
+      if (_dieuKhienGopCamera.status != AnimationStatus.forward &&
+          _dieuKhienGopCamera.value < 1.0) {
+        _dieuKhienGopCamera.forward();
+      }
+    } else if (_dieuKhienGopCamera.status != AnimationStatus.reverse &&
+        _dieuKhienGopCamera.value > 0.0) {
+      _dieuKhienGopCamera.reverse();
     }
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_theoDoiViTriCuon);
-    _focusOTraLoi.removeListener(_khiFocusDoi);
-    _textController.removeListener(_khiChuTrongONhapDoi);
+    _focusOTraLoi.removeListener(_capNhatGopCamera);
+    _textController.removeListener(_capNhatGopCamera);
+    _dieuKhienGopCamera.dispose();
     _overlayTuyChon?.remove();
     _textController.dispose();
     _scrollController.dispose();
@@ -747,7 +776,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
     setState(() {
       _danhSachTinNhan.clear();
       _danhSachTinNhan.add({
-        'noiDung': 'Chào bạn! Cần hướng dẫn định khoản?',
+        'noiDung': _loiChaoMoDau(widget.tenNguoiDung),
         'laCuaMinh': false,
         'thoiGian': DateTime.now().toIso8601String()
       });
@@ -1007,6 +1036,42 @@ class _KhungChatModalState extends State<_KhungChatModal>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Camera đã gộp vào "+" nên truy cập ảnh ngay tại
+                            // đây (thay cho nút ">" cũ).
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                _dongBangTuyChon();
+                                _hienChonNguonAnh(this.context);
+                              },
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.camera_alt_rounded,
+                                        size: 18,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    const SizedBox(width: 8),
+                                    Text('Chụp ảnh / gửi ảnh',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: isDark
+                                                ? Colors.white
+                                                : Colors.black87)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              height: 1,
+                              color: Colors.white.withValues(alpha: 0.25),
+                            ),
+                            const SizedBox(height: 8),
                             Row(
                               children: [
                                 Icon(
@@ -1477,114 +1542,85 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         ),
                       ),
                     ),
-                  // Thu gọn 2 nút "+"/camera lại khi bàn phím đang mở (giống
-                  // Messenger) để ô nhập có thêm chỗ - trừ khi người dùng vừa
-                  // bấm mũi tên ">" để hiện lại (_daBamNutMoRong). Hễ rời ô
-                  // nhập rồi chạm lại thì tự thu gọn như ban đầu (xử lý ở
-                  // _khiFocusDoi).
+                  // Hàng nhập: "+" luôn hiện; camera đứng cạnh "+" và GỘP vào "+"
+                  // (trượt + thu nhỏ + mờ dần, "+" nảy nhẹ) mỗi khi chạm vào ô
+                  // nhắn tin hoặc đang gõ chữ - xem _dieuKhienGopCamera. Ô nhập
+                  // (Expanded) tự dãn ra đúng phần chỗ camera nhường lại.
                   Builder(builder: (context) {
-                    final bool thuGonNutPhu =
-                        _focusOTraLoi.hasFocus && !_daBamNutMoRong;
+                    final Color nenNutPhu =
+                        isDark ? const Color(0xFF232838) : Colors.grey.shade100;
+                    final Color mauIconPhu = isDark
+                        ? const Color(0xFFBAE6FD)
+                        : Colors.blueGrey.shade600;
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (thuGonNutPhu)
-                          // Mũi tên ">" thay thế tạm cho 2 nút "+"/camera -
-                          // bấm vào để hiện lại 2 nút đó ngay tại chỗ, không
-                          // tắt bàn phím.
-                          Container(
-                            decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isDark
-                                    ? const Color(0xFF232838)
-                                    : Colors.grey.shade100),
-                            child: IconButton(
-                              icon: Icon(Icons.chevron_right_rounded,
-                                  color: isDark
-                                      ? const Color(0xFFBAE6FD)
-                                      : Colors.blueGrey.shade600),
-                              onPressed: () =>
-                                  setState(() => _daBamNutMoRong = true),
-                            ),
-                          )
-                        else ...[
-                          // Nút "+" - mở bảng tuỳ chọn (hiện có: Chế độ hướng
-                          // dẫn) trong 1 ô kính mờ (glassmorphic), gom tất cả
-                          // tuỳ chọn phụ vào 1 chỗ thay vì chiếm chỗ cố định.
-                          CompositedTransformTarget(
+                        AnimatedBuilder(
+                          animation: _dieuKhienGopCamera,
+                          builder: (context, child) {
+                            final double t = Curves.easeInOutCubic
+                                .transform(_dieuKhienGopCamera.value);
+                            // "+" nảy lên rồi về lại đúng lúc camera chui vào.
+                            final double nay =
+                                1.0 + 0.22 * math.sin(math.pi * t);
+                            return Transform.scale(scale: nay, child: child);
+                          },
+                          child: CompositedTransformTarget(
                             link: _lienKetNutThem,
                             child: Container(
                               key: _nutThemKey,
                               decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isDark
-                                      ? const Color(0xFF232838)
-                                      : Colors.grey.shade100),
+                                  shape: BoxShape.circle, color: nenNutPhu),
                               child: IconButton(
                                 icon: RotationTransition(
                                   turns: _dieuKhienXoayNutThem,
                                   child: Icon(Icons.add_rounded,
-                                      color: isDark
-                                          ? const Color(0xFFBAE6FD)
-                                          : Colors.blueGrey.shade600),
+                                      color: mauIconPhu),
                                 ),
-                                onPressed: () {
-                                  // Xoay đúng 1/4 vòng (như 1 trong 4 phần
-                                  // chia đều mặt đồng hồ) khi mở, và tự xoay
-                                  // ngược lại khi đóng - được xử lý bên trong
-                                  // _hienThiBangTuyChon/_dongBangTuyChon.
-                                  _hienThiBangTuyChon(context);
-                                },
+                                onPressed: () => _hienThiBangTuyChon(context),
                               ),
                             ),
                           ),
-                          // Nút camera: khi người dùng ĐANG GÕ CHỮ, nút này co
-                          // nhỏ + mờ dần như bị "hút" vào nút "+" đứng ngay
-                          // bên trái (AnimatedScale co về Alignment.centerLeft
-                          // - đúng hướng nút "+"), đồng thời ClipRect +
-                          // AnimatedAlign thu hẹp bề rộng nó về 0 - nhờ đó ô
-                          // nhập chữ (Expanded) tự động DÃN DÀI thêm ra đúng
-                          // phần chỗ trống vừa nhường lại, mượt theo cùng 1
-                          // animation chứ không giật cục. Gõ hết chữ (xoá về
-                          // rỗng) thì camera "hiện lại/nhả ra" theo chiều
-                          // ngược lại.
-                          ClipRect(
-                            child: AnimatedAlign(
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                              alignment: Alignment.centerRight,
-                              widthFactor: _dangCoChu ? 0.0 : 1.0,
-                              child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 180),
-                                opacity: _dangCoChu ? 0.0 : 1.0,
-                                child: AnimatedScale(
-                                  duration: const Duration(milliseconds: 280),
-                                  curve: Curves.easeOutCubic,
-                                  scale: _dangCoChu ? 0.3 : 1.0,
-                                  alignment: Alignment.centerLeft,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 8),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: isDark
-                                              ? const Color(0xFF232838)
-                                              : Colors.grey.shade100),
-                                      child: IconButton(
-                                        icon: Icon(Icons.camera_alt_rounded,
-                                            color: isDark
-                                                ? const Color(0xFFBAE6FD)
-                                                : Colors.blueGrey.shade600),
-                                        onPressed: () =>
-                                            _hienChonNguonAnh(context),
-                                      ),
-                                    ),
+                        ),
+                        AnimatedBuilder(
+                          animation: _dieuKhienGopCamera,
+                          builder: (context, child) {
+                            final double t = Curves.easeInOutCubic
+                                .transform(_dieuKhienGopCamera.value);
+                            // Mờ dần ở nửa sau để thấy rõ camera đang trượt.
+                            final double doMo =
+                                (1.0 - ((t - 0.35) / 0.65)).clamp(0.0, 1.0);
+                            return IgnorePointer(
+                              ignoring: t > 0.3,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: 1.0 - t,
+                                child: Opacity(
+                                  opacity: doMo,
+                                  child: Transform.translate(
+                                    // 56px = 8 (khoảng cách) + 48 (nút) ->
+                                    // tâm camera trượt đúng vào tâm "+".
+                                    offset: Offset(-56.0 * t, 0),
+                                    child: Transform.scale(
+                                        scale: 1.0 - 0.7 * t, child: child),
                                   ),
                                 ),
                               ),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle, color: nenNutPhu),
+                              child: IconButton(
+                                icon: Icon(Icons.camera_alt_rounded,
+                                    color: mauIconPhu),
+                                onPressed: () => _hienChonNguonAnh(context),
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
