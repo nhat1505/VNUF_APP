@@ -36,16 +36,18 @@ List<String> _danhSachAnhTuTinNhan(Map<String, dynamic> msg) {
 }
 
 // Lời chào mở đầu cá nhân hóa theo tên tài khoản đang đăng nhập: chào đúng
-// tên, giới thiệu người sáng lập và ngỏ lời giúp đỡ.
-const String _tienToLoiChaoCu = 'Chào bạn! ';
+// tên, giới thiệu người sáng lập và ngỏ lời giúp đỡ. Giữ nguyên giọng văn
+// (Tôi/bạn) của lời chào gốc vì tin này nằm trong lịch sử gửi kèm cho AI.
+const String _tienToLoiChaoCu =
+    'Chào bạn! Tôi là Giảng viên AI Kế toán. Bạn cần';
 
 String _loiChaoMoDau(String tenNguoiDung) {
   final ten = tenNguoiDung.trim();
-  final loiChao = ten.isEmpty ? 'Chào cậu!' : 'Chào $ten!';
-  return '$loiChao Tớ là Giảng viên AI Kế toán, được phát triển bởi sinh viên '
+  final loiChao = ten.isEmpty ? 'Chào bạn!' : 'Chào $ten!';
+  return '$loiChao Tôi là Giảng viên AI Kế toán, được phát triển bởi sinh viên '
       'Nguyễn Long Nhật (người sáng lập ứng dụng) dưới sự hướng dẫn khoa học '
-      'của TS. Lưu Thị Thảo. Cậu cần tớ giúp gì hôm nay - hướng dẫn định '
-      'khoản, phân tích nghiệp vụ hay giải đáp về thực tập? Cứ hỏi tớ nhé!';
+      'của TS. Lưu Thị Thảo. Bạn cần tôi giúp gì - hướng dẫn định khoản, '
+      'phân tích nghiệp vụ hay giải đáp về thực tập?';
 }
 
 Future<void> moKhungChat(BuildContext context,
