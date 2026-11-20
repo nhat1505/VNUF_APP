@@ -80,6 +80,7 @@ jobs:
                   shutil.copyfile(source, snapshot)
 
           PY
+          mkdir -p "$RUNNER_TEMP/ai-workspace/.codex"
           cat > "$RUNNER_TEMP/ai-workspace/.codex/build_result.py" <<'PATCHER'
           from pathlib import Path
           import difflib
@@ -159,6 +160,16 @@ jobs:
           ".codex/summary.txt" = "write"
           ".codex/result.json" = "write"
           ".codex-baseline" = "read"
+          ".env" = "deny"
+          ".git" = "deny"
+          "assets" = "deny"
+          "supabase" = "deny"
+          "android" = "deny"
+          "ios" = "deny"
+          "macos" = "deny"
+          "linux" = "deny"
+          "web" = "deny"
+          ".github" = "deny"
           "pubspec.yaml" = "read"
           "pubspec.lock" = "read"
           "analysis_options.yaml" = "read"
