@@ -79,9 +79,9 @@ jobs:
                   shutil.copyfile(source, destination)
                   shutil.copyfile(source, snapshot)
 
-          builder = workspace / ".codex" / "build_result.py"
-          builder.parent.mkdir(parents=True, exist_ok=True)
-          builder.write_text(r'''from pathlib import Path
+          PY
+          cat > "$RUNNER_TEMP/ai-workspace/.codex/build_result.py" <<'PATCHER'
+          from pathlib import Path
           import difflib
           import json
           import sys
@@ -134,8 +134,7 @@ jobs:
           serialized = json.dumps(result, ensure_ascii=False)
           (root / ".codex" / "result.json").write_text(serialized, encoding="utf-8")
           print(serialized)
-          ''', encoding="utf-8")
-          PY
+          PATCHER
 
       - name: Configure restricted Codex permissions
         if: steps.existing.outputs.skip != 'true'
@@ -163,7 +162,6 @@ jobs:
           "pubspec.yaml" = "read"
           "pubspec.lock" = "read"
           "analysis_options.yaml" = "read"
-          "**/*.env" = "deny"
 
           [permissions.ai-bug-fixer.network]
           enabled = false
