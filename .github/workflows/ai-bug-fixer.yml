@@ -27,10 +27,16 @@ jobs:
       pull-requests: read
     outputs:
       result: ${{ steps.codex.outputs.final-message }}
+      source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           persist-credentials: false
+
+      - name: Record source revision
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Skip when an AI fix PR is already open
         id: existing
@@ -223,7 +229,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: main
+          ref: ${{ needs.agent.outputs.source_sha }}
           persist-credentials: false
 
       - name: Validate and apply the proposed patch
@@ -342,7 +348,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: main
+          ref: ${{ needs.agent.outputs.source_sha }}
 
       - name: Apply the validated patch and prepare PR text
         id: pr
