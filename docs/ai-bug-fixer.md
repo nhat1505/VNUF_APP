@@ -22,6 +22,6 @@ The agent uses the gpt-6-luna model with low reasoning effort. API usage is bill
 
 The model receives only Dart files under lib/ and test/, plus pubspec.yaml, pubspec.lock, and analysis_options.yaml. The workflow creates a sanitized temporary workspace; it does not copy .env, assets, Supabase files, or Git history into that workspace.
 
-The agent can edit existing Dart files only. A separate job rejects patches outside lib/ and test/, then runs flutter analyze and flutter test when test files exist. A pull request is opened only if those checks pass. There are currently no Dart test files, so flutter test is skipped until tests are added.
+The agent can edit existing Dart files only. A separate job rejects patches outside lib/ and test/, then runs flutter analyze --no-fatal-infos and flutter test when test files exist. Errors and warnings fail the check; info-level diagnostics are reported but do not block it. A pull request is opened only if those checks pass. There are currently no Dart test files, so flutter test is skipped until tests are added.
 
 The standard Flutter CI workflow runs flutter analyze on pushes and pull requests, and runs Flutter tests whenever test files are present.
