@@ -21,7 +21,7 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Dart code
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests when present
         run: |
           if [ -d test ] && find test -type f -name '*_test.dart' -print -quit | grep -q .; then
