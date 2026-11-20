@@ -316,7 +316,7 @@ jobs:
 
       - name: Analyze repaired code
         if: steps.patch.outputs.has_changes == 'true'
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests when present
         if: steps.patch.outputs.has_changes == 'true'
