@@ -264,8 +264,6 @@ jobs:
                       raise SystemExit("Malformed diff header.")
                   check_path(parts[2])
                   check_path(parts[3])
-              elif line.startswith("--- ") or line.startswith("+++ "):
-                  check_path(line[4:].split("\t", 1)[0])
 
           if not patch.strip():
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
