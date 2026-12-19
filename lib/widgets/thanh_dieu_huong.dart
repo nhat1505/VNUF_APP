@@ -221,9 +221,12 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                                 nhan: 'Tối', bieuTuong: Icons.dark_mode),
                           ],
                           giaTriBanDau: isDark ? 1 : 0,
-                          onDoiTrangThai: (i) =>
-                              TrangThaiUngDung.themeNotifier.value =
-                                  i == 1 ? ThemeMode.dark : ThemeMode.light,
+                          onDoiTrangThai: (i) async {
+                            TrangThaiUngDung.themeNotifier.value =
+                                i == 1 ? ThemeMode.dark : ThemeMode.light;
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setBool('app_dark_mode', i == 1);
+                          },
                         ),
                       ],
                     ),

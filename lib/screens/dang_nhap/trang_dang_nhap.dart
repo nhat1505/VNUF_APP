@@ -4,13 +4,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_state.dart';
+import '../../widgets/hieu_ung_trang_chu.dart';
 import '../../core/ket_sat_bao_mat.dart';
 import '../../core/tien_ich_bao_mat.dart';
 import '../dashboard_giang_vien.dart';
 import '../dashboard_sinh_vien.dart';
 import 'package:flutter/services.dart';
-
-
 
 // ==========================================
 // 1. TRANG ĐĂNG NHẬP
@@ -373,6 +372,7 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
                 ),
               ),
             ),
+            const TrangTriLogoLe(),
           ],
         );
       },
@@ -1119,168 +1119,180 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Màu chữ/icon luôn tương phản tốt với accent color hiện tại, dù người
     // dùng đổi accent thành tông sáng hay tối trong Cài đặt.
-    final Color mauChu = mauChuTuongPhan(mainColor);
+    final Color mauChu =
+        isDark ? const Color(0xFF17243A) : mauChuTuongPhan(mainColor);
     final Color mauChuDauTich = mauChuTuongPhan(mauChu);
     final Color mauChuNutDangNhap = mauDamHoaNeuQuaSang(mainColor);
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDark
-                ? [
-                    const Color(0xFF0B1220),
-                    Color.lerp(mainColor, Colors.black, 0.75)!,
-                    const Color(0xFF12141C),
-                  ]
-                : [
-                    Color.lerp(mainColor, Colors.black, 0.55)!,
-                    mainColor,
-                    Color.lerp(mainColor, Colors.white, 0.55)!,
-                  ],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(28, 20, 28, 56),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _KhungLogoKinhMo(),
-                  const SizedBox(height: 22),
-                  // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
-                  ValueListenableBuilder<double>(
-                    valueListenable: TrangThaiUngDung.glassBlurNotifier,
-                    builder: (context, blurValue, child) {
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(
-                              sigmaX: blurValue, sigmaY: blurValue),
-                          child: Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
-                                width: 1.2,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 30,
-                                  offset: const Offset(0, 15),
-                                ),
-                              ],
-                            ),
-                            child: child,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _ChonVaiTroKinhMo(
-                          giaTri: vaiTroDuocChon,
-                          onChon: (val) => setState(() => vaiTroDuocChon = val),
-                          mauChu: mauChu,
-                          mainColor: mainColor,
-                          isDark: isDark,
-                        ),
-                        const SizedBox(height: 16),
-                        _o_TextFieldKinhMo(
-                          controller: _taiKhoanController,
-                          nhan: 'Tài khoản',
-                          icon: Icons.person_outline_rounded,
-                          mauChu: mauChu,
-                        ),
-                        const SizedBox(height: 16),
-                        _o_TextFieldKinhMo(
-                          controller: _matKhauController,
-                          nhan: 'Mật khẩu',
-                          icon: Icons.lock_outline_rounded,
-                          an: true,
-                          mauChu: mauChu,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: Checkbox(
-                                value: _luuMatKhau,
-                                activeColor: mauChu,
-                                checkColor: mauChuDauTich,
-                                side: BorderSide(
-                                    color: mauChu.withValues(alpha: 0.7)),
-                                onChanged: (bool? value) => setState(
-                                    () => _luuMatKhau = value ?? false),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: GestureDetector(
-                                  onTap: () => setState(
-                                      () => _luuMatKhau = !_luuMatKhau),
-                                  child: Text('Lưu thông tin đăng nhập',
-                                      style: TextStyle(
-                                          fontSize: 13, color: mauChu))),
-                            ),
-                            const Spacer(),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: TextButton(
-                                style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: const Size(10, 10)),
-                                onPressed: () => _hienThiQuenMatKhau(context),
-                                child: Text('Quên mật khẩu?',
-                                    style: TextStyle(
-                                        color: mauChu,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        fontStyle: FontStyle.italic)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: xuLyDangNhap,
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: mauChuNutDangNhap,
-                                elevation: 0,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 18),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14))),
-                            child: const Text('ĐĂNG NHẬP',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0)),
-                          ),
-                        ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        const Color(0xFF0B1220),
+                        Color.lerp(mainColor, Colors.black, 0.75)!,
+                        const Color(0xFF12141C),
+                      ]
+                    : [
+                        Color.lerp(mainColor, Colors.black, 0.55)!,
+                        mainColor,
+                        Color.lerp(mainColor, Colors.white, 0.55)!,
                       ],
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
-        ),
+          const Positioned.fill(child: TrangTriNenDangNhap()),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(28, 20, 28, 56),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _KhungLogoKinhMo(),
+                    const SizedBox(height: 22),
+                    // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
+                    ValueListenableBuilder<double>(
+                      valueListenable: TrangThaiUngDung.glassBlurNotifier,
+                      builder: (context, blurValue, child) {
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(
+                                sigmaX: isDark ? 0 : blurValue,
+                                sigmaY: isDark ? 0 : blurValue),
+                            child: Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFFF4F7FC)
+                                    : Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(28),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                  width: 1.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.15),
+                                    blurRadius: 30,
+                                    offset: const Offset(0, 15),
+                                  ),
+                                ],
+                              ),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _ChonVaiTroKinhMo(
+                            giaTri: vaiTroDuocChon,
+                            onChon: (val) =>
+                                setState(() => vaiTroDuocChon = val),
+                            mauChu: mauChu,
+                            mainColor: mainColor,
+                            isDark: false,
+                          ),
+                          const SizedBox(height: 16),
+                          _o_TextFieldKinhMo(
+                            controller: _taiKhoanController,
+                            nhan: 'Tài khoản',
+                            icon: Icons.person_outline_rounded,
+                            mauChu: mauChu,
+                          ),
+                          const SizedBox(height: 16),
+                          _o_TextFieldKinhMo(
+                            controller: _matKhauController,
+                            nhan: 'Mật khẩu',
+                            icon: Icons.lock_outline_rounded,
+                            an: true,
+                            mauChu: mauChu,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 24,
+                                width: 24,
+                                child: Checkbox(
+                                  value: _luuMatKhau,
+                                  activeColor: mauChu,
+                                  checkColor: mauChuDauTich,
+                                  side: BorderSide(
+                                      color: mauChu.withValues(alpha: 0.7)),
+                                  onChanged: (bool? value) => setState(
+                                      () => _luuMatKhau = value ?? false),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: GestureDetector(
+                                    onTap: () => setState(
+                                        () => _luuMatKhau = !_luuMatKhau),
+                                    child: Text('Lưu thông tin đăng nhập',
+                                        style: TextStyle(
+                                            fontSize: 13, color: mauChu))),
+                              ),
+                              const Spacer(),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(10, 10)),
+                                  onPressed: () => _hienThiQuenMatKhau(context),
+                                  child: Text('Quên mật khẩu?',
+                                      style: TextStyle(
+                                          color: mauChu,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          fontStyle: FontStyle.italic)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: xuLyDangNhap,
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      isDark ? mauChuNutDangNhap : Colors.white,
+                                  foregroundColor:
+                                      isDark ? Colors.white : mauChuNutDangNhap,
+                                  elevation: 0,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 18),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14))),
+                              child: const Text('ĐĂNG NHẬP',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.0)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(child: HieuUngLeDangNhap()),
+        ],
       ),
     );
   }

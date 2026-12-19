@@ -41,6 +41,8 @@ Future<void> main() async {
 
   // TẢI CỠ CHỮ ĐÃ LƯU
   final prefs = await SharedPreferences.getInstance();
+  TrangThaiUngDung.themeNotifier.value =
+      prefs.getBool('app_dark_mode') == true ? ThemeMode.dark : ThemeMode.light;
   final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
   TrangThaiUngDung.textScaleNotifier.value = savedScale;
 

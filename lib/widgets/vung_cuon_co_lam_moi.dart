@@ -39,31 +39,45 @@ class VungCuonCoLamMoi extends StatelessWidget {
 
     return Stack(
       children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  mauNenLot,
+                  mauAccent,
+                  Color.lerp(mauAccent, Colors.white, 0.25)!,
+                  Theme.of(context).scaffoldBackgroundColor,
+                ],
+                stops: const [0, 0.12, 0.24, 0.42],
+              ),
+            ),
+          ),
+        ),
         // Dải lót MỎNG, chỉ ở mép trên cùng (đủ cao để che hết khoảng kéo
         // quá đỉnh thường gặp), KHÔNG phủ hết màn hình - phần còn lại phía
         // dưới vẫn giữ nguyên nền trắng/nhạt gốc của Scaffold.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 160,
-          child: Container(color: mauNenLot),
-        ),
         // Ép vòng xoay về kiểu Material 2 cũ (1 vòng tròn đơn giản, không có
         // viền mờ + chấm xoay lồng nhau như mặc định Material 3) - nhìn gọn
         // gàng, sạch sẽ hơn và hợp với phong cách tối giản của app hơn.
-        Theme(
-          data: Theme.of(context).copyWith(useMaterial3: false),
-          child: RefreshIndicator(
-            onRefresh: onRefresh,
-            strokeWidth: 2.5,
-            // Vòng xoay dùng màu accent thay vì mặc định để đồng bộ nhận diện.
-            color: mauAccent,
-            // Nền đĩa tròn phía sau vòng xoay: dùng surface của theme hiện tại
-            // (trắng ở light mode, xám đậm ở dark mode) thay vì trắng cứng,
-            // tránh chói mắt khi người dùng đang bật dark mode.
-            backgroundColor: isDark ? const Color(0xFF1E2130) : Colors.white,
-            child: child,
+        ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+          child: Theme(
+            data: Theme.of(context).copyWith(useMaterial3: false),
+            child: RefreshIndicator(
+              onRefresh: onRefresh,
+              notificationPredicate: (notification) => notification.depth == 0,
+              strokeWidth: 2.5,
+              // Vòng xoay dùng màu accent thay vì mặc định để đồng bộ nhận diện.
+              color: mauAccent,
+              // Nền đĩa tròn phía sau vòng xoay: dùng surface của theme hiện tại
+              // (trắng ở light mode, xám đậm ở dark mode) thay vì trắng cứng,
+              // tránh chói mắt khi người dùng đang bật dark mode.
+              backgroundColor: isDark ? const Color(0xFF1E2130) : Colors.white,
+              child: child,
+            ),
           ),
         ),
       ],

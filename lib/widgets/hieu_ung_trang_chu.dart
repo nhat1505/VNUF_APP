@@ -14,7 +14,239 @@ import 'package:shared_preferences/shared_preferences.dart';
 //   của trường => KHÔNG cần xin quyền vị trí. Mất mạng thì dùng ngày lễ/mùa.
 // ==========================================================================
 
-enum KieuHieuUng { khong, mua, nang, hoaDao, hoaMai, laVang, tuyet, suong, saoLe }
+enum KieuHieuUng {
+  khong,
+  mua,
+  nang,
+  hoaDao,
+  hoaMai,
+  laVang,
+  tuyet,
+  suong,
+  saoLe
+}
+
+enum LeTrangTri { khong, tet, trungThu, giangSinh, ngayLe }
+
+LeTrangTri leTrangTriHomNay(DateTime now) {
+  final day = DateTime(now.year, now.month, now.day);
+  final tet = _tetNguyenDan[now.year];
+  if (tet != null) {
+    final distance = day.difference(tet).inDays;
+    if (distance >= -3 && distance <= 4) return LeTrangTri.tet;
+  }
+  final trungThu = _trungThu[now.year];
+  if (trungThu != null && day.difference(trungThu).inDays.abs() <= 1) {
+    return LeTrangTri.trungThu;
+  }
+  if (now.month == 12 && (now.day == 24 || now.day == 25)) {
+    return LeTrangTri.giangSinh;
+  }
+  return _leDuongLich.containsKey(now.month * 100 + now.day)
+      ? LeTrangTri.ngayLe
+      : LeTrangTri.khong;
+}
+
+/// Trang trí quanh logo theo ngày lễ, giữ nguyên phần logo ở giữa.
+class TrangTriLogoLe extends StatelessWidget {
+  const TrangTriLogoLe({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final le = leTrangTriHomNay(DateTime.now());
+    if (le == LeTrangTri.khong) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: SizedBox(
+        width: 150,
+        height: 150,
+        child: CustomPaint(painter: _VeTrangTriLogo(le)),
+      ),
+    );
+  }
+}
+
+/// Hạt trang trí ngày lễ trên màn hình đăng nhập.
+class HieuUngLeDangNhap extends StatefulWidget {
+  const HieuUngLeDangNhap({super.key});
+
+  @override
+  State<HieuUngLeDangNhap> createState() => _HieuUngLeDangNhapState();
+}
+
+class _HieuUngLeDangNhapState extends State<HieuUngLeDangNhap>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 30),
+  );
+  final _random = math.Random(42);
+  late final List<_Hat> _hat;
+  late final LeTrangTri _le;
+
+  @override
+  void initState() {
+    super.initState();
+    _le = leTrangTriHomNay(DateTime.now());
+    final kieu = _le == LeTrangTri.giangSinh
+        ? KieuHieuUng.tuyet
+        : _le == LeTrangTri.tet
+            ? KieuHieuUng.hoaDao
+            : KieuHieuUng.saoLe;
+    _hat = List.generate(24, (_) => _Hat.moi(kieu, _random, khoiTao: true));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_le != LeTrangTri.khong && !MediaQuery.of(context).disableAnimations) {
+      if (!_clock.isAnimating) _clock.repeat();
+    } else {
+      _clock.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_le == LeTrangTri.khong || MediaQuery.of(context).disableAnimations) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _VeHatDangNhap(_clock, _hat, _le),
+          size: Size.infinite,
+        ),
+      ),
+    );
+  }
+}
+
+class _VeHatDangNhap extends CustomPainter {
+  final Animation<double> clock;
+  final List<_Hat> hat;
+  final LeTrangTri le;
+  _VeHatDangNhap(this.clock, this.hat, this.le) : super(repaint: clock);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    for (final h in hat) {
+      final y =
+          (h.y + clock.value * (le == LeTrangTri.giangSinh ? 3 : 2)) % 1.08;
+      final x = (h.x + math.sin(y * 6 + h.pha) * 0.025) * size.width;
+      canvas.save();
+      canvas.translate(x, y * size.height);
+      if (le == LeTrangTri.giangSinh) {
+        canvas.drawCircle(Offset.zero, h.kichThuoc.clamp(1.5, 4.0),
+            p..color = Colors.white.withValues(alpha: 0.8));
+      } else {
+        canvas.rotate(y * 5 + h.goc);
+        p.color = (le == LeTrangTri.tet
+                ? (h.mau.isEven
+                    ? const Color(0xFFFFCA28)
+                    : const Color(0xFFF48FB1))
+                : const Color(0xFFFFCA28))
+            .withValues(alpha: 0.8);
+        canvas.drawOval(
+            Rect.fromCenter(
+                center: Offset.zero,
+                width: h.kichThuoc,
+                height: h.kichThuoc * 0.6),
+            p);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeHatDangNhap old) => old.le != le;
+}
+
+class _VeTrangTriLogo extends CustomPainter {
+  final LeTrangTri le;
+  _VeTrangTriLogo(this.le);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    canvas.save();
+    canvas.scale(size.width / 150, size.height / 150);
+    if (le == LeTrangTri.giangSinh) {
+      canvas.save();
+      canvas.translate(97, 22);
+      canvas.rotate(0.28);
+      final hat = Path()
+        ..moveTo(-24, 9)
+        ..quadraticBezierTo(-18, -22, 7, -24)
+        ..quadraticBezierTo(22, -22, 25, -4)
+        ..quadraticBezierTo(15, -11, 10, 10)
+        ..close();
+      canvas.drawPath(hat, p..color = const Color(0xFFCE263B));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              const Rect.fromLTWH(-27, 5, 40, 9), const Radius.circular(5)),
+          p..color = Colors.white);
+      canvas.drawCircle(const Offset(25, -3), 5, p..color = Colors.white);
+      canvas.restore();
+    } else if (le == LeTrangTri.tet) {
+      _veBanhChung(canvas, p, const Offset(119, 119), 22);
+      _veHoa(canvas, p, const Offset(24, 36), const Color(0xFFFFCA28));
+      _veHoa(canvas, p, const Offset(37, 24), const Color(0xFFF48FB1));
+    } else if (le == LeTrangTri.trungThu) {
+      _veSao(canvas, p, const Offset(121, 29), 13);
+    } else {
+      _veHoa(canvas, p, const Offset(122, 29), const Color(0xFFEF5350));
+    }
+    canvas.restore();
+  }
+
+  void _veBanhChung(Canvas canvas, Paint p, Offset at, double size) {
+    final rect = Rect.fromCenter(center: at, width: size, height: size);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+        p..color = const Color(0xFF388E3C));
+    p.color = const Color(0xFFFFD54F);
+    p.strokeWidth = 1.5;
+    for (final d in [-0.22, 0.22]) {
+      canvas.drawLine(Offset(at.dx + size * d, rect.top),
+          Offset(at.dx + size * d, rect.bottom), p);
+      canvas.drawLine(Offset(rect.left, at.dy + size * d),
+          Offset(rect.right, at.dy + size * d), p);
+    }
+  }
+
+  void _veHoa(Canvas canvas, Paint p, Offset at, Color color) {
+    for (var i = 0; i < 5; i++) {
+      final angle = i * 2 * math.pi / 5;
+      canvas.drawCircle(at + Offset(math.cos(angle), math.sin(angle)) * 5, 4.5,
+          p..color = color);
+    }
+    canvas.drawCircle(at, 3, p..color = const Color(0xFFFFE082));
+  }
+
+  void _veSao(Canvas canvas, Paint p, Offset at, double radius) {
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final angle = -math.pi / 2 + i * math.pi / 5;
+      final r = i.isEven ? radius : radius * 0.45;
+      final point = at + Offset(math.cos(angle), math.sin(angle)) * r;
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    canvas.drawPath(path..close(), p..color = const Color(0xFFFFCA28));
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeTrangTriLogo old) => old.le != le;
+}
 
 // ---------------- CẤU HÌNH DỄ SỬA ----------------
 // Toạ độ để lấy thời tiết (mặc định: khu vực Xuân Mai, Hà Nội). Đổi nếu cần.
@@ -25,6 +257,7 @@ const double _kKinhDo = 105.58;
 // Bảng nhập tay vì âm lịch không tính bằng công thức đơn giản. Hãy đối chiếu
 // lại với lịch trước khi phát hành; thêm năm mới vào cuối bảng.
 final Map<int, DateTime> _tetNguyenDan = {
+  2026: DateTime(2026, 2, 17),
   2027: DateTime(2027, 2, 6),
   2028: DateTime(2028, 1, 26),
   2029: DateTime(2029, 2, 13),
@@ -308,6 +541,14 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
               ),
             ),
           ),
+        if (_bat &&
+            coHieuUng &&
+            leTrangTriHomNay(DateTime.now()) == LeTrangTri.tet)
+          const Positioned(
+            top: 0,
+            right: 0,
+            child: IgnorePointer(child: TrangTriLogoLe()),
+          ),
         if (coHieuUng)
           Positioned(
             left: 12,
@@ -371,8 +612,8 @@ class _Hat {
         return _Hat(u(0, 1), y, u(-0.02, 0.02), u(0.09, 0.2), u(4, 8),
             u(0, 6.28), u(-4, 4), u(0, 6.28), u(0.85, 1), r.nextInt(4));
       case KieuHieuUng.nang:
-        return _Hat(u(0, 1), u(0, 0.9), u(-0.01, 0.01), u(-0.01, 0.01), u(1.5, 3),
-            0, 0, u(0, 6.28), u(0.15, 0.4), 0);
+        return _Hat(u(0, 1), u(0, 0.9), u(-0.01, 0.01), u(-0.01, 0.01),
+            u(1.5, 3), 0, 0, u(0, 6.28), u(0.15, 0.4), 0);
       case KieuHieuUng.khong:
         return _Hat(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -421,7 +662,11 @@ class _HieuUngPainter extends CustomPainter {
 
   static const _mauDao = [Color(0xFFFFB7C5), Color(0xFFFF8FAB)];
   static const _mauMai = [Color(0xFFFFD54F), Color(0xFFFFB300)];
-  static const _mauLa = [Color(0xFFE67E22), Color(0xFFC0392B), Color(0xFFD4AC0D)];
+  static const _mauLa = [
+    Color(0xFFE67E22),
+    Color(0xFFC0392B),
+    Color(0xFFD4AC0D)
+  ];
   static const _mauLe = [
     Color(0xFFE53935),
     Color(0xFFFFC107),
@@ -441,7 +686,8 @@ class _HieuUngPainter extends CustomPainter {
           p.color = const Color(0xFF90CAF9).withValues(alpha: h.alpha);
           final x = h.x * size.width, y = h.y * size.height;
           final dai = h.kichThuoc * size.height;
-          canvas.drawLine(Offset(x, y), Offset(x - h.vx * dai * 0.8, y - dai), p);
+          canvas.drawLine(
+              Offset(x, y), Offset(x - h.vx * dai * 0.8, y - dai), p);
         }
         // Nền tối nhẹ cho cảm giác trời mưa.
         canvas.drawRect(Offset.zero & size,
@@ -528,8 +774,10 @@ class _HieuUngPainter extends CustomPainter {
       final rong = 0.07 + 0.02 * math.sin(t * 0.4 + i * 1.7);
       final path = Path()
         ..moveTo(goc.dx, goc.dy)
-        ..lineTo(goc.dx + dai * math.cos(a - rong), goc.dy + dai * math.sin(a - rong))
-        ..lineTo(goc.dx + dai * math.cos(a + rong), goc.dy + dai * math.sin(a + rong))
+        ..lineTo(goc.dx + dai * math.cos(a - rong),
+            goc.dy + dai * math.sin(a - rong))
+        ..lineTo(goc.dx + dai * math.cos(a + rong),
+            goc.dy + dai * math.sin(a + rong))
         ..close();
       p.color = const Color(0xFFFFF59D).withValues(alpha: 0.10);
       canvas.drawPath(path, p);
@@ -538,7 +786,8 @@ class _HieuUngPainter extends CustomPainter {
     for (final h in hat) {
       final x = ((h.x + math.sin(h.pha * 0.5) * 0.02) % 1.0) * size.width;
       final y = ((h.y + math.cos(h.pha * 0.4) * 0.02) % 1.0) * size.height;
-      p.color = Colors.white.withValues(alpha: h.alpha * (0.6 + 0.4 * math.sin(h.pha)));
+      p.color = Colors.white
+          .withValues(alpha: h.alpha * (0.6 + 0.4 * math.sin(h.pha)));
       canvas.drawCircle(Offset(x, y), h.kichThuoc, p);
     }
   }
