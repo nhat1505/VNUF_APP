@@ -11,6 +11,7 @@ import 'quan_ly_tien_do_gv_screen.dart';
 import 'trang_thong_bao.dart';
 import '../widgets/thanh_dieu_huong.dart';
 import '../widgets/chu_vnuf_hieu_ung.dart';
+import '../widgets/hieu_ung_trang_chu.dart';
 import '../widgets/vung_cuon_co_lam_moi.dart';
 
 class DashboardGiangVien extends StatefulWidget {
@@ -414,7 +415,14 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               _GiuTrangThaiTab(
                   child:
                       DuyetNhatKyScreen(onQuayLai: () => _chuyenTab(2))), // 1
-              _GiuTrangThaiTab(child: _buildTeacherHomeContent()), // 2
+              _GiuTrangThaiTab(
+                  child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildTeacherHomeContent(),
+                  HieuUngTrangChu(hoatDong: _currentTab == 2),
+                ],
+              )), // 2
               _GiuTrangThaiTab(
                   child: QuanLyBieuMauGVScreen(
                       onQuayLai: () => _chuyenTab(2))), // 3
