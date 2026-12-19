@@ -15,6 +15,7 @@ import 'trang_thong_bao.dart';
 import '../widgets/khung_chat_modal.dart';
 import '../widgets/thanh_dieu_huong.dart';
 import '../widgets/chu_vnuf_hieu_ung.dart';
+import '../widgets/hieu_ung_trang_chu.dart';
 import '../widgets/vung_cuon_co_lam_moi.dart';
 
 class DashboardSinhVien extends StatefulWidget {
@@ -478,7 +479,14 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               _GiuTrangThaiTab(
                   child: HeThongTaiKhoanScreen(
                       laGiangVien: false, onQuayLai: () => _chuyenTab(2))),
-              _GiuTrangThaiTab(child: _buildHomeContent()),
+              _GiuTrangThaiTab(
+                  child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildHomeContent(),
+                  HieuUngTrangChu(hoatDong: _currentTab == 2),
+                ],
+              )),
               _GiuTrangThaiTab(
                   child: NhatKyThucTapScreen(onQuayLai: () => _chuyenTab(2))),
               _GiuTrangThaiTab(
