@@ -28,6 +28,117 @@ enum KieuHieuUng {
 
 enum LeTrangTri { khong, tet, trungThu, giangSinh, ngayLe }
 
+/// Trang trí nền đăng nhập phía sau biểu mẫu.
+class TrangTriNenDangNhap extends StatelessWidget {
+  const TrangTriNenDangNhap({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final le = leTrangTriHomNay(DateTime.now());
+    if (le == LeTrangTri.khong) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: CustomPaint(painter: _VeNenLe(le), size: Size.infinite),
+      ),
+    );
+  }
+}
+
+class _VeNenLe extends CustomPainter {
+  final LeTrangTri le;
+  _VeNenLe(this.le);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = math.min(size.width / 390, 1.25);
+    final p = Paint()..isAntiAlias = true;
+    for (final right in [false, true]) {
+      canvas.save();
+      if (right) {
+        canvas.translate(size.width, 0);
+        canvas.scale(-scale, scale);
+      } else {
+        canvas.scale(scale);
+      }
+      if (le == LeTrangTri.tet) {
+        final branch = Path()
+          ..moveTo(-12, 112)
+          ..quadraticBezierTo(28, 63, 95, 32)
+          ..moveTo(23, 70)
+          ..quadraticBezierTo(31, 38, 48, 20)
+          ..moveTo(53, 51)
+          ..lineTo(91, 57);
+        canvas.drawPath(
+            branch,
+            p
+              ..color = const Color(0x997B4934)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3
+              ..strokeCap = StrokeCap.round);
+        p.style = PaintingStyle.fill;
+        final flower =
+            right ? const Color(0xFFFFA7C5) : const Color(0xFFFFCF43);
+        for (final at in const [
+          Offset(12, 88),
+          Offset(29, 55),
+          Offset(47, 22),
+          Offset(65, 45),
+          Offset(92, 31),
+          Offset(90, 57)
+        ]) {
+          for (var i = 0; i < 5; i++) {
+            final a = i * 2 * math.pi / 5;
+            canvas.drawCircle(at + Offset(math.cos(a), math.sin(a)) * 5, 4.5,
+                p..color = flower);
+          }
+          canvas.drawCircle(at, 2.5, p..color = const Color(0xFFFFE082));
+        }
+      } else if (le == LeTrangTri.giangSinh || le == LeTrangTri.trungThu) {
+        for (final x in [24.0, 65.0]) {
+          final y = x == 24 ? 65.0 : 36.0;
+          canvas.drawLine(
+              Offset(x, 0),
+              Offset(x, y),
+              p
+                ..color = const Color(0x99FFE0A0)
+                ..strokeWidth = 1.5);
+          if (le == LeTrangTri.trungThu) {
+            final star = Path();
+            for (var i = 0; i < 10; i++) {
+              final a = -math.pi / 2 + i * math.pi / 5;
+              final pt = Offset(x, y + 11) +
+                  Offset(math.cos(a), math.sin(a)) * (i.isEven ? 13 : 6);
+              if (i == 0) {
+                star.moveTo(pt.dx, pt.dy);
+              } else {
+                star.lineTo(pt.dx, pt.dy);
+              }
+            }
+            canvas.drawPath(star..close(), p..color = const Color(0xFFFFC94D));
+          } else {
+            canvas.drawCircle(
+                Offset(x, y + 9), 6, p..color = const Color(0xFFE95D68));
+            canvas.drawCircle(
+                Offset(x - 2, y + 7), 1.8, p..color = Colors.white70);
+          }
+        }
+      } else {
+        for (final at in const [
+          Offset(15, 25),
+          Offset(48, 47),
+          Offset(83, 21)
+        ]) {
+          canvas.drawCircle(at, 3, p..color = const Color(0xCCFFD66B));
+        }
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeNenLe old) => old.le != le;
+}
+
 LeTrangTri leTrangTriHomNay(DateTime now) {
   final day = DateTime(now.year, now.month, now.day);
   final tet = _tetNguyenDan[now.year];
