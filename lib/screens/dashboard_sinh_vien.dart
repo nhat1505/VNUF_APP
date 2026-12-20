@@ -216,7 +216,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
         await _taiDuLieuThucTe();
       },
       child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         child: Column(
           children: [
             Container(

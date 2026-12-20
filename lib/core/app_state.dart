@@ -92,12 +92,11 @@ LinearGradient nenHeaderTrong(Color accent) => LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   colors: [
-    Color.lerp(accent, Colors.black, 0.45)!.withValues(alpha: 0.8),
-    accent.withValues(alpha: 0.8),
-    Color.lerp(accent, Colors.white, 0.25)!.withValues(alpha: 0.8),
+    Color.lerp(accent, Colors.black, 0.45)!,
+    accent,
+    Color.lerp(accent, Colors.white, 0.25)!,
   ],
 );
-
 // Bộ màu tương phản TƯƠI - TRẺ TRUNG gợi ý sẵn để người dùng chọn nhanh
 // trong Cài đặt (độ bão hoà cao, tươi sáng hơn thay vì tông trầm/công sở).
 const List<Color> boGamMauTuongPhan = [

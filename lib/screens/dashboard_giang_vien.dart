@@ -158,7 +158,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
       mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: _lamMoiTrangChu,
       child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         child: Column(
           children: [
             Container(
