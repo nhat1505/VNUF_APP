@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
+import '../core/dich_vu_thong_bao_fcm.dart';
 import 'duyet_nhat_ky_screen.dart';
 import 'he_thong_tai_khoan_screen.dart';
 import 'ngan_hang_bai_tap_gv_screen.dart';
@@ -103,10 +104,12 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
     _pageController = PageController(initialPage: _currentTab);
     _taiDuLieu();
     DichVuThongBaoRealtime.batDauLangNgheGiangVien();
+    DichVuThongBaoFcm.batChoGiangVien();
   }
 
   @override
   void dispose() {
+    DichVuThongBaoFcm.tatVaiTro();
     DichVuThongBaoRealtime.dungLangNghe();
     _pageController.dispose();
     super.dispose();

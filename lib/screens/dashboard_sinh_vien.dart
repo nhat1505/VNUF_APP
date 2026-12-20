@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
+import '../core/dich_vu_thong_bao_fcm.dart';
+import '../core/dich_vu_thong_bao_thiet_bi.dart';
+import 'package:flutter/foundation.dart';
 import 'bai_tap_dinh_khoan_sv_screen.dart';
 import 'bieu_mau_chung_tu_sv_screen.dart';
 import 'cam_nang_thuc_tap_screen.dart';
@@ -110,11 +113,20 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _currentTab);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        DichVuThongBaoFcm.batChoSinhVien();
+      } else {
+        DichVuThongBaoThietBi.xinQuyenLanDau();
+      }
+    });
     _taiDuLieuThucTe();
   }
 
   @override
   void dispose() {
+    DichVuThongBaoFcm.tatVaiTro();
     DichVuThongBaoRealtime.dungLangNghe();
     DichVuThongBaoRealtime.dungLangNgheNoiDung();
     _pageController.dispose();

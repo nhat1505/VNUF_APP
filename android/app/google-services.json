@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "557578093157",
+    "project_id": "vnuf-app",
+    "storage_bucket": "vnuf-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:557578093157:android:90b95ff7b1851cc496fc8c",
+        "android_client_info": {
+          "package_name": "com.example.vnuf_app_clean"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDktqxnjSL84-M2xNcg2Edc6f7fAXMD3BY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

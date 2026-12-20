@@ -380,6 +380,7 @@ class DataBaseGiaLap {
     // 'duyet_nhat_ky'). Để null với các thông báo chỉ mang tính thông tin
     // (VD: 'he_thong') - khi đó ấn vào chỉ đánh dấu đã đọc, không điều hướng.
     String? dich,
+    String? fcmId,
   }) {
     final banGhi = {
       'id': taoIdDuyNhat('tb'),
@@ -389,6 +390,7 @@ class DataBaseGiaLap {
       'thoiGian': DateTime.now().toIso8601String(),
       'daDoc': false,
       if (dich != null) 'dich': dich,
+      if (fcmId != null) 'fcmId': fcmId,
     };
     final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
     danhSach.insert(0, banGhi);

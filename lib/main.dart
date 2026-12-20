@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'core/dich_vu_thong_bao_fcm.dart';
 
 import 'core/app_state.dart';
 import 'core/database_gia_lap.dart';
@@ -11,6 +12,7 @@ import 'screens/dang_nhap/trang_dang_nhap.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await DichVuThongBaoFcm.khoiTao();
 
   // NẠP BIẾN MÔI TRƯỜNG (.env) - PHẢI CHẠY TRƯỚC KHI DÙNG supabaseUrl/Key
   // File .env KHÔNG được đẩy lên Github (đã thêm vào .gitignore). Xem
