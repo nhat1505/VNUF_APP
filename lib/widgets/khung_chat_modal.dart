@@ -1373,7 +1373,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF38BDF8).withValues(alpha: 0.1)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                           : Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       spreadRadius: 0,
@@ -1560,8 +1560,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
                         ? const Color(0xFF232838)
                         : Colors.grey.shade100;
                     final Color mauIconPhu = isDark
-                        ? const Color(0xFFBAE6FD)
-                        : Colors.blueGrey.shade600;
+                        ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.primary;
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -1667,14 +1667,18 @@ class _KhungChatModalState extends State<_KhungChatModal>
                           height: 44,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFE0B84C), Color(0xFFB8860B)],
+                            gradient: LinearGradient(
+                              colors: [
+                                Theme.of(context).colorScheme.primary,
+                                Color.lerp(Theme.of(context).colorScheme.primary,
+                                    Colors.black, 0.18)!,
+                              ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                  color: const Color(0xFFB8860B)
+                                  color: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.4),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3)),
@@ -1686,9 +1690,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
                             child: InkWell(
                               customBorder: const CircleBorder(),
                               onTap: _xuLyGuiTin,
-                              child: const Center(
+                              child: Center(
                                 child: Icon(Icons.send_rounded,
-                                    color: Colors.white, size: 20),
+                                    color: mauChuTuongPhan(Theme.of(context).colorScheme.primary), size: 20),
                               ),
                             ),
                           ),
@@ -1775,14 +1779,14 @@ Widget xayTruongNhapLieuHienDai(
     maxLines: maxLines,
     decoration: InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: Colors.blueAccent),
+      prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
       filled: true,
       fillColor: isDark ? const Color(0xFF232838) : Colors.grey.shade100,
       border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     ),
   );

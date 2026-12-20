@@ -9,20 +9,23 @@ import '../core/bo_xu_ly_link.dart';
 // CÁC WIDGET PHỤ TRỢ CHUNG
 // ==========================================
 
-Widget sttBadge(int stt, {Color color = const Color(0xFF0284C7)}) {
-  return Container(
+Widget sttBadge(int stt, {Color? color}) {
+  return Builder(builder: (context) {
+    final mau = color ?? Theme.of(context).colorScheme.primary;
+    return Container(
     width: 26,
     height: 26,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
+      color: mau.withValues(alpha: 0.12),
       shape: BoxShape.circle,
     ),
     child: Text(
       '$stt',
-      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: mau),
     ),
-  );
+    );
+  });
 }
 
 // Hiển thị danh sách ảnh đính kèm trong 1 bong bóng chat (tối đa 5 ảnh/tin
@@ -174,7 +177,8 @@ class _BongBongChatState extends State<BongBongChat>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final mauNenKhach = isDark ? const Color(0xFF2A2F3F) : Colors.grey.shade300;
-    final mauNenMinh = isDark ? const Color(0xFF38BDF8) : Colors.blue.shade600;
+    final mauNenMinh = Theme.of(context).colorScheme.primary;
+    final mauChuMinh = mauChuTuongPhan(mauNenMinh);
     final mauChuKhach = isDark ? Colors.white : Colors.black87;
     final laCuaMinh = widget.laCuaMinh;
     final tinNhan = widget.tinNhan;
@@ -379,29 +383,29 @@ class _BongBongChatState extends State<BongBongChat>
                                   fontSize: 14.5,
                                   height: 1.35,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach),
+                                      laCuaMinh ? mauChuMinh : mauChuKhach),
                               listBullet: TextStyle(
                                   fontSize: 14.5,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach),
+                                      laCuaMinh ? mauChuMinh : mauChuKhach),
                               strong: TextStyle(
                                   fontSize: 14.5,
                                   height: 1.35,
                                   fontWeight: FontWeight.bold,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach),
+                                      laCuaMinh ? mauChuMinh : mauChuKhach),
                               tableBody: TextStyle(
                                   fontSize: 13.5,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach),
+                                      laCuaMinh ? mauChuMinh : mauChuKhach),
                               tableHead: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
                                   color:
-                                      laCuaMinh ? Colors.white : mauChuKhach),
+                                      laCuaMinh ? mauChuMinh : mauChuKhach),
                               tableBorder: TableBorder.all(
                                   color:
-                                      (laCuaMinh ? Colors.white : mauChuKhach)
+                                      (laCuaMinh ? mauChuMinh : mauChuKhach)
                                           .withValues(alpha: 0.35),
                                   width: 0.8),
                               tableCellsPadding: const EdgeInsets.symmetric(
@@ -417,10 +421,10 @@ class _BongBongChatState extends State<BongBongChat>
           Clipboard.setData(ClipboardData(text: tinNhan));
           TrangThaiUngDung.khoaThongBaoToanCuc.currentState
               ?.showSnackBar(SnackBar(
-            content: const Text('Đã sao chép tin nhắn!',
+            content: Text('Đã sao chép tin nhắn!',
                 style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
-            backgroundColor: Colors.green.shade600,
+                    color: mauChuMinh, fontWeight: FontWeight.bold)),
+            backgroundColor: mauNenMinh,
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ));
@@ -459,7 +463,7 @@ class _BongBongChatState extends State<BongBongChat>
                     ),
                     child: Icon(Icons.reply_rounded,
                         color: vuotNguong
-                            ? Colors.white
+                            ? mauChuMinh
                             : (isDark ? Colors.white70 : Colors.black54),
                         size: 20),
                   ),

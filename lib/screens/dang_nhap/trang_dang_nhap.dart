@@ -271,11 +271,23 @@ class _KhungLogoKinhMoState extends State<_KhungLogoKinhMo>
     _vongLap = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 13000),
-    )..repeat();
+    );
     _gonSong = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _vongLap.stop();
+      _gonSong.stop();
+    } else {
+      if (!_vongLap.isAnimating) _vongLap.repeat();
+      if (!_gonSong.isAnimating) _gonSong.repeat();
+    }
   }
 
   @override

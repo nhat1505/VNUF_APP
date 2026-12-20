@@ -259,16 +259,16 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                                 Container(
                                     decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(15),
-                                        gradient: const LinearGradient(
+                                        gradient: LinearGradient(
                                             colors: [
-                                              Color(0xFF0284C7),
-                                              Color(0xFF38BDF8)
+                                              Theme.of(context).colorScheme.primary,
+                                              Color.lerp(Theme.of(context).colorScheme.primary, Colors.black, 0.2)!
                                             ],
                                             begin: Alignment.centerLeft,
                                             end: Alignment.centerRight),
                                         boxShadow: [
                                           BoxShadow(
-                                              color: const Color(0xFF0284C7)
+                                              color: Theme.of(context).colorScheme.primary
                                                   .withValues(alpha: 0.3),
                                               blurRadius: 10,
                                               offset: const Offset(0, 5))

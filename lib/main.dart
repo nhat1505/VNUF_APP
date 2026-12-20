@@ -41,6 +41,10 @@ Future<void> main() async {
 
   // TẢI CỠ CHỮ ĐÃ LƯU
   final prefs = await SharedPreferences.getInstance();
+  TrangThaiUngDung.giamChuyenDongNotifier.value =
+      prefs.getBool('app_reduce_motion') ?? false;
+  TrangThaiUngDung.hieuUngTrangChuNotifier.value =
+      prefs.getBool('hieu_ung_trang_chu_bat') ?? true;
   TrangThaiUngDung.themeNotifier.value =
       prefs.getBool('app_dark_mode') == true ? ThemeMode.dark : ThemeMode.light;
   final savedScale = prefs.getDouble('app_text_scale') ?? 1.0;
@@ -99,14 +103,20 @@ class VNUFApp extends StatelessWidget {
                   debugShowCheckedModeBanner: false,
                   themeMode: currentMode,
                   builder: (context, child) {
-                    return MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        textScaler: TextScaler.linear(textScale),
-                      ),
-                      child: GestureDetector(
-                        onTap: () =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        child: child!,
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: TrangThaiUngDung.giamChuyenDongNotifier,
+                      builder: (context, giamChuyenDong, _) => MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: TextScaler.linear(textScale),
+                          disableAnimations:
+                              MediaQuery.of(context).disableAnimations ||
+                                  giamChuyenDong,
+                        ),
+                        child: GestureDetector(
+                          onTap: () =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
+                          child: child!,
+                        ),
                       ),
                     );
                   },

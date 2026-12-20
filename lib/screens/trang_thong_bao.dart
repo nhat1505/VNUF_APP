@@ -37,13 +37,13 @@ class _TrangThongBaoState extends State<TrangThongBao> {
   Color _mauTheoLoai(String loai) {
     switch (loai) {
       case 'he_thong':
-        return Colors.purple;
+        return Theme.of(context).colorScheme.primary;
       case 'duyet':
         return Colors.green;
       case 'yeu_cau_sua':
         return Colors.orange;
       case 'nop_moi':
-        return const Color(0xFF0284C7);
+        return Theme.of(context).colorScheme.primary;
       case 'noi_dung_moi':
         return Colors.teal;
       default:

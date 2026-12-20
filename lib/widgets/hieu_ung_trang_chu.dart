@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/app_state.dart';
 
 // ==========================================================================
 // HIỆU ỨNG NỀN TRANG CHỦ: theo NGÀY LỄ, theo THỜI TIẾT (mưa/nắng), theo MÙA.
@@ -512,13 +513,11 @@ class HieuUngTrangChu extends StatefulWidget {
 
 class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const _khoaBat = 'hieu_ung_trang_chu_bat';
-
   late final Ticker _ticker;
   final ValueNotifier<int> _khung = ValueNotifier<int>(0);
   final math.Random _rng = math.Random();
 
-  bool _bat = true;
+  bool get _bat => TrangThaiUngDung.hieuUngTrangChuNotifier.value;
   bool _appHienThi = true;
   bool _giamChuyenDong = false;
   KieuHieuUng _kieu = KieuHieuUng.khong;
@@ -531,15 +530,13 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_moiKhung);
+    TrangThaiUngDung.hieuUngTrangChuNotifier.addListener(_doiCaiDat);
     _kieu = chonKieuHieuUng(DateTime.now(), null);
     _taoHat();
     _khoiDong();
   }
 
   Future<void> _khoiDong() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() => _bat = prefs.getBool(_khoaBat) ?? true);
     _capNhatTicker();
     await _lamMoiThoiTiet();
   }
@@ -621,16 +618,16 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     _hat = List.generate(n, (_) => _Hat.moi(_kieu, _rng, khoiTao: true));
   }
 
-  Future<void> _doiBat() async {
-    setState(() => _bat = !_bat);
+  void _doiCaiDat() {
+    if (!mounted) return;
+    setState(() {});
     _capNhatTicker();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_khoaBat, _bat);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    TrangThaiUngDung.hieuUngTrangChuNotifier.removeListener(_doiCaiDat);
     _ticker.dispose();
     _khung.dispose();
     super.dispose();
@@ -659,32 +656,6 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
             top: 0,
             right: 0,
             child: IgnorePointer(child: TrangTriLogoLe()),
-          ),
-        if (coHieuUng)
-          Positioned(
-            left: 12,
-            bottom: 100,
-            child: Opacity(
-              opacity: 0.55,
-              child: Material(
-                color: Theme.of(context).cardColor,
-                shape: const CircleBorder(),
-                elevation: 2,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _doiBat,
-                  child: Padding(
-                    padding: const EdgeInsets.all(7),
-                    child: Icon(
-                        _bat ? Icons.auto_awesome : Icons.auto_awesome_outlined,
-                        size: 18,
-                        semanticLabel: _bat
-                            ? 'Tắt hiệu ứng trang chủ'
-                            : 'Bật hiệu ứng trang chủ'),
-                  ),
-                ),
-              ),
-            ),
           ),
       ],
     );

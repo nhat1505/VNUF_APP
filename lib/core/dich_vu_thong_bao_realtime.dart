@@ -8,9 +8,15 @@ class DichVuThongBaoRealtime {
   static RealtimeChannel? _kenh;
 
   static void _hienThiThongBao(String noiDung, Color mau) {
+    final context = TrangThaiUngDung.khoaThongBaoToanCuc.currentContext;
+    final mauHienThi = mau == const Color(0xFF0284C7)
+        ? (context == null
+            ? TrangThaiUngDung.accentColorNotifier.value
+            : Theme.of(context).colorScheme.primary)
+        : mau;
     TrangThaiUngDung.khoaThongBaoToanCuc.currentState?.showSnackBar(SnackBar(
       content: Text(noiDung),
-      backgroundColor: mau,
+      backgroundColor: mauHienThi,
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 4),
     ));

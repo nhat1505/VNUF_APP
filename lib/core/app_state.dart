@@ -24,6 +24,9 @@ import 'package:flutter/material.dart';
 class TrangThaiUngDung {
   TrangThaiUngDung._();
 
+  static final ValueNotifier<bool> giamChuyenDongNotifier = ValueNotifier(false);
+  static final ValueNotifier<bool> hieuUngTrangChuNotifier = ValueNotifier(true);
+
   // --- Giao diện sáng / tối, cỡ chữ, độ mờ kính ---
   static final ValueNotifier<ThemeMode> themeNotifier =
       ValueNotifier(ThemeMode.light);

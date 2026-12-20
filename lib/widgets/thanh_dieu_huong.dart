@@ -234,6 +234,35 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                 },
               ),
               const Divider(),
+              ValueListenableBuilder<bool>(
+                valueListenable: TrangThaiUngDung.giamChuyenDongNotifier,
+                builder: (context, giam, _) => SwitchListTile(
+                  secondary: const Icon(Icons.motion_photos_off_outlined),
+                  title: const Text('Giảm chuyển động'),
+                  subtitle: const Text('Dừng hiệu ứng chuyển động trang trí'),
+                  value: giam,
+                  onChanged: (value) async {
+                    TrangThaiUngDung.giamChuyenDongNotifier.value = value;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('app_reduce_motion', value);
+                  },
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: TrangThaiUngDung.hieuUngTrangChuNotifier,
+                builder: (context, bat, _) => SwitchListTile(
+                  secondary: const Icon(Icons.auto_awesome_outlined),
+                  title: const Text('Hiệu ứng trang chủ'),
+                  subtitle: const Text('Hiển thị hiệu ứng ngày lễ và thời tiết'),
+                  value: bat,
+                  onChanged: (value) async {
+                    TrangThaiUngDung.hieuUngTrangChuNotifier.value = value;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('hieu_ung_trang_chu_bat', value);
+                  },
+                ),
+              ),
+              const Divider(),
               ValueListenableBuilder<double>(
                 valueListenable: TrangThaiUngDung.textScaleNotifier,
                 builder: (context, currentScale, child) {
@@ -415,7 +444,8 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               ),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.lock_reset, color: Colors.green),
+                leading: Icon(Icons.lock_reset,
+                    color: Theme.of(context).colorScheme.primary),
                 title: const Text('Đổi mật khẩu'),
                 onTap: () {
                   Navigator.pop(context);
@@ -496,22 +526,20 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF0EA5E9),
-                                  const Color(0xFF0284C7)
-                                ]
-                              : [
-                                  const Color(0xFF0284C7),
-                                  const Color(0xFF38BDF8)
-                                ],
+                          colors: [
+                            Color.lerp(Theme.of(context).colorScheme.primary,
+                                Colors.black, 0.4)!,
+                            Color.lerp(Theme.of(context).colorScheme.primary,
+                                Colors.black, isDark ? 0.2 : 0.1)!,
+                          ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(15),
                         boxShadow: [
                           BoxShadow(
-                              color: Colors.indigo.withValues(alpha: 0.3),
+                              color: Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: 0.3),
                               blurRadius: 10,
                               offset: const Offset(0, 5))
                         ]),
@@ -559,12 +587,13 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                                 child: Container(
                                   padding: const EdgeInsets.all(5),
                                   decoration: BoxDecoration(
-                                      color: Colors.orange,
+                                      color: Theme.of(context).colorScheme.primary,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                           color: Colors.white, width: 2)),
-                                  child: const Icon(Icons.camera_alt,
-                                      size: 12, color: Colors.white),
+                                  child: Icon(Icons.camera_alt,
+                                      size: 12,
+                                      color: mauChuTuongPhan(Theme.of(context).colorScheme.primary)),
                                 ),
                               )
                             ],
@@ -640,10 +669,10 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                         Navigator.pop(ctx);
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context)
-                            .showSnackBar(const SnackBar(
+                            .showSnackBar(SnackBar(
                           content:
-                              Text('Đã cập nhật Hồ sơ điện tử thành công!'),
-                          backgroundColor: Colors.green,
+                              const Text('Đã cập nhật Hồ sơ điện tử thành công!'),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           behavior: SnackBarBehavior.floating,
                         ));
                       },
