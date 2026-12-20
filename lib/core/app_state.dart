@@ -88,15 +88,21 @@ LinearGradient layGradientHeaderTheoAccent(Color accent) {
   );
 }
 
-LinearGradient nenHeaderTrong(Color accent) => LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [
-    Color.lerp(accent, Colors.black, 0.45)!,
-    accent,
-    Color.lerp(accent, Colors.white, 0.25)!,
-  ],
-);
+LinearGradient nenHeaderTrong(Color accent, [Color? nenUngDung]) {
+  final nen = nenUngDung ?? accent;
+  final sang = Color.lerp(accent, Colors.white, 0.25)!;
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color.lerp(accent, Colors.black, 0.45)!,
+      accent,
+      sang,
+      nen,
+    ],
+    stops: const [0, 0.42, 0.78, 1],
+  );
+}
 // Bộ màu tương phản TƯƠI - TRẺ TRUNG gợi ý sẵn để người dùng chọn nhanh
 // trong Cài đặt (độ bão hoà cao, tươi sáng hơn thay vì tông trầm/công sở).
 const List<Color> boGamMauTuongPhan = [

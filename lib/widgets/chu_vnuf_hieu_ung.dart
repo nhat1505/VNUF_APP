@@ -1,5 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../core/app_state.dart';
+import 'hieu_ung_trang_chu.dart'
+    show VeMuNoel, VeHoaVanLe, TheoNgay, LeTrangTri, leTrangTriHomNay;
 
 // ==========================================
 // CHỮ "VNUF" HIỆU ỨNG CHẠY CHỮ (LOGO TEXT INTRO)
@@ -12,6 +15,7 @@ import 'package:flutter/material.dart';
 // Các ký tự so le nhau (stagger) theo đúng thứ tự V(xuống) N(lên) U(xuống)
 // F(lên)... Hậu tố tĩnh tùy chọn (vd: " Admin") hiện mờ dần sau cùng.
 class ChuVNUFHieuUng extends StatefulWidget {
+  final bool doiMuNoel;
   final String chu; // Chuỗi ký tự sẽ chạy hiệu ứng, mặc định "VNUF"
   final String hauTo; // Chuỗi tĩnh nối thêm phía sau, vd " Admin"
   final double fontSize;
@@ -23,6 +27,7 @@ class ChuVNUFHieuUng extends StatefulWidget {
 
   const ChuVNUFHieuUng({
     super.key,
+    this.doiMuNoel = false,
     this.chu = 'VNUF',
     this.hauTo = '',
     this.fontSize = 22,
@@ -86,7 +91,11 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TheoNgay(
+        builder: (ngay) => _dungTen(context, leTrangTriHomNay(ngay)),
+      );
+
+  Widget _dungTen(BuildContext context, LeTrangTri le) {
     final int soKyTu = widget.chu.length;
     // Dùng ĐÚNG thời lượng thật của controller (đã tự giãn theo độ dài ở
     // initState) làm mốc quy đổi phần trăm, không dùng widget.thoiLuong gốc
@@ -94,7 +103,6 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
     final double tongMs = _dieuKhien.duration!.inMilliseconds.toDouble();
     final double doTre = widget.doTreMoiChu.inMilliseconds / tongMs;
     final double doDaiHienThi = widget.thoiLuongMoiChu.inMilliseconds / tongMs;
-
 
     final TextStyle kieuMong = TextStyle(
       color: widget.mauChu,
@@ -111,25 +119,28 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
 
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: _dieuKhien,
+        animation: Listenable.merge(
+            [_dieuKhien, TrangThaiUngDung.hieuUngTrangChuNotifier]),
         builder: (context, _) {
-        final List<Widget> danhSachKyTu = [];
-        for (int i = 0; i < soKyTu; i++) {
-          final double batDau = (i * doTre).clamp(0.0, 1.0);
-          final double ketThuc = (batDau + doDaiHienThi).clamp(0.0, 1.0);
-          final double t = ketThuc > batDau
-              ? Curves.easeOut.transform(
-                  ((_dieuKhien.value - batDau) / (ketThuc - batDau))
-                      .clamp(0.0, 1.0))
-              : 1.0;
+          final bool hienHoaVan = widget.doiMuNoel &&
+              TrangThaiUngDung.hieuUngTrangChuNotifier.value &&
+              le != LeTrangTri.khong;
+          final List<Widget> danhSachKyTu = [];
+          for (int i = 0; i < soKyTu; i++) {
+            final double batDau = (i * doTre).clamp(0.0, 1.0);
+            final double ketThuc = (batDau + doDaiHienThi).clamp(0.0, 1.0);
+            final double t = ketThuc > batDau
+                ? Curves.easeOut.transform(
+                    ((_dieuKhien.value - batDau) / (ketThuc - batDau))
+                        .clamp(0.0, 1.0))
+                : 1.0;
 
-          final bool loTuTren = i.isEven; // V, U: lộ dần từ trên xuống
-          final double doMo = 0.35 + 0.65 * t; // 0.35 -> 1
-          final double doNhoe = (1 - t) * 1.5; // 1.5 -> 0
+            final bool loTuTren = i.isEven; // V, U: lộ dần từ trên xuống
+            final double doMo = 0.35 + 0.65 * t; // 0.35 -> 1
+            final double doNhoe = (1 - t) * 1.5; // 1.5 -> 0
 
-          final String kyTu = widget.chu[i];
-          danhSachKyTu.add(
-            Stack(
+            final String kyTu = widget.chu[i];
+            final Widget chuDangHien = Stack(
               alignment: Alignment.center,
               children: [
                 // Giữ chỗ vô hình để kích thước ký tự luôn ổn định, không
@@ -163,33 +174,64 @@ class _ChuVNUFHieuUngState extends State<ChuVNUFHieuUng>
                   ),
                 ),
               ],
-            ),
-          );
-        }
+            );
+            if (hienHoaVan && i == soKyTu - 1 && kyTu.trim().isNotEmpty) {
+              danhSachKyTu.add(Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  chuDangHien,
+                  Positioned(
+                    top: -13,
+                    right: -6,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Opacity(
+                          opacity: t,
+                          child: Transform.rotate(
+                            angle: 0.30,
+                            child: SizedBox(
+                              width: 25,
+                              height: 21,
+                              child: CustomPaint(
+                                  painter: le == LeTrangTri.giangSinh
+                                      ? const VeMuNoel()
+                                      : VeHoaVanLe(le)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ));
+            } else {
+              danhSachKyTu.add(chuDangHien);
+            }
+          }
 
-        // Hậu tố tĩnh (nếu có) hiện ra mờ dần sau khi các ký tự chính chạy
-        // xong, dùng chung một điểm mốc thời gian trên trục điều khiển.
-        Widget noiDungHauTo = const SizedBox.shrink();
-        if (widget.hauTo.isNotEmpty) {
-          const double batDauHauTo = 0.55;
-          final double tHauTo =
-              ((_dieuKhien.value - batDauHauTo) / (1 - batDauHauTo))
-                  .clamp(0.0, 1.0);
-          noiDungHauTo = Opacity(
-            opacity: Curves.easeOut.transform(tHauTo),
-            child: Text(widget.hauTo, style: kieuDam),
-          );
-        }
+          // Hậu tố tĩnh (nếu có) hiện ra mờ dần sau khi các ký tự chính chạy
+          // xong, dùng chung một điểm mốc thời gian trên trục điều khiển.
+          Widget noiDungHauTo = const SizedBox.shrink();
+          if (widget.hauTo.isNotEmpty) {
+            const double batDauHauTo = 0.55;
+            final double tHauTo =
+                ((_dieuKhien.value - batDauHauTo) / (1 - batDauHauTo))
+                    .clamp(0.0, 1.0);
+            noiDungHauTo = Opacity(
+              opacity: Curves.easeOut.transform(tHauTo),
+              child: Text(widget.hauTo, style: kieuDam),
+            );
+          }
 
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            ...danhSachKyTu,
-            noiDungHauTo,
-          ],
-        );
-      },
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ...danhSachKyTu,
+              noiDungHauTo,
+            ],
+          );
+        },
       ),
     );
   }
@@ -210,8 +252,7 @@ class _RevealClipper extends CustomClipper<Rect> {
     if (loTuTren) {
       return Rect.fromLTWH(0, 0, size.width, chieuCaoLo);
     }
-    return Rect.fromLTWH(
-        0, size.height - chieuCaoLo, size.width, chieuCaoLo);
+    return Rect.fromLTWH(0, size.height - chieuCaoLo, size.width, chieuCaoLo);
   }
 
   @override

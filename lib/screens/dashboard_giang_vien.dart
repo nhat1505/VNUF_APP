@@ -158,168 +158,189 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
       mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: _lamMoiTrangChu,
       child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
         child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.only(
-                  top: 50, left: 16, right: 16, bottom: 50),
-              decoration: BoxDecoration(
-                  gradient: nenHeaderTrong(Theme.of(context).colorScheme.primary)),
+            NenDauTrangLe(
+              mau: Theme.of(context).colorScheme.primary,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Center(
-                          child: ChuVNUFHieuUng(
-                              key: ValueKey(_vnufHieuUngLan),
-                              chu: 'VNUF',
-                              fontSize: 22)),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                  borderRadius: BorderRadius.circular(16),
-                                  onTap: () =>
-                                      hienThiCaiDat(context, 'vnuf2026admin'),
-                                  child: Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.15),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border: Border.all(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.2))),
-                                      child: Icon(Icons.tune_rounded,
-                                          color: Colors.white, size: 20)))),
-                          const SizedBox(width: 10),
-                          Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                  borderRadius: BorderRadius.circular(16),
-                                  onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (context) =>
-                                              const TrangThongBao(
-                                                  choSinhVien: false))),
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.15),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              border: Border.all(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.2))),
-                                          child: Icon(
-                                              Icons.notifications_none_rounded,
-                                              color: Colors.white,
-                                              size: 20)),
-                                      Positioned(
-                                        top: -2,
-                                        right: -2,
-                                        child: ValueListenableBuilder<int>(
-                                          valueListenable: TrangThaiUngDung
-                                              .thongBaoGVPhienBanNotifier,
-                                          builder: (context, _, __) {
-                                            final soChuaDoc = DataBaseGiaLap
-                                                .thongBaoGV
-                                                .where(
-                                                    (e) => e['daDoc'] != true)
-                                                .length;
-                                            if (soChuaDoc == 0) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 5,
-                                                      vertical: 1),
-                                              decoration: BoxDecoration(
-                                                  color: Colors.redAccent,
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  border: Border.all(
-                                                      color: Colors.white,
-                                                      width: 1.2)),
-                                              constraints: const BoxConstraints(
-                                                  minWidth: 16, minHeight: 16),
-                                              child: Text(
-                                                soChuaDoc > 9
-                                                    ? '9+'
-                                                    : '$soChuaDoc',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
+                  Container(
+                    padding: const EdgeInsets.only(
+                        top: 50, left: 16, right: 16, bottom: 50),
+                    
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Center(
+                                child: ChuVNUFHieuUng(
+                                    key: ValueKey(_vnufHieuUngLan),
+                                    chu: 'VNUF',
+                                    fontSize: 22)),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: () => hienThiCaiDat(
+                                            context, 'vnuf2026admin'),
+                                        child: Container(
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.15),
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                border: Border.all(
+                                                    color: Colors.white
+                                                        .withValues(
+                                                            alpha: 0.2))),
+                                            child: Icon(Icons.tune_rounded,
+                                                color: Colors.white,
+                                                size: 20)))),
+                                const SizedBox(width: 10),
+                                Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (context) =>
+                                                    const TrangThongBao(
+                                                        choSinhVien: false))),
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            Container(
+                                                padding:
+                                                    const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                    color: Colors.white
+                                                        .withValues(
+                                                            alpha: 0.15),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            14),
+                                                    border: Border.all(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                                alpha: 0.2))),
+                                                child: Icon(
+                                                    Icons
+                                                        .notifications_none_rounded,
                                                     color: Colors.white,
-                                                    fontSize: 9,
-                                                    fontWeight:
-                                                        FontWeight.bold),
+                                                    size: 20)),
+                                            Positioned(
+                                              top: -2,
+                                              right: -2,
+                                              child:
+                                                  ValueListenableBuilder<int>(
+                                                valueListenable: TrangThaiUngDung
+                                                    .thongBaoGVPhienBanNotifier,
+                                                builder: (context, _, __) {
+                                                  final soChuaDoc =
+                                                      DataBaseGiaLap.thongBaoGV
+                                                          .where((e) =>
+                                                              e['daDoc'] !=
+                                                              true)
+                                                          .length;
+                                                  if (soChuaDoc == 0) {
+                                                    return const SizedBox
+                                                        .shrink();
+                                                  }
+                                                  return Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1),
+                                                    decoration: BoxDecoration(
+                                                        color: Colors.redAccent,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10),
+                                                        border: Border.all(
+                                                            color: Colors.white,
+                                                            width: 1.2)),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 16,
+                                                            minHeight: 16),
+                                                    child: Text(
+                                                      soChuaDoc > 9
+                                                          ? '9+'
+                                                          : '$soChuaDoc',
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 9,
+                                                          fontWeight:
+                                                              FontWeight.bold),
+                                                    ),
+                                                  );
+                                                },
                                               ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  )))
+                                            ),
+                                          ],
+                                        )))
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 25),
+                        Text(_layCauChao(),
+                            style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                                letterSpacing: 0.3)),
+                        const SizedBox(height: 4),
+                        ChuVNUFHieuUng(doiMuNoel: true,
+                            key: ValueKey('${_vnufHieuUngLan}_ten'),
+                            chu: 'THẦY/CÔ HƯỚNG DẪN',
+                            fontSize: 22,
+                            mauChu: Colors.white,
+                            doDayChu: 1.0,
+                          ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 36,
+                          height: 3,
+                          decoration: BoxDecoration(
+                              color: mauTheoSoThich,
+                              borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Transform.translate(
+                    offset: const Offset(0, -35),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          _buildStatCard(context, Icons.hourglass_top_rounded,
+                              '$choDuyet', 'Chờ duyệt',
+                              screen: const DuyetNhatKyScreen()),
+                          const SizedBox(width: 12),
+                          _buildStatCard(context, Icons.verified_rounded,
+                              '$daDuyet', 'Đã duyệt',
+                              screen: const DuyetNhatKyScreen()),
+                          const SizedBox(width: 12),
+                          _buildStatCard(context, Icons.folder_copy_outlined,
+                              '${choDuyet + daDuyet}', 'Tổng số',
+                              screen: const DuyetNhatKyScreen()),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 25),
-                  Text(_layCauChao(),
-                      style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                          letterSpacing: 0.3)),
-                  const SizedBox(height: 4),
-                  ChuVNUFHieuUng(
-                    key: ValueKey('${_vnufHieuUngLan}_ten'),
-                    chu: 'THẦY/CÔ HƯỚNG DẪN',
-                    fontSize: 22,
-                    mauChu: Colors.white,
-                    doDayChu: 1.0,
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: 36,
-                    height: 3,
-                    decoration: BoxDecoration(
-                        color: mauTheoSoThich,
-                        borderRadius: BorderRadius.circular(2)),
+                    ),
                   ),
                 ],
-              ),
-            ),
-            Transform.translate(
-              offset: const Offset(0, -35),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    _buildStatCard(context, Icons.hourglass_top_rounded,
-                        '$choDuyet', 'Chờ duyệt',
-                        screen: const DuyetNhatKyScreen()),
-                    const SizedBox(width: 12),
-                    _buildStatCard(
-                        context, Icons.verified_rounded, '$daDuyet', 'Đã duyệt',
-                        screen: const DuyetNhatKyScreen()),
-                    const SizedBox(width: 12),
-                    _buildStatCard(context, Icons.folder_copy_outlined,
-                        '${choDuyet + daDuyet}', 'Tổng số',
-                        screen: const DuyetNhatKyScreen()),
-                  ],
-                ),
               ),
             ),
             Padding(
@@ -457,6 +478,8 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
       {Widget? screen}) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Widget noiDung = Container(
+        foregroundDecoration:
+            TrangTriLeDecoration(vien: true, hatGiong: sub.hashCode),
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
@@ -542,6 +565,8 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(
+        foregroundDecoration:
+            TrangTriLeDecoration(vien: true, hatGiong: label.hashCode),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
             color: Theme.of(context).cardColor,

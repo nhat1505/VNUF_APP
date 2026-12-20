@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,18 +29,18 @@ enum KieuHieuUng {
   saoLe
 }
 
-enum LeTrangTri { khong, tet, trungThu, giangSinh, ngayLe }
+enum LeTrangTri { khong, tet, trungThu, giangSinh, quocKhanh, ngayLe }
 
 /// Làm mới trang trí vào đầu ngày và khi ứng dụng trở lại.
-class _TheoNgay extends StatefulWidget {
+class TheoNgay extends StatefulWidget {
   final Widget Function(DateTime) builder;
-  const _TheoNgay({required this.builder});
+  const TheoNgay({super.key, required this.builder});
 
   @override
-  State<_TheoNgay> createState() => _TheoNgayState();
+  State<TheoNgay> createState() => TheoNgayState();
 }
 
-class _TheoNgayState extends State<_TheoNgay> with WidgetsBindingObserver {
+class TheoNgayState extends State<TheoNgay> with WidgetsBindingObserver {
   DateTime _ngay = DateTime.now();
   Timer? _timer;
 
@@ -53,7 +54,8 @@ class _TheoNgayState extends State<_TheoNgay> with WidgetsBindingObserver {
   void _henNgayMoi() {
     _timer?.cancel();
     final now = DateTime.now();
-    _timer = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), _capNhat);
+    _timer = Timer(
+        DateTime(now.year, now.month, now.day + 1).difference(now), _capNhat);
   }
 
   void _capNhat() {
@@ -77,13 +79,14 @@ class _TheoNgayState extends State<_TheoNgay> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => widget.builder(_ngay);
 }
+
 /// Trang trí nền đăng nhập phía sau biểu mẫu.
 class TrangTriNenDangNhap extends StatelessWidget {
   const TrangTriNenDangNhap({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return _TheoNgay(builder: (ngay) {
+    return TheoNgay(builder: (ngay) {
       final le = leTrangTriHomNay(ngay);
       if (le == LeTrangTri.khong) return const SizedBox.shrink();
       return IgnorePointer(
@@ -95,12 +98,417 @@ class TrangTriNenDangNhap extends StatelessWidget {
   }
 }
 
+final ValueNotifier<bool> dangCoTuyet = ValueNotifier(false);
+
+/// Vùng màu đầu trang, bao gồm hàng thống kê và tuyết rơi phía trên.
+class NenDauTrangLe extends StatefulWidget {
+  final Widget child;
+  final Color mau;
+  const NenDauTrangLe({super.key, required this.child, required this.mau});
+
+  @override
+  State<NenDauTrangLe> createState() => _NenDauTrangLeState();
+}
+
+class _NenDauTrangLeState extends State<NenDauTrangLe>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 30),
+  );
+
+  void _capNhat() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    dangCoTuyet.addListener(_capNhat);
+    TrangThaiUngDung.hieuUngTrangChuNotifier.addListener(_capNhat);
+  }
+
+  @override
+  void dispose() {
+    dangCoTuyet.removeListener(_capNhat);
+    TrangThaiUngDung.hieuUngTrangChuNotifier.removeListener(_capNhat);
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TheoNgay(
+      builder: (ngay) => _dungDauTrang(context, leTrangTriHomNay(ngay)));
+
+  Widget _dungDauTrang(BuildContext context, LeTrangTri le) {
+    final bat = dangCoTuyet.value &&
+        TrangThaiUngDung.hieuUngTrangChuNotifier.value &&
+        !MediaQuery.of(context).disableAnimations;
+    final coHoa = le != LeTrangTri.khong && le != LeTrangTri.giangSinh &&
+        TrangThaiUngDung.hieuUngTrangChuNotifier.value &&
+        !MediaQuery.of(context).disableAnimations;
+    if ((bat || coHoa) && !_clock.isAnimating) _clock.repeat();
+    if (!bat && !coHoa && _clock.isAnimating) _clock.stop();
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: nenHeaderTrong(
+                  widget.mau, Theme.of(context).scaffoldBackgroundColor),
+            ),
+          ),
+        ),
+        // Họa tiết nằm trên nền màu và phía sau nội dung.
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: TrangTriLeDecoration(),
+                child: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+        widget.child,
+        if (coHoa)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _VeHoaRoiDauTrang(_clock, le)),
+                ),
+              ),
+            ),
+          ),
+        if (bat)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                    painter: _VeTuyetDauTrang(_clock,
+                        Theme.of(context).brightness == Brightness.light)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _VeHoaRoiDauTrang extends CustomPainter {
+  final Animation<double> clock;
+  final LeTrangTri le;
+  _VeHoaRoiDauTrang(this.clock, this.le) : super(repaint: clock);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final p = Paint()..isAntiAlias = true;
+    for (var i = 0; i < 18; i++) {
+      final phase = (i * 0.381966 + clock.value * (1 + i % 3)) % 1;
+      final x = ((i * 0.618034 + math.sin(phase * 6.28 + i) * 0.025) % 1) * size.width;
+      final y = phase * size.height;
+      final color = le == LeTrangTri.quocKhanh
+          ? (i.isEven ? const Color(0xFFFFD54F) : const Color(0xFFEF5350))
+          : le == LeTrangTri.tet
+              ? (i.isEven ? const Color(0xFFFFCA28) : const Color(0xFFF48FB1))
+              : const Color(0xFFFFCA58);
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(phase * 4 + i);
+      _veBongHoa(canvas, p, 7.0 + (i % 4) * 2.0,
+          color.withValues(alpha: 0.60 + (i % 3) * 0.13));
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeHoaRoiDauTrang old) =>
+      old.clock != clock || old.le != le;
+}
+class _VeTuyetDauTrang extends CustomPainter {
+  final Animation<double> clock;
+  final bool sang;
+  _VeTuyetDauTrang(this.clock, this.sang) : super(repaint: clock);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    for (var i = 0; i < 40; i++) {
+      final x =
+          ((i * 0.6180339 + math.sin(clock.value * math.pi * 2 + i) * 0.018) %
+                  1) *
+              size.width;
+      final y =
+          ((i * 0.381966 + clock.value * (1 + (i % 3))) % 1) * size.height;
+      final r = 1.2 + (i % 4) * 0.65;
+      p.color = (sang ? const Color(0xFF72C6F5) : Colors.white)
+          .withValues(alpha: 0.42 + (i % 4) * 0.13);
+      if (sang) canvas.drawCircle(Offset(x, y), r + 0.6, p);
+      if (sang) p.color = Colors.white.withValues(alpha: 0.85);
+      canvas.drawCircle(Offset(x, y), r, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeTuyetDauTrang old) =>
+      old.clock != clock || old.sang != sang;
+}
+
+/// Họa tiết trên lớp màu đầu trang và băng trên viền thẻ.
+class TrangTriLeDecoration extends Decoration {
+  final bool vien;
+  final int hatGiong;
+  const TrangTriLeDecoration({this.vien = false, this.hatGiong = 0});
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _TrangTriLePainter(vien, hatGiong, onChanged);
+}
+
+class _TrangTriLePainter extends BoxPainter {
+  final bool vien;
+  final int hatGiong;
+  final VoidCallback? thayDoi;
+  _TrangTriLePainter(this.vien, this.hatGiong, this.thayDoi) {
+    if (thayDoi != null) {
+      if (vien) dangCoTuyet.addListener(thayDoi!);
+      TrangThaiUngDung.hieuUngTrangChuNotifier.addListener(thayDoi!);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (thayDoi != null) {
+      if (vien) dangCoTuyet.removeListener(thayDoi!);
+      TrangThaiUngDung.hieuUngTrangChuNotifier.removeListener(thayDoi!);
+    }
+    super.dispose();
+  }
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null || size.isEmpty) return;
+    final le = leTrangTriHomNay(DateTime.now());
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    canvas.clipRect(Offset.zero & size);
+    if (!vien) {
+      if (TrangThaiUngDung.hieuUngTrangChuNotifier.value &&
+          le != LeTrangTri.khong) {
+        _VeNenLe(le).paint(canvas, size);
+        final p = Paint()..isAntiAlias = true;
+        if (le == LeTrangTri.tet) {
+          // Bánh chưng ở góc, phía trên vùng nội dung.
+          final x = size.width - 30.0;
+          canvas.save();
+          canvas.translate(x, 18);
+          canvas.rotate(-0.18);
+          final banh = RRect.fromRectAndRadius(
+              const Rect.fromLTWH(-12, -12, 24, 24), const Radius.circular(3));
+          canvas.drawRRect(banh, p..color = const Color(0xFF36834A));
+          p
+            ..color = const Color(0xFFD6E7A4)
+            ..strokeWidth = 1.5;
+          for (final d in [-5.0, 5.0]) {
+            canvas.drawLine(Offset(d, -12), Offset(d, 12), p);
+            canvas.drawLine(Offset(-12, d), Offset(12, d), p);
+          }
+          canvas.restore();
+        } else if (le == LeTrangTri.giangSinh) {
+          for (final x in [8.0, size.width - 22]) {
+            final snow = Path()
+              ..moveTo(x, 0)
+              ..lineTo(x + 14, 0)
+              ..lineTo(x + 10, 12)
+              ..lineTo(x + 7, 4)
+              ..lineTo(x + 3, 8)
+              ..close();
+            canvas.drawPath(snow, p..color = const Color(0xDDF0FCFF));
+          }
+        }
+      }
+    } else if (dangCoTuyet.value &&
+        TrangThaiUngDung.hieuUngTrangChuNotifier.value) {
+      final p = Paint()..isAntiAlias = true;
+      final rect = RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(1.5),
+        const Radius.circular(21),
+      );
+      // Lớp sương mỏng và ánh băng chạy quanh viền.
+      p
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0x4469C8EF)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      canvas.drawRRect(rect, p);
+      p
+        ..maskFilter = null
+        ..strokeWidth = 1.8
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE9FAFF), Color(0x997DD8F5), Color(0x3372BFE4)],
+        ).createShader(Offset.zero & size);
+      canvas.drawRRect(rect, p);
+      p
+        ..shader = null
+        ..strokeWidth = 1
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xBBDDF7FF);
+      // Rải cụm tinh thể theo chu vi. Hạt giống cố định giữ vị trí khi vẽ lại.
+      final rng = math.Random(hatGiong);
+      final duongVien = Path()..addRRect(rect);
+      final metric = duongVien.computeMetrics().first;
+      final soCum = 3 + rng.nextInt(5);
+      for (var i = 0; i < soCum; i++) {
+        final viTri =
+            ((i + 0.15 + rng.nextDouble() * 0.7) / soCum) * metric.length;
+        final tangent = metric.getTangentForOffset(viTri);
+        if (tangent == null) continue;
+        canvas.save();
+        canvas.translate(tangent.position.dx, tangent.position.dy);
+        canvas.rotate(tangent.angle);
+        final dai = 5.0 + rng.nextDouble() * 7;
+        final rong = 2.0 + rng.nextDouble() * 3;
+        p.color = Colors.white.withValues(alpha: 0.45 + rng.nextDouble() * 0.4);
+        canvas.drawLine(Offset(-dai / 2, 0), Offset(dai / 2, 0), p);
+        for (final d in [-0.25, 0.15]) {
+          final x = dai * d;
+          canvas.drawLine(Offset(x, 0), Offset(x + 2, -rong), p);
+          canvas.drawLine(Offset(x, 0), Offset(x + 2, rong), p);
+        }
+        canvas.restore();
+      }
+    }
+    canvas.restore();
+  }
+}
+
+class VeMuNoel extends CustomPainter {
+  const VeMuNoel();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    final mu = Path()
+      ..moveTo(2, 15)
+      ..quadraticBezierTo(6, 1, 17, 2)
+      ..quadraticBezierTo(22, 3, 22, 9)
+      ..quadraticBezierTo(18, 6, 16, 10)
+      ..lineTo(19, 16)
+      ..close();
+    canvas.drawPath(mu, p..color = const Color(0xFFE53935));
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(1, 13, 19, 5), const Radius.circular(3)),
+        p..color = const Color(0xFFFFF7E8));
+    canvas.drawCircle(const Offset(22, 10), 3.5, p..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant VeMuNoel old) => false;
+}
+
+/// Quốc kỳ Việt Nam với màu đỏ và vàng cố định.
+void _veQuocKy(Canvas canvas, Rect rect) {
+  final paint = Paint()..isAntiAlias = true;
+  canvas.drawRect(rect, paint..color = const Color(0xFFDA251D));
+  final center = rect.center;
+  final radius = rect.height * 0.30;
+  final star = Path();
+  for (var i = 0; i < 10; i++) {
+    final angle = -math.pi / 2 + i * math.pi / 5;
+    final r = i.isEven ? radius : radius * 0.382;
+    final point = center + Offset(math.cos(angle), math.sin(angle)) * r;
+    if (i == 0) {
+      star.moveTo(point.dx, point.dy);
+    } else {
+      star.lineTo(point.dx, point.dy);
+    }
+  }
+  canvas.drawPath(star..close(), paint..color = const Color(0xFFFFD700));
+}
+/// Họa tiết nhỏ gắn vào chữ cuối tên trên trang chủ.
+class VeHoaVanLe extends CustomPainter {
+  final LeTrangTri le;
+  const VeHoaVanLe(this.le);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    canvas.save();
+    canvas.scale(size.width / 28, size.height / 24);
+    final p = Paint()..isAntiAlias = true;
+    if (le == LeTrangTri.quocKhanh) {
+      _veQuocKy(canvas, const Rect.fromLTWH(2, 4, 24, 16));
+    } else if (le == LeTrangTri.tet) {
+      p
+        ..color = const Color(0xFF986044)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(const Offset(3, 21), const Offset(23, 5), p);
+      for (final item in const [
+        (Offset(9, 13), Color(0xFFFFCF43)),
+        (Offset(20, 7), Color(0xFFFFA7C5)),
+      ]) {
+        for (var i = 0; i < 5; i++) {
+          final a = i * 2 * math.pi / 5;
+          canvas.drawCircle(item.$1 + Offset(math.cos(a), math.sin(a)) * 3.5,
+              3, p..color = item.$2);
+        }
+        canvas.drawCircle(item.$1, 1.8, p..color = const Color(0xFFFFE49A));
+      }
+    } else {
+      if (le == LeTrangTri.trungThu) {
+        canvas.drawLine(const Offset(14, 0), const Offset(14, 5),
+            p..color = const Color(0xFFFFDA87)..strokeWidth = 1.5);
+      }
+      final star = Path();
+      for (var i = 0; i < 10; i++) {
+        final a = -math.pi / 2 + i * math.pi / 5;
+        final r = i.isEven ? 11.0 : 4.8;
+        final pt = const Offset(14, 13) + Offset(math.cos(a), math.sin(a)) * r;
+        if (i == 0) {
+          star.moveTo(pt.dx, pt.dy);
+        } else {
+          star.lineTo(pt.dx, pt.dy);
+        }
+      }
+      canvas.drawPath(star..close(), p..color = const Color(0xFFFFCA45));
+      if (le == LeTrangTri.trungThu) {
+        canvas.drawCircle(const Offset(14, 13), 2.3,
+            p..color = const Color(0xFFE96368));
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant VeHoaVanLe old) => old.le != le;
+}
+/// Vẽ một bông hoa riêng cho các hạt hoa đang rơi.
+void _veBongHoa(Canvas canvas, Paint paint, double size, Color color) {
+  final banKinh = size * 0.23;
+  paint.color = color;
+  for (var i = 0; i < 5; i++) {
+    final a = i * 2 * math.pi / 5;
+    canvas.drawCircle(
+        Offset(math.cos(a), math.sin(a)) * (size * 0.26), banKinh, paint);
+  }
+  paint.color = Color.lerp(color, const Color(0xFFFFDA62), 0.85)!;
+  canvas.drawCircle(Offset.zero, size * 0.13, paint);
+}
 class _VeNenLe extends CustomPainter {
   final LeTrangTri le;
   _VeNenLe(this.le);
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (le == LeTrangTri.quocKhanh) return;
     final scale = math.min(size.width / 390, 1.25);
     final p = Paint()..isAntiAlias = true;
     for (final right in [false, true]) {
@@ -190,8 +598,18 @@ class _VeNenLe extends CustomPainter {
   bool shouldRepaint(covariant _VeNenLe old) => old.le != le;
 }
 
+DateTime _ngayThuNghiem(DateTime now) {
+  const giaTri = String.fromEnvironment('NGAY_TEST_LE');
+  if (!kDebugMode || giaTri.isEmpty) return now;
+  return DateTime.tryParse(giaTri) ?? now;
+}
+
 LeTrangTri leTrangTriHomNay(DateTime now) {
+  now = _ngayThuNghiem(now);
   final le = _leSapToi(now);
+  if (le == KieuHieuUng.saoLe && _trongKyLe(now, DateTime(now.year, 9, 2))) {
+    return LeTrangTri.quocKhanh;
+  }
   if (le == null) return LeTrangTri.khong;
   return switch (le) {
     KieuHieuUng.hoaMai => LeTrangTri.tet,
@@ -219,7 +637,7 @@ class TrangTriLogoLe extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _TheoNgay(builder: (ngay) {
+    return TheoNgay(builder: (ngay) {
       final le = leTrangTriHomNay(ngay);
       if (le == LeTrangTri.khong) return const SizedBox.shrink();
       return IgnorePointer(
@@ -238,10 +656,10 @@ class HieuUngLeDangNhap extends StatelessWidget {
   const HieuUngLeDangNhap({super.key});
 
   @override
-  Widget build(BuildContext context) => _TheoNgay(builder: (ngay) {
-    final le = leTrangTriHomNay(ngay);
-    return _HatLeDangNhap(key: ValueKey(le), le: le);
-  });
+  Widget build(BuildContext context) => TheoNgay(builder: (ngay) {
+        final le = leTrangTriHomNay(ngay);
+        return _HatLeDangNhap(key: ValueKey(le), le: le);
+      });
 }
 
 class _HatLeDangNhap extends StatefulWidget {
@@ -463,6 +881,7 @@ const Map<int, KieuHieuUng> _leDuongLich = {
 };
 
 KieuHieuUng? _leSapToi(DateTime now) {
+  now = _ngayThuNghiem(now);
   final lich = <(DateTime, KieuHieuUng)>[];
   // Xét cả năm kế tiếp để đón Tết Dương lịch từ tháng 12.
   for (final nam in [now.year, now.year + 1]) {
@@ -567,6 +986,8 @@ class DichVuThoiTiet {
 
   // Mã WMO: 51-67 mưa phùn/mưa, 80-82 mưa rào, 95-99 dông. 0-1 quang.
   static KieuHieuUng? _anhXaMaThoiTiet(int ma, bool banNgay) {
+    if ((ma >= 71 && ma <= 77) || ma == 85 || ma == 86)
+      return KieuHieuUng.tuyet;
     final mua = (ma >= 51 && ma <= 67) || (ma >= 80 && ma <= 82) || ma >= 95;
     if (mua) return KieuHieuUng.mua;
     if (banNgay && (ma == 0 || ma == 1)) return KieuHieuUng.nang;
@@ -606,6 +1027,7 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     _ticker = createTicker(_moiKhung);
     TrangThaiUngDung.hieuUngTrangChuNotifier.addListener(_doiCaiDat);
     _kieu = chonKieuHieuUng(DateTime.now(), null);
+    dangCoTuyet.value = _kieu == KieuHieuUng.tuyet;
     _taoHat();
     _henNgayLeMoi();
     _khoiDong();
@@ -614,12 +1036,14 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
   void _henNgayLeMoi() {
     _henLe?.cancel();
     final now = DateTime.now();
-    _henLe = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), () {
+    _henLe =
+        Timer(DateTime(now.year, now.month, now.day + 1).difference(now), () {
       if (!mounted) return;
       _lamMoiThoiTiet();
       _henNgayLeMoi();
     });
   }
+
   Future<void> _khoiDong() async {
     _capNhatTicker();
     await _lamMoiThoiTiet();
@@ -632,6 +1056,7 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     if (moi != _kieu) {
       setState(() {
         _kieu = moi;
+        dangCoTuyet.value = _kieu == KieuHieuUng.tuyet;
         _taoHat();
       });
     }
@@ -731,7 +1156,8 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
             child: IgnorePointer(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _HieuUngPainter(_kieu, _hat, _khung, () => _tg),
+                  painter: _HieuUngPainter(_kieu, _hat, _khung, () => _tg,
+                      Theme.of(context).brightness == Brightness.light),
                   size: Size.infinite,
                 ),
               ),
@@ -827,7 +1253,9 @@ class _HieuUngPainter extends CustomPainter {
   final KieuHieuUng kieu;
   final List<_Hat> hat;
   final double Function() thoiGian;
-  _HieuUngPainter(this.kieu, this.hat, Listenable repaint, this.thoiGian)
+  final bool sang;
+  _HieuUngPainter(
+      this.kieu, this.hat, Listenable repaint, this.thoiGian, this.sang)
       : super(repaint: repaint);
 
   static const _mauDao = [Color(0xFFFFB7C5), Color(0xFFFF8FAB)];
@@ -872,12 +1300,7 @@ class _HieuUngPainter extends CustomPainter {
           canvas.save();
           canvas.translate(h.x * size.width, h.y * size.height);
           canvas.rotate(h.goc);
-          canvas.drawOval(
-              Rect.fromCenter(
-                  center: Offset.zero,
-                  width: h.kichThuoc,
-                  height: h.kichThuoc * 0.62),
-              p);
+          _veBongHoa(canvas, p, h.kichThuoc * 1.35, p.color);
           canvas.restore();
         }
       case KieuHieuUng.laVang:
@@ -895,13 +1318,15 @@ class _HieuUngPainter extends CustomPainter {
         }
       case KieuHieuUng.tuyet:
         for (final h in hat) {
-          p.color = Colors.white.withValues(alpha: h.alpha);
+          p.color = (sang ? const Color(0xFF70BFEF) : Colors.white)
+              .withValues(alpha: h.alpha);
           canvas.drawCircle(
               Offset(h.x * size.width, h.y * size.height), h.kichThuoc, p);
         }
       case KieuHieuUng.suong:
         for (final h in hat) {
-          p.color = Colors.white.withValues(alpha: h.alpha);
+          p.color = (sang ? const Color(0xFF70BFEF) : Colors.white)
+              .withValues(alpha: h.alpha);
           canvas.drawCircle(
               Offset(h.x * size.width,
                   (h.y + math.sin(h.pha * 0.4) * 0.02) * size.height),
@@ -964,5 +1389,5 @@ class _HieuUngPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HieuUngPainter old) =>
-      old.kieu != kieu || old.hat != hat;
+      old.kieu != kieu || old.hat != hat || old.sang != sang;
 }

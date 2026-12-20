@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import '../screens/dang_nhap/trang_dang_nhap.dart';
 import '../core/database_gia_lap.dart';
 import 'khung_chat_modal.dart';
 import 'cong_tac_long_lanh.dart';
+import 'hieu_ung_trang_chu.dart' show dangCoTuyet;
 
 class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
@@ -143,6 +145,33 @@ class ThanhDieuHuongKinhMo extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                              AnimatedPositioned(
+                                duration: const Duration(milliseconds: 380),
+                                curve: Curves.easeInOutCubic,
+                                left: rongMoiO * currentTab + (rongMoiO - 42) / 2,
+                                top: 8,
+                                width: 42,
+                                height: 12,
+                                child: IgnorePointer(
+                                  child: ValueListenableBuilder<bool>(
+                                    valueListenable: dangCoTuyet,
+                                    builder: (context, coTuyet, _) =>
+                                        coTuyet && TrangThaiUngDung.hieuUngTrangChuNotifier.value
+                                            ? CustomPaint(painter: _VeTuyetNutChon(Theme.of(context).brightness == Brightness.light))
+                                            : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ValueListenableBuilder<bool>(
+                                    valueListenable: dangCoTuyet,
+                                    builder: (context, coTuyet, _) =>
+                                        coTuyet && TrangThaiUngDung.hieuUngTrangChuNotifier.value
+                                            ? CustomPaint(painter: _VeTuyetThanhDieuHuong(Theme.of(context).brightness == Brightness.light))
+                                            : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
                             ],
                           );
                         },
@@ -159,6 +188,72 @@ class ThanhDieuHuongKinhMo extends StatelessWidget {
   }
 }
 
+class _VeTuyetNutChon extends CustomPainter {
+  final bool sang;
+  _VeTuyetNutChon(this.sang);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    final snow = Path()
+      ..moveTo(1, 7)
+      ..quadraticBezierTo(5, 2, 12, 4)
+      ..quadraticBezierTo(17, 0, 24, 3)
+      ..quadraticBezierTo(31, 1, 36, 5)
+      ..quadraticBezierTo(40, 5, 41, 8)
+      ..quadraticBezierTo(35, 10, 30, 7)
+      ..quadraticBezierTo(24, 11, 18, 8)
+      ..quadraticBezierTo(11, 6, 7, 10)
+      ..quadraticBezierTo(3, 11, 1, 7)
+      ..close();
+    canvas.save();
+    canvas.translate(0, 1.2);
+    canvas.drawPath(snow, p..color = const Color(0xFF80C7E8));
+    canvas.restore();
+    canvas.drawPath(snow, p..color = sang ? const Color(0xFFB8E7FF) : const Color(0xFFF0FBFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeTuyetNutChon old) => old.sang != sang;
+}
+/// Tuyết đọng nhẹ trên mép thanh điều hướng.
+class _VeTuyetThanhDieuHuong extends CustomPainter {
+  final bool sang;
+  _VeTuyetThanhDieuHuong(this.sang);
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rng = math.Random(47);
+    final p = Paint()..isAntiAlias = true;
+    const y = 1.0;
+    for (final t in [0.12, 0.34, 0.66, 0.86]) {
+      final x = size.width * t;
+      final w = 10.0 + rng.nextDouble() * 10;
+      final h = 3.0 + rng.nextDouble() * 4;
+      final snow = Path()
+        ..moveTo(x - w, y + 2)
+        ..quadraticBezierTo(x - w * .7, y - 1, x - w * .3, y)
+        ..quadraticBezierTo(x, y - 2, x + w * .35, y)
+        ..quadraticBezierTo(x + w * .8, y - 1, x + w, y + 2)
+        ..quadraticBezierTo(x + w * .65, y + h, x + w * .25, y + h * .7)
+        ..quadraticBezierTo(x, y + h * 1.5, x - w * .25, y + h * .8)
+        ..quadraticBezierTo(x - w * .7, y + h, x - w, y + 2)
+        ..close();
+      canvas.save();
+      canvas.translate(0, 1.3);
+      canvas.drawPath(snow, p..color = const Color(0xAA80C7E8));
+      canvas.restore();
+      canvas.drawPath(snow, p..color = sang ? const Color(0xFFBDEAFF) : const Color(0xFFEAF9FF));
+    }
+    for (var i = 0; i < 12; i++) {
+      final x = size.width * (.1 + rng.nextDouble() * .8);
+      canvas.drawCircle(Offset(x, 4 + rng.nextDouble() * 4),
+          .6 + rng.nextDouble() * .9, p..color = const Color(0xCCDDF5FF));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VeTuyetThanhDieuHuong old) => old.sang != sang;
+}
 void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
   showModalBottomSheet(
     context: contextGoc,
