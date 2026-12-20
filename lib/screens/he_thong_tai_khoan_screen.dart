@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
@@ -196,12 +197,12 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                                   Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                          color: Colors.blueAccent
+                                          color: mauTheoSoThich
                                               .withValues(alpha: 0.1),
                                           shape: BoxShape.circle),
-                                      child: const Icon(
+                                      child: Icon(
                                           Icons.account_balance_wallet,
-                                          color: Colors.blueAccent,
+                                          color: mauTheoSoThich,
                                           size: 24)),
                                   const SizedBox(width: 15),
                                   const Text('Bổ sung Tài khoản',
@@ -214,12 +215,12 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                                 DropdownButtonFormField<String>(
                                   initialValue: loaiDuocChon,
                                   isExpanded: true,
-                                  icon: const Icon(Icons.keyboard_arrow_down,
-                                      color: Colors.blueAccent),
+                                  icon: Icon(Icons.keyboard_arrow_down,
+                                      color: mauTheoSoThich),
                                   decoration: InputDecoration(
                                     labelText: 'Phân loại Tài khoản',
-                                    prefixIcon: const Icon(Icons.category,
-                                        color: Colors.blueAccent),
+                                    prefixIcon: Icon(Icons.category,
+                                        color: mauTheoSoThich),
                                     filled: true,
                                     fillColor: isDark
                                         ? const Color(0xFF232838)
@@ -229,8 +230,8 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                                         borderSide: BorderSide.none),
                                     focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(15),
-                                        borderSide: const BorderSide(
-                                            color: Colors.blueAccent,
+                                        borderSide: BorderSide(
+                                            color: mauTheoSoThich,
                                             width: 1.5)),
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 16),
@@ -361,7 +362,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
       const SizedBox(width: 12),
       Expanded(
           child: Text(tieuDe,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.3))),
@@ -377,7 +378,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
               padding: EdgeInsets.only(top: 6, right: 8),
               child: Icon(Icons.circle, size: 6, color: Colors.grey)),
           Expanded(
@@ -390,7 +391,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                 children: [
                   TextSpan(
                       text: phanDam,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontWeight: FontWeight.bold)),
                   TextSpan(text: phanThuong),
                 ],
               ),
@@ -453,10 +454,10 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                       Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                              color: Colors.blueAccent.withValues(alpha: 0.1),
+                              color: mauTheoSoThich.withValues(alpha: 0.1),
                               shape: BoxShape.circle),
-                          child: const Icon(Icons.menu_book_rounded,
-                              color: Colors.blueAccent, size: 24)),
+                          child: Icon(Icons.menu_book_rounded,
+                              color: mauTheoSoThich, size: 24)),
                       const SizedBox(width: 15),
                       const Expanded(
                           child: Text('Hướng dẫn sử dụng Hệ thống Tài khoản',
@@ -470,7 +471,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                     // --- 1. Cấu trúc và phân loại tài khoản ---
                     _tieuDeMucHuongDan(
                         Icons.account_tree_rounded,
-                        Colors.blueAccent,
+                        mauTheoSoThich,
                         '1. Cấu trúc và phân loại tài khoản'),
                     const SizedBox(height: 12),
                     _dongHuongDan('Mã số (thường 3-4 chữ số): ',
@@ -488,7 +489,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                     const SizedBox(height: 20),
 
                     // --- 2. Nguyên tắc ghi Nợ - Có ---
-                    _tieuDeMucHuongDan(Icons.balance_rounded, Colors.green,
+                    _tieuDeMucHuongDan(Icons.balance_rounded, mauTheoSoThich,
                         '2. Nguyên tắc ghi Nợ và Có'),
                     const SizedBox(height: 12),
                     _dongHuongDan('Tài sản (1, 2) và Chi phí (6, 8): ',
@@ -498,7 +499,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                     const SizedBox(height: 20),
 
                     // --- 3. Cách định khoản giao dịch ---
-                    _tieuDeMucHuongDan(Icons.edit_note_rounded, Colors.orange,
+                    _tieuDeMucHuongDan(Icons.edit_note_rounded, mauTheoSoThich,
                         '3. Cách định khoản giao dịch'),
                     const SizedBox(height: 12),
                     _dongHuongDan('Bước 1 - Xác định đối tượng: ',
@@ -512,14 +513,14 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                          color: Colors.blueAccent.withValues(alpha: 0.08),
+                          color: mauTheoSoThich.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                               color:
-                                  Colors.blueAccent.withValues(alpha: 0.25))),
-                      child: const Row(children: [
+                                  mauTheoSoThich.withValues(alpha: 0.25))),
+                      child: Row(children: [
                         Icon(Icons.lightbulb_outline_rounded,
-                            color: Colors.blueAccent, size: 20),
+                            color: mauTheoSoThich, size: 20),
                         SizedBox(width: 10),
                         Expanded(
                             child: Text(
@@ -546,10 +547,10 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
-            leading: const Icon(Icons.folder, color: Colors.orange),
+            leading: Icon(Icons.folder, color: Colors.orange),
             title: Text(tk.soHieu,
                 style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             subtitle: Text(tk.ten,
                 style: TextStyle(
                     fontSize: 14,
@@ -564,10 +565,10 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
       return Padding(
         padding: EdgeInsets.only(left: leftPadding),
         child: ListTile(
-          leading: const Icon(Icons.play_arrow, color: Colors.green),
+          leading: Icon(Icons.play_arrow, color: Colors.green),
           title: Text(tk.soHieu,
               style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           subtitle: Text(tk.ten,
               style: TextStyle(
                   fontSize: 14,
@@ -583,7 +584,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
       appBar: AppBar(
           leading: widget.onQuayLai != null
               ? IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  icon: Icon(Icons.arrow_back, color: Colors.white),
                   onPressed: widget.onQuayLai)
               : null,
           title: const Text('Hệ thống Tài khoản',
@@ -595,7 +596,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
           actions: [
             IconButton(
               tooltip: 'Hướng dẫn sử dụng',
-              icon: const Icon(Icons.help_outline_rounded, color: Colors.white),
+              icon: Icon(Icons.help_outline_rounded, color: Colors.white),
               onPressed: _hienThiHuongDanSuDung,
             ),
           ]),
@@ -627,9 +628,9 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                       Theme.of(context).brightness == Brightness.dark
                           ? Colors.white70
                           : Colors.black87,
-                  labelStyle: const TextStyle(
+                  labelStyle: TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 13),
-                  unselectedLabelStyle: const TextStyle(
+                  unselectedLabelStyle: TextStyle(
                       fontWeight: FontWeight.w500, fontSize: 13),
                   tabs: const [
                     Tab(text: 'Thông tư 99'),
@@ -671,11 +672,11 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                   onChanged: (val) => setState(() => _tuKhoaTimKiem = val),
                   decoration: InputDecoration(
                     hintText: 'Tìm theo số hiệu hoặc tên tài khoản...',
-                    prefixIcon: const Icon(Icons.search, color: Colors.blue),
+                    prefixIcon: Icon(Icons.search, color: mauTheoSoThich),
                     suffixIcon: _tuKhoaTimKiem.isEmpty
                         ? null
                         : IconButton(
-                            icon: const Icon(Icons.clear, color: Colors.grey),
+                            icon: Icon(Icons.clear, color: Colors.grey),
                             onPressed: () {
                               _searchController.clear();
                               setState(() => _tuKhoaTimKiem = '');
@@ -728,7 +729,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
                         elevation: 3,
                         shadowColor:
                             Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                                ? mauTheoSoThich.withValues(alpha: 0.2)
                                 : Colors.black26,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
@@ -764,7 +765,7 @@ class _HeThongTaiKhoanScreenState extends State<HeThongTaiKhoanScreen>
             ? FloatingActionButton.extended(
                 onPressed: _hienThiFormCapNhatTK,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                icon: const Icon(Icons.add, color: Colors.white),
+                icon: Icon(Icons.add, color: Colors.white),
                 label: const Text('Bổ sung',
                     style: TextStyle(
                         color: Colors.white, fontWeight: FontWeight.bold)))

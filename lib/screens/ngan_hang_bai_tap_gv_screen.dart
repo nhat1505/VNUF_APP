@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
@@ -126,11 +127,11 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                   Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                          color: Colors.blueAccent
+                                          color: mauTheoSoThich
                                               .withValues(alpha: 0.1),
                                           shape: BoxShape.circle),
-                                      child: const Icon(Icons.post_add,
-                                          color: Colors.blueAccent, size: 24)),
+                                      child: Icon(Icons.post_add,
+                                          color: mauTheoSoThich, size: 24)),
                                   const SizedBox(width: 15),
                                   const Text('Đăng bài tập mới',
                                       style: TextStyle(
@@ -142,12 +143,12 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                 DropdownButtonFormField<String>(
                                   initialValue: monHocDuocChon,
                                   isExpanded: true,
-                                  icon: const Icon(Icons.keyboard_arrow_down,
-                                      color: Colors.blueAccent),
+                                  icon: Icon(Icons.keyboard_arrow_down,
+                                      color: mauTheoSoThich),
                                   decoration: InputDecoration(
                                     labelText: 'Môn học',
-                                    prefixIcon: const Icon(Icons.menu_book,
-                                        color: Colors.blueAccent),
+                                    prefixIcon: Icon(Icons.menu_book,
+                                        color: mauTheoSoThich),
                                     filled: true,
                                     fillColor: Theme.of(context).brightness ==
                                             Brightness.dark
@@ -158,8 +159,8 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                         borderSide: BorderSide.none),
                                     focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(15),
-                                        borderSide: const BorderSide(
-                                            color: Colors.blueAccent,
+                                        borderSide: BorderSide(
+                                            color: mauTheoSoThich,
                                             width: 1.5)),
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 16),
@@ -188,16 +189,16 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                 Container(
                                     decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(15),
-                                        gradient: const LinearGradient(
+                                        gradient: LinearGradient(
                                             colors: [
-                                              Color(0xFF0284C7),
-                                              Color(0xFF38BDF8)
+                                              mauTheoSoThich,
+                                              mauTheoSoThich.withValues(alpha: 0.65)
                                             ],
                                             begin: Alignment.centerLeft,
                                             end: Alignment.centerRight),
                                         boxShadow: [
                                           BoxShadow(
-                                              color: const Color(0xFF0284C7)
+                                              color: mauTheoSoThich
                                                   .withValues(alpha: 0.3),
                                               blurRadius: 10,
                                               offset: const Offset(0, 5))
@@ -294,7 +295,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
         appBar: AppBar(
             leading: widget.onQuayLai != null
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    icon: Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: widget.onQuayLai)
                 : null,
             title: const Text('Ngân hàng bài tập',
@@ -328,9 +329,9 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                       Theme.of(context).brightness == Brightness.dark
                           ? Colors.white70
                           : Colors.black87,
-                  labelStyle: const TextStyle(
+                  labelStyle: TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 11.5),
-                  unselectedLabelStyle: const TextStyle(
+                  unselectedLabelStyle: TextStyle(
                       fontWeight: FontWeight.w500, fontSize: 11.5),
                   tabs: _nhanTab
                       .map((t) => Tab(
@@ -375,11 +376,11 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                   onChanged: (val) => setState(() => _tuKhoaTimKiem = val),
                   decoration: InputDecoration(
                     hintText: 'Tìm theo tiêu đề bài tập...',
-                    prefixIcon: const Icon(Icons.search, color: Colors.blue),
+                    prefixIcon: Icon(Icons.search, color: mauTheoSoThich),
                     suffixIcon: _tuKhoaTimKiem.isEmpty
                         ? null
                         : IconButton(
-                            icon: const Icon(Icons.clear, color: Colors.grey),
+                            icon: Icon(Icons.clear, color: Colors.grey),
                             onPressed: () {
                               _searchController.clear();
                               setState(() => _tuKhoaTimKiem = '');
@@ -402,7 +403,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                           _tuKhoaTimKiem.trim().isNotEmpty
                               ? 'Không tìm thấy bài tập nào khớp.'
                               : 'Chưa có bài tập nào cho môn này. Hãy bấm nút + để thêm nhé!',
-                          style: const TextStyle(color: Colors.grey)))
+                          style: TextStyle(color: Colors.grey)))
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
                       itemCount: danhSachDaLoc.length,
@@ -418,7 +419,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                 decoration: BoxDecoration(
                                     color: Colors.red,
                                     borderRadius: BorderRadius.circular(10)),
-                                child: const Icon(Icons.delete_sweep,
+                                child: Icon(Icons.delete_sweep,
                                     color: Colors.white, size: 30)),
                             confirmDismiss: (direction) async =>
                                 await _xacNhanXoa(context),
@@ -428,7 +429,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                 elevation: 3,
                                 shadowColor: Theme.of(context).brightness ==
                                         Brightness.dark
-                                    ? const Color(0xFF38BDF8)
+                                    ? mauTheoSoThich
                                         .withValues(alpha: 0.2)
                                     : Colors.black26,
                                 margin: const EdgeInsets.only(bottom: 15),
@@ -439,8 +440,8 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                       bool? dongY = await _xacNhanXoa(context);
                                       if (dongY == true) _thucHienXoa(bt);
                                     },
-                                    leading: const CircleAvatar(
-                                        backgroundColor: Colors.orange,
+                                    leading: CircleAvatar(
+                                        backgroundColor: mauTheoSoThich,
                                         child: Icon(Icons.assignment,
                                             color: Colors.white)),
                                     title: Row(
@@ -451,7 +452,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                           const SizedBox(width: 8),
                                           Expanded(
                                               child: Text(bt['tieuDe'] ?? '',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.bold))),
                                         ]),
@@ -470,16 +471,16 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                                         horizontal: 8,
                                                         vertical: 2),
                                                 decoration: BoxDecoration(
-                                                    color: Colors.blueAccent
+                                                    color: mauTheoSoThich
                                                         .withValues(alpha: 0.1),
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                             6)),
                                                 child: Text(bt['monHoc'],
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                         fontSize: 11,
                                                         color:
-                                                            Colors.blueAccent,
+                                                            mauTheoSoThich,
                                                         fontWeight:
                                                             FontWeight.w600)),
                                               ),
@@ -487,7 +488,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
                                           Text(bt['noiDung'] ?? ''),
                                           const SizedBox(height: 5),
                                           Text('Ngày đăng: ${bt['ngayTao']}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontSize: 12,
                                                   color: Colors.grey,
                                                   fontStyle: FontStyle.italic))
@@ -501,7 +502,7 @@ class _NganHangBaiTapGVScreenState extends State<NganHangBaiTapGVScreen>
             FloatingActionButton(
                 onPressed: _hienThiFormThemBai,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                child: const Icon(Icons.add, color: Colors.white)),
+                child: Icon(Icons.add, color: Colors.white)),
             coThanhDieuHuongDuoi: widget.onQuayLai != null));
   }
 }

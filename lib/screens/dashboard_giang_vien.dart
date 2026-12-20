@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
@@ -195,7 +196,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                                           border: Border.all(
                                               color: Colors.white
                                                   .withValues(alpha: 0.2))),
-                                      child: const Icon(Icons.tune_rounded,
+                                      child: Icon(Icons.tune_rounded,
                                           color: Colors.white, size: 20)))),
                           const SizedBox(width: 10),
                           Material(
@@ -221,7 +222,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                                               border: Border.all(
                                                   color: Colors.white
                                                       .withValues(alpha: 0.2))),
-                                          child: const Icon(
+                                          child: Icon(
                                               Icons.notifications_none_rounded,
                                               color: Colors.white,
                                               size: 20)),
@@ -259,7 +260,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                                                     ? '9+'
                                                     : '$soChuaDoc',
                                                 textAlign: TextAlign.center,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                     color: Colors.white,
                                                     fontSize: 9,
                                                     fontWeight:
@@ -277,7 +278,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                   ),
                   const SizedBox(height: 25),
                   Text(_layCauChao(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Colors.white70,
                           fontSize: 14,
                           letterSpacing: 0.3)),
@@ -294,7 +295,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                     width: 36,
                     height: 3,
                     decoration: BoxDecoration(
-                        color: const Color(0xFFD4AF37),
+                        color: mauTheoSoThich,
                         borderRadius: BorderRadius.circular(2)),
                   ),
                 ],
@@ -334,7 +335,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                           width: 3,
                           height: 14,
                           decoration: BoxDecoration(
-                              color: const Color(0xFFD4AF37),
+                              color: mauTheoSoThich,
                               borderRadius: BorderRadius.circular(2)),
                         ),
                         const SizedBox(width: 8),
@@ -485,10 +486,10 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                             .colorScheme
                             .primary
                             .withValues(alpha: 0.3)
-                        : const Color(0xFFE0F2FE),
+                        : mauTheoSoThich.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
-                        color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                        color: mauTheoSoThich.withValues(alpha: 0.6),
                         width: 1.4)),
                 child: Icon(icon,
                     color: Theme.of(context).colorScheme.primary, size: 22)),
@@ -571,7 +572,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                             .colorScheme
                             .primary
                             .withValues(alpha: 0.3)
-                        : const Color(0xFFE0F2FE),
+                        : mauTheoSoThich.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12)),
                 alignment: Alignment.center,
                 child: Icon(icon,

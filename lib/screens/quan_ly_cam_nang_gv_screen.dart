@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
@@ -70,11 +71,11 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                               Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                      color: Colors.blueAccent
+                                      color: mauTheoSoThich
                                           .withValues(alpha: 0.1),
                                       shape: BoxShape.circle),
-                                  child: const Icon(Icons.lightbulb_outline,
-                                      color: Colors.blueAccent, size: 24)),
+                                  child: Icon(Icons.lightbulb_outline,
+                                      color: mauTheoSoThich, size: 24)),
                               const SizedBox(width: 15),
                               const Text('Đăng kinh nghiệm mới',
                                   style: TextStyle(
@@ -97,16 +98,16 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                             Container(
                                 decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(15),
-                                    gradient: const LinearGradient(
+                                    gradient: LinearGradient(
                                         colors: [
-                                          Color(0xFF0284C7),
-                                          Color(0xFF38BDF8)
+                                          mauTheoSoThich,
+                                          mauTheoSoThich.withValues(alpha: 0.65)
                                         ],
                                         begin: Alignment.centerLeft,
                                         end: Alignment.centerRight),
                                     boxShadow: [
                                       BoxShadow(
-                                          color: const Color(0xFF0284C7)
+                                          color: mauTheoSoThich
                                               .withValues(alpha: 0.3),
                                           blurRadius: 10,
                                           offset: const Offset(0, 5))
@@ -210,7 +211,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                           decoration: BoxDecoration(
                               color: Colors.red,
                               borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.delete_sweep,
+                          child: Icon(Icons.delete_sweep,
                               color: Colors.white, size: 30)),
                       confirmDismiss: (direction) async =>
                           await _xacNhanXoa(context),
@@ -220,16 +221,16 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                              ? mauTheoSoThich.withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 12),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10)),
                           child: ExpansionTile(
-                              leading: const CircleAvatar(
-                                  backgroundColor: Color(0xFFE3F2FD),
+                              leading: CircleAvatar(
+                                  backgroundColor: mauTheoSoThich.withValues(alpha: 0.12),
                                   child: Icon(Icons.lightbulb,
-                                      color: Colors.orange)),
+                                      color: mauTheoSoThich)),
                               title: Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
@@ -237,10 +238,10 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                         child: Text(cn['tieuDe'] ?? '',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 15,
-                                                color: Colors.blueAccent))),
+                                                color: mauTheoSoThich))),
                                   ]),
                               children: [
                                 Padding(
@@ -259,7 +260,7 @@ class _QuanLyCamNangGVScreenState extends State<QuanLyCamNangGVScreen> {
         floatingActionButton: FloatingActionButton(
             onPressed: _hienThiFormThemCamNang,
             backgroundColor: Theme.of(context).colorScheme.primary,
-            child: const Icon(Icons.add, color: Colors.white)));
+            child: Icon(Icons.add, color: Colors.white)));
   }
 }
 

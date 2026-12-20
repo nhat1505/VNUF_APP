@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
@@ -34,7 +35,7 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
           appBar: AppBar(
               leading: widget.onQuayLai != null
                   ? IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(Icons.arrow_back, color: Colors.white),
                       onPressed: widget.onQuayLai)
                   : null,
               title: const Text('Duyệt Nhật ký Thực tập',
@@ -52,7 +53,7 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                       elevation: 3,
                       shadowColor:
                           Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                              ? mauTheoSoThich.withValues(alpha: 0.2)
                               : Colors.black26,
                       margin: const EdgeInsets.only(bottom: 15),
                       shape: RoundedRectangleBorder(
@@ -72,10 +73,10 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                                     sttBadge(index + 1),
                                     const SizedBox(width: 8),
                                     Text('${item['tenSV']} - ${item['maSV']}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 16,
-                                            color: Colors.blueAccent)),
+                                            color: mauTheoSoThich)),
                                   ],
                                 ),
                                 Container(
@@ -104,11 +105,11 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                             ),
                             const Divider(),
                             Text('Ngày nộp: ${item['ngay']}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 13, color: Colors.grey)),
                             const SizedBox(height: 5),
                             Text('Nội dung: ${item['noiDung']}',
-                                style: const TextStyle(fontSize: 15)),
+                                style: TextStyle(fontSize: 15)),
                             const SizedBox(height: 15),
                             if (!daXuLy)
                               Row(
@@ -116,18 +117,18 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                                 children: [
                                   OutlinedButton.icon(
                                       onPressed: () => _xuLyDuyet(item, false),
-                                      icon: const Icon(Icons.edit,
+                                      icon: Icon(Icons.edit,
                                           color: Colors.orange, size: 18),
                                       label: const Text('Sửa lại',
                                           style:
                                               TextStyle(color: Colors.orange)),
                                       style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(
+                                          side: BorderSide(
                                               color: Colors.orange))),
                                   const SizedBox(width: 10),
                                   ElevatedButton.icon(
                                       onPressed: () => _xuLyDuyet(item, true),
-                                      icon: const Icon(Icons.check,
+                                      icon: Icon(Icons.check,
                                           color: Colors.white, size: 18),
                                       label: const Text('Phê duyệt',
                                           style:

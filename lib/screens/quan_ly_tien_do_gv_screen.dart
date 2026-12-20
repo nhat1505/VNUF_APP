@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
@@ -81,11 +82,11 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                   Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                          color: Colors.blueAccent
+                                          color: mauTheoSoThich
                                               .withValues(alpha: 0.1),
                                           shape: BoxShape.circle),
-                                      child: const Icon(Icons.calendar_month,
-                                          color: Colors.blueAccent, size: 24)),
+                                      child: Icon(Icons.calendar_month,
+                                          color: mauTheoSoThich, size: 24)),
                                   const SizedBox(width: 15),
                                   const Text('Đăng tiến độ mới',
                                       style: TextStyle(
@@ -113,16 +114,16 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                 Container(
                                     decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(15),
-                                        gradient: const LinearGradient(
+                                        gradient: LinearGradient(
                                             colors: [
-                                              Color(0xFF0284C7),
-                                              Color(0xFF38BDF8)
+                                              mauTheoSoThich,
+                                              mauTheoSoThich.withValues(alpha: 0.65)
                                             ],
                                             begin: Alignment.centerLeft,
                                             end: Alignment.centerRight),
                                         boxShadow: [
                                           BoxShadow(
-                                              color: const Color(0xFF0284C7)
+                                              color: mauTheoSoThich
                                                   .withValues(alpha: 0.3),
                                               blurRadius: 10,
                                               offset: const Offset(0, 5))
@@ -215,7 +216,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
         appBar: AppBar(
             leading: widget.onQuayLai != null
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    icon: Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: widget.onQuayLai)
                 : null,
             title: const Text('Quản lý Tiến độ',
@@ -237,7 +238,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                           decoration: BoxDecoration(
                               color: Colors.red,
                               borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.delete_sweep,
+                          child: Icon(Icons.delete_sweep,
                               color: Colors.white, size: 30)),
                       confirmDismiss: (direction) async =>
                           await _xacNhanXoa(context),
@@ -247,7 +248,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                              ? mauTheoSoThich.withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 12),
                           shape: RoundedRectangleBorder(
@@ -263,19 +264,19 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(td['tuan'] ?? '',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 16,
-                                                  color: Colors.blue)),
+                                                  color: mauTheoSoThich)),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 8),
                                     Text(td['viec'] ?? '',
-                                        style: const TextStyle(fontSize: 14)),
+                                        style: TextStyle(fontSize: 14)),
                                     const SizedBox(height: 8),
                                     Text(td['hanNop'] ?? '',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 13,
                                             color: Colors.red,
                                             fontStyle: FontStyle.italic,
@@ -287,7 +288,7 @@ class _QuanLyTienDoGVScreenState extends State<QuanLyTienDoGVScreen> {
             FloatingActionButton(
                 onPressed: _hienThiFormThemTienDo,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                child: const Icon(Icons.add, color: Colors.white)),
+                child: Icon(Icons.add, color: Colors.white)),
             coThanhDieuHuongDuoi: widget.onQuayLai != null));
   }
 }

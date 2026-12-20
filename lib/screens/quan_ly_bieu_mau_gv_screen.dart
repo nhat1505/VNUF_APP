@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../core/mau_theo_so_thich.dart';
 import '../core/database_gia_lap.dart';
 import '../core/sync_service.dart';
 import '../core/tien_ich_bao_mat.dart';
@@ -56,11 +57,11 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('Tải lên Biểu mẫu mới',
+                            Text('Tải lên Biểu mẫu mới',
                                 style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.blueAccent)),
+                                    color: mauTheoSoThich)),
                             const SizedBox(height: 15),
                             TextField(
                                 controller: _tenController,
@@ -80,8 +81,8 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                 decoration: InputDecoration(
                                     labelText:
                                         'Dán Link file Word/PDF (Google Drive...)',
-                                    prefixIcon: const Icon(Icons.link,
-                                        color: Colors.blue),
+                                    prefixIcon: Icon(Icons.link,
+                                        color: mauTheoSoThich),
                                     border: OutlineInputBorder(
                                         borderRadius:
                                             BorderRadius.circular(10)))),
@@ -178,7 +179,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 15)),
                                 child: dangTaiAnhLen
-                                    ? const Row(
+                                    ? Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,
                                         children: [
@@ -237,7 +238,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
         appBar: AppBar(
             leading: widget.onQuayLai != null
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    icon: Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: widget.onQuayLai)
                 : null,
             title: const Text('Quản lý Biểu mẫu',
@@ -265,7 +266,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                           decoration: BoxDecoration(
                               color: Colors.red,
                               borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.delete_sweep,
+                          child: Icon(Icons.delete_sweep,
                               color: Colors.white, size: 30)),
                       onDismissed: (direction) => _thucHienXoa(bm),
                       child: Card(
@@ -273,7 +274,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                           elevation: 3,
                           shadowColor: Theme.of(context).brightness ==
                                   Brightness.dark
-                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                              ? mauTheoSoThich.withValues(alpha: 0.2)
                               : Colors.black26,
                           margin: const EdgeInsets.only(bottom: 15),
                           shape: RoundedRectangleBorder(
@@ -282,8 +283,8 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 ListTile(
-                                    leading: const CircleAvatar(
-                                        backgroundColor: Colors.green,
+                                    leading: CircleAvatar(
+                                        backgroundColor: mauTheoSoThich,
                                         child: Icon(Icons.description,
                                             color: Colors.white)),
                                     title: Row(
@@ -295,11 +296,11 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                           Expanded(
                                               child: Text(
                                                   bm['tenBieuMau'] ?? '',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.bold,
                                                       color:
-                                                          Colors.blueAccent))),
+                                                          mauTheoSoThich))),
                                         ]),
                                     subtitle: Column(
                                         crossAxisAlignment:
@@ -315,7 +316,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                           const SizedBox(height: 5),
                                           Text(
                                               'Ngày cập nhật: ${bm['ngayCapNhat']}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontSize: 12,
                                                   color: Colors.grey,
                                                   fontStyle: FontStyle.italic))
@@ -332,7 +333,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                         border: Border.all(
                                             color: Colors.orange
                                                 .withValues(alpha: 0.3))),
-                                    child: const Row(children: [
+                                    child: Row(children: [
                                       Icon(Icons.warning_amber_rounded,
                                           color: Colors.orange, size: 20),
                                       SizedBox(width: 8),
@@ -346,18 +347,18 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                     ]),
                                   ),
                                 if (coLink)
-                                  const Padding(
+                                  Padding(
                                       padding: EdgeInsets.symmetric(
                                           horizontal: 15, vertical: 10),
                                       child: Row(children: [
                                         Icon(Icons.link,
-                                            color: Colors.blue, size: 20),
+                                            color: mauTheoSoThich, size: 20),
                                         SizedBox(width: 5),
                                         Expanded(
                                             child: Text(
                                                 'Đã đính kèm Link tài liệu',
                                                 style: TextStyle(
-                                                    color: Colors.blue,
+                                                    color: mauTheoSoThich,
                                                     fontWeight:
                                                         FontWeight.bold)))
                                       ])),
@@ -382,11 +383,11 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
                                                   padding:
                                                       const EdgeInsets.all(12),
                                                   decoration:
-                                                      const BoxDecoration(
+                                                      BoxDecoration(
                                                           color: Colors.black54,
                                                           shape:
                                                               BoxShape.circle),
-                                                  child: const Icon(
+                                                  child: Icon(
                                                       Icons.zoom_out_map,
                                                       color: Colors.white,
                                                       size: 24))
@@ -401,7 +402,7 @@ class _QuanLyBieuMauGVScreenState extends State<QuanLyBieuMauGVScreen> {
             FloatingActionButton(
                 onPressed: _hienThiFormThemBieuMau,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                child: const Icon(Icons.add, color: Colors.white)),
+                child: Icon(Icons.add, color: Colors.white)),
             coThanhDieuHuongDuoi: widget.onQuayLai != null));
   }
 }
