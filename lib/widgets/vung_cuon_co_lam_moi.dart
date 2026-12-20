@@ -23,11 +23,13 @@ class VungCuonCoLamMoi extends StatelessWidget {
     required this.child,
     required this.onRefresh,
     required this.mauAccent,
+    this.hieuUngNen,
   });
 
   final Widget child;
   final Future<void> Function() onRefresh;
   final Color mauAccent;
+  final Widget? hieuUngNen;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +64,8 @@ class VungCuonCoLamMoi extends StatelessWidget {
         // Ép vòng xoay về kiểu Material 2 cũ (1 vòng tròn đơn giản, không có
         // viền mờ + chấm xoay lồng nhau như mặc định Material 3) - nhìn gọn
         // gàng, sạch sẽ hơn và hợp với phong cách tối giản của app hơn.
+        if (hieuUngNen != null)
+          Positioned.fill(child: IgnorePointer(child: hieuUngNen!)),
         ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
           child: Theme(

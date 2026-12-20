@@ -197,6 +197,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
 
   Widget _buildHomeContent() {
     return VungCuonCoLamMoi(
+      hieuUngNen: HieuUngTrangChu(hoatDong: _currentTab == 2),
       mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: () async {
         setState(() => _vnufHieuUngLan++); // buộc chữ VNUF chạy lại
@@ -210,8 +211,7 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
               padding: const EdgeInsets.only(
                   top: 50, left: 16, right: 16, bottom: 50),
               decoration: BoxDecoration(
-                  gradient: layGradientHeaderTheoAccent(
-                      Theme.of(context).colorScheme.primary)),
+                  gradient: nenHeaderTrong(Theme.of(context).colorScheme.primary)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -484,7 +484,6 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
                 fit: StackFit.expand,
                 children: [
                   _buildHomeContent(),
-                  HieuUngTrangChu(hoatDong: _currentTab == 2),
                 ],
               )),
               _GiuTrangThaiTab(

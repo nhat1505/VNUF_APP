@@ -150,6 +150,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
 
   Widget _buildTeacherHomeContent() {
     return VungCuonCoLamMoi(
+      hieuUngNen: HieuUngTrangChu(hoatDong: _currentTab == 2),
       mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: _lamMoiTrangChu,
       child: SingleChildScrollView(
@@ -160,8 +161,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
               padding: const EdgeInsets.only(
                   top: 50, left: 16, right: 16, bottom: 50),
               decoration: BoxDecoration(
-                  gradient: layGradientHeaderTheoAccent(
-                      Theme.of(context).colorScheme.primary)),
+                  gradient: nenHeaderTrong(Theme.of(context).colorScheme.primary)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -420,7 +420,6 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                 fit: StackFit.expand,
                 children: [
                   _buildTeacherHomeContent(),
-                  HieuUngTrangChu(hoatDong: _currentTab == 2),
                 ],
               )), // 2
               _GiuTrangThaiTab(
