@@ -44,3 +44,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /android/.kotlin/
+
+# Local app and Supabase CLI configuration
+/dart_defines.json
+/supabase/.temp/
