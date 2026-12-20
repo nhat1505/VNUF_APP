@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -29,19 +30,68 @@ enum KieuHieuUng {
 
 enum LeTrangTri { khong, tet, trungThu, giangSinh, ngayLe }
 
+/// Làm mới trang trí vào đầu ngày và khi ứng dụng trở lại.
+class _TheoNgay extends StatefulWidget {
+  final Widget Function(DateTime) builder;
+  const _TheoNgay({required this.builder});
+
+  @override
+  State<_TheoNgay> createState() => _TheoNgayState();
+}
+
+class _TheoNgayState extends State<_TheoNgay> with WidgetsBindingObserver {
+  DateTime _ngay = DateTime.now();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _henNgayMoi();
+  }
+
+  void _henNgayMoi() {
+    _timer?.cancel();
+    final now = DateTime.now();
+    _timer = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), _capNhat);
+  }
+
+  void _capNhat() {
+    if (!mounted) return;
+    setState(() => _ngay = DateTime.now());
+    _henNgayMoi();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _capNhat();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_ngay);
+}
 /// Trang trí nền đăng nhập phía sau biểu mẫu.
 class TrangTriNenDangNhap extends StatelessWidget {
   const TrangTriNenDangNhap({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final le = leTrangTriHomNay(DateTime.now());
-    if (le == LeTrangTri.khong) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: CustomPaint(painter: _VeNenLe(le), size: Size.infinite),
-      ),
-    );
+    return _TheoNgay(builder: (ngay) {
+      final le = leTrangTriHomNay(ngay);
+      if (le == LeTrangTri.khong) return const SizedBox.shrink();
+      return IgnorePointer(
+        child: ExcludeSemantics(
+          child: CustomPaint(painter: _VeNenLe(le), size: Size.infinite),
+        ),
+      );
+    });
   }
 }
 
@@ -141,22 +191,26 @@ class _VeNenLe extends CustomPainter {
 }
 
 LeTrangTri leTrangTriHomNay(DateTime now) {
-  final day = DateTime(now.year, now.month, now.day);
-  final tet = _tetNguyenDan[now.year];
-  if (tet != null) {
-    final distance = day.difference(tet).inDays;
-    if (distance >= -3 && distance <= 4) return LeTrangTri.tet;
-  }
-  final trungThu = _trungThu[now.year];
-  if (trungThu != null && day.difference(trungThu).inDays.abs() <= 1) {
-    return LeTrangTri.trungThu;
-  }
-  if (now.month == 12 && (now.day == 24 || now.day == 25)) {
-    return LeTrangTri.giangSinh;
-  }
-  return _leDuongLich.containsKey(now.month * 100 + now.day)
-      ? LeTrangTri.ngayLe
-      : LeTrangTri.khong;
+  final le = _leSapToi(now);
+  if (le == null) return LeTrangTri.khong;
+  return switch (le) {
+    KieuHieuUng.hoaMai => LeTrangTri.tet,
+    KieuHieuUng.tuyet => LeTrangTri.giangSinh,
+    _ => _laTrungThu(now) ? LeTrangTri.trungThu : LeTrangTri.ngayLe,
+  };
+}
+
+bool _trongKyLe(DateTime now, DateTime ngayLe) {
+  // So sánh ngày lịch để không bị lệch khi múi giờ đổi giờ mùa hè.
+  final ngay = DateTime.utc(now.year, now.month, now.day);
+  final le = DateTime.utc(ngayLe.year, ngayLe.month, ngayLe.day);
+  final conLai = le.difference(ngay).inDays;
+  return conLai >= 0 && conLai <= 5;
+}
+
+bool _laTrungThu(DateTime now) {
+  final tt = _trungThu[now.year];
+  return tt != null && _trongKyLe(now, tt);
 }
 
 /// Trang trí quanh logo theo ngày lễ, giữ nguyên phần logo ở giữa.
@@ -165,27 +219,40 @@ class TrangTriLogoLe extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final le = leTrangTriHomNay(DateTime.now());
-    if (le == LeTrangTri.khong) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: SizedBox(
-        width: 150,
-        height: 150,
-        child: CustomPaint(painter: _VeTrangTriLogo(le)),
-      ),
-    );
+    return _TheoNgay(builder: (ngay) {
+      final le = leTrangTriHomNay(ngay);
+      if (le == LeTrangTri.khong) return const SizedBox.shrink();
+      return IgnorePointer(
+        child: SizedBox(
+          width: 150,
+          height: 150,
+          child: CustomPaint(painter: _VeTrangTriLogo(le)),
+        ),
+      );
+    });
   }
 }
 
 /// Hạt trang trí ngày lễ trên màn hình đăng nhập.
-class HieuUngLeDangNhap extends StatefulWidget {
+class HieuUngLeDangNhap extends StatelessWidget {
   const HieuUngLeDangNhap({super.key});
 
   @override
-  State<HieuUngLeDangNhap> createState() => _HieuUngLeDangNhapState();
+  Widget build(BuildContext context) => _TheoNgay(builder: (ngay) {
+    final le = leTrangTriHomNay(ngay);
+    return _HatLeDangNhap(key: ValueKey(le), le: le);
+  });
 }
 
-class _HieuUngLeDangNhapState extends State<HieuUngLeDangNhap>
+class _HatLeDangNhap extends StatefulWidget {
+  final LeTrangTri le;
+  const _HatLeDangNhap({super.key, required this.le});
+
+  @override
+  State<_HatLeDangNhap> createState() => _HieuUngLeDangNhapState();
+}
+
+class _HieuUngLeDangNhapState extends State<_HatLeDangNhap>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock = AnimationController(
     vsync: this,
@@ -198,7 +265,7 @@ class _HieuUngLeDangNhapState extends State<HieuUngLeDangNhap>
   @override
   void initState() {
     super.initState();
-    _le = leTrangTriHomNay(DateTime.now());
+    _le = widget.le;
     final kieu = _le == LeTrangTri.giangSinh
         ? KieuHieuUng.tuyet
         : _le == LeTrangTri.tet
@@ -392,24 +459,30 @@ const Map<int, KieuHieuUng> _leDuongLich = {
   902: KieuHieuUng.saoLe, // Quốc khánh
   1020: KieuHieuUng.hoaDao, // Phụ nữ Việt Nam
   1120: KieuHieuUng.hoaDao, // Nhà giáo Việt Nam
-  1224: KieuHieuUng.tuyet, // Giáng sinh
   1225: KieuHieuUng.tuyet,
 };
 
-KieuHieuUng? _hieuUngNgayLe(DateTime now) {
-  final d = DateTime(now.year, now.month, now.day);
-  final tet = _tetNguyenDan[now.year];
-  if (tet != null) {
-    final lech = d.difference(tet).inDays; // 3 ngày trước đến mùng 5
-    if (lech >= -3 && lech <= 4) return KieuHieuUng.hoaMai;
+KieuHieuUng? _leSapToi(DateTime now) {
+  final lich = <(DateTime, KieuHieuUng)>[];
+  // Xét cả năm kế tiếp để đón Tết Dương lịch từ tháng 12.
+  for (final nam in [now.year, now.year + 1]) {
+    final tet = _tetNguyenDan[nam];
+    final tt = _trungThu[nam];
+    if (tet != null) lich.add((tet, KieuHieuUng.hoaMai));
+    if (tt != null) lich.add((tt, KieuHieuUng.saoLe));
+    for (final muc in _leDuongLich.entries) {
+      lich.add((DateTime(nam, muc.key ~/ 100, muc.key % 100), muc.value));
+    }
   }
-  final tt = _trungThu[now.year];
-  if (tt != null && d.difference(tt).inDays.abs() <= 1) {
-    return KieuHieuUng.saoLe;
+  // Khi hai kỳ lễ chồng nhau, ưu tiên ngày lễ gần nhất sắp tới.
+  lich.sort((a, b) => a.$1.compareTo(b.$1));
+  for (final muc in lich) {
+    if (_trongKyLe(now, muc.$1)) return muc.$2;
   }
-  return _leDuongLich[now.month * 100 + now.day];
+  return null;
 }
 
+KieuHieuUng? _hieuUngNgayLe(DateTime now) => _leSapToi(now);
 // Hiệu ứng "nền" theo mùa khi không có lễ và trời không mưa/nắng rõ.
 KieuHieuUng _hieuUngTheoMua(DateTime now) {
   switch (now.month) {
@@ -514,6 +587,7 @@ class HieuUngTrangChu extends StatefulWidget {
 class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
+  Timer? _henLe;
   final ValueNotifier<int> _khung = ValueNotifier<int>(0);
   final math.Random _rng = math.Random();
 
@@ -533,9 +607,19 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
     TrangThaiUngDung.hieuUngTrangChuNotifier.addListener(_doiCaiDat);
     _kieu = chonKieuHieuUng(DateTime.now(), null);
     _taoHat();
+    _henNgayLeMoi();
     _khoiDong();
   }
 
+  void _henNgayLeMoi() {
+    _henLe?.cancel();
+    final now = DateTime.now();
+    _henLe = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), () {
+      if (!mounted) return;
+      _lamMoiThoiTiet();
+      _henNgayLeMoi();
+    });
+  }
   Future<void> _khoiDong() async {
     _capNhatTicker();
     await _lamMoiThoiTiet();
@@ -574,7 +658,10 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appHienThi = state == AppLifecycleState.resumed;
     _capNhatTicker();
-    if (_appHienThi) _lamMoiThoiTiet(); // qua ngày mới / thời tiết đổi
+    if (_appHienThi) {
+      _henNgayLeMoi();
+      _lamMoiThoiTiet();
+    }
   }
 
   void _capNhatTicker() {
@@ -628,6 +715,7 @@ class _HieuUngTrangChuState extends State<HieuUngTrangChu>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     TrangThaiUngDung.hieuUngTrangChuNotifier.removeListener(_doiCaiDat);
+    _henLe?.cancel();
     _ticker.dispose();
     _khung.dispose();
     super.dispose();
