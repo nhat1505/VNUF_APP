@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_state.dart';
 import 'dich_vu_thong_bao_realtime.dart';
 import 'sync_service.dart';
@@ -170,15 +171,8 @@ class DataBaseGiaLap {
         nganHangBaiTap.addAll(baiTapCanThem);
         SyncService.sapXepCuNhatLenDau(nganHangBaiTap);
         await _ghiHop(_tenHopBaiTap, nganHangBaiTap);
-        // QUAN TRỌNG: đẩy từng bài vào hàng đợi đồng bộ ngay sau khi thêm
-        // local. Nếu không làm bước này, khi main() gọi tiếp
-        // SyncService.keoDuLieuVeMay() (kéo dữ liệu server về và GHI ĐÈ
-        // nganHangBaiTap), các bài tập mẫu này sẽ bị loại bỏ hoàn toàn vì
-        // server chưa từng có các id này và không có sự kiện nào trong
-        // hàng đợi để _gopVoiHangDoi() biết mà giữ lại.
-        for (final bt in baiTapCanThem) {
-          await SyncService.themVaoHangDoi('INSERT_BAI_TAP', bt);
-        }
+        // Đề mẫu đi kèm ứng dụng và luôn ở trên máy. Chỉ bài do giảng viên
+        // tạo mới cần ghi lên máy chủ; RLS không cho sinh viên ghi đề mẫu.
         TrangThaiUngDung.baiTapPhienBanNotifier.value++;
       }
       debugPrint(
@@ -406,9 +400,15 @@ class DataBaseGiaLap {
   }
 }
 
-void dangXuat(BuildContext context) {
+Future<void> dangXuat(BuildContext context) async {
   DichVuThongBaoRealtime.dungLangNghe();
   DichVuThongBaoRealtime.dungLangNgheNoiDung();
+  try {
+    await Supabase.instance.client.auth.signOut();
+  } catch (_) {
+    // Vẫn cho phép thoát màn hình khi điện thoại đang ngoại tuyến.
+  }
+  if (!context.mounted) return;
   Navigator.pushAndRemoveUntil(
     context,
     MaterialPageRoute(builder: (context) => const TrangDangNhap()),

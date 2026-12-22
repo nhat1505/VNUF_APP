@@ -1,4 +1,4 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+export 'moi_truong.dart';
 import 'package:flutter/material.dart';
 
 // ==========================================
@@ -115,21 +115,3 @@ const List<Color> boGamMauTuongPhan = [
   Color(0xFFEC4899), // Hồng phấn (pink)
   Color(0xFF14B8A6), // Xanh ngọc (turquoise)
 ];
-
-// ==========================================
-// CẤU HÌNH SUPABASE
-// ==========================================
-// KHÔNG hardcode key trực tiếp trong mã nguồn (dễ bị dịch ngược file APK để
-// lấy lại). Giá trị thật được nạp từ file `.env` (KHÔNG đẩy lên Github, đã
-// thêm vào .gitignore) thông qua gói `flutter_dotenv`. Xem `.env.example`
-// để biết các biến cần khai báo và hướng dẫn thiết lập trong README.
-String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
-String get supabaseAnonKey => dotenv.env['SUPABASE_ANON_KEY'] ?? '';
-
-// ==========================================
-// KÉT SẮT BẢO MẬT (SECURE STORAGE)
-// ==========================================
-// Bọc flutter_secure_storage để lưu các dữ liệu NHẠY CẢM: mật khẩu đã lưu
-// (chức năng "Nhớ mật khẩu"), mật khẩu đã băm + salt dùng cho đăng nhập
-// offline. Dữ liệu được mã hoá AES, lưu trong Android Keystore / iOS
-// Keychain — KHÔNG đọc được bằng cách trích xuất file như SharedPreferences.

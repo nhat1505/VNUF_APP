@@ -26,6 +26,8 @@ class DichVuThongBaoThietBi {
     if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS)) return;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('thong_bao_trong_app') == false) return;
       await _kenh.invokeMethod<bool>('show', {'title': title, 'body': body});
     } on PlatformException catch (e) {
       debugPrint('Không hiển thị được thông báo: ${e.code}');

@@ -1,166 +1,173 @@
-// ==========================================
-// EDGE FUNCTION: gemini-chat
-// ==========================================
-// Proxy giữa app Flutter và Gemini API. Toàn bộ 3 API key Gemini chỉ tồn
-// tại ở đây (dưới dạng secrets của Supabase), KHÔNG còn nhúng trong app.
-//
-// Luồng xử lý:
-// 1. Nhận { systemInstruction, contents } từ app (đúng format Gemini REST).
-// 2. Thử lần lượt từng key trong GEMINI_KEY_1 / _2 / _3.
-// 3. CHỈ khi 1 key trả về HTTP OK mới bắt đầu forward stream cho app -
-//    tránh tình trạng nối lẫn nội dung của 2 lần gọi AI khác nhau khi
-//    phải đổi key giữa chừng (bug đã gặp ở bản gọi thẳng SDK từ client).
-// 4. Server chỉ trả về phần TEXT thuần đã trích từ SSE của Gemini (không
-//    trả nguyên JSON) để phía Dart client parse cực đơn giản.
-//
-// Deploy:
-//   supabase functions deploy gemini-chat
-//   supabase secrets set GEMINI_KEY_1=xxx GEMINI_KEY_2=yyy GEMINI_KEY_3=zzz
-//
-// Test nhanh (sau khi deploy):
-//   curl -X POST 'https://<project-ref>.supabase.co/functions/v1/gemini-chat' \
-//     -H "Authorization: Bearer <anon-key>" \
-//     -H "Content-Type: application/json" \
-//     -d '{"contents":[{"role":"user","parts":[{"text":"Xin chào"}]}]}'
+// Authenticated Gemini proxy. API keys remain server-side; every call
+// requires an active Supabase Auth profile and consumes a server-side quota.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+const MODEL = 'gemini-2.5-flash';
+const OWNER_KEYS = [
+  Deno.env.get('GEMINI_KEY_1'),
+  Deno.env.get('GEMINI_KEY_2'),
+  Deno.env.get('GEMINI_KEY_3'),
+].filter((key): key is string => !!key?.trim());
 
-const MODEL = "gemini-2.5-flash";
-
-const GEMINI_KEYS = [
-  Deno.env.get("GEMINI_KEY_1"),
-  Deno.env.get("GEMINI_KEY_2"),
-  Deno.env.get("GEMINI_KEY_3"),
-].filter((k): k is string => !!k && k.trim().length > 0);
-
-const CORS_HEADERS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+const HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Cache-Control': 'no-store',
 };
 
-interface YeuCauChat {
-  systemInstruction?: string;
-  contents?: unknown[];
+function reply(message: string, status: number) {
+  return new Response(message, {
+    status,
+    headers: { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
+  });
 }
 
-serve(async (req: Request) => {
-  // Trình duyệt / một số client sẽ gửi preflight OPTIONS trước.
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+const url = Deno.env.get('SUPABASE_URL')!;
+const testEndpoint = 'https://mfibuagolgouellgeozb.supabase.co';
+const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ??
+  Deno.env.get('SUPABASE_PUBLISHABLE_KEY')!;
+const service = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const authClient = createClient(url, anonKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: HEADERS });
+  if (req.method !== 'POST') return reply('Method not allowed', 405);
+  if (url !== testEndpoint) return reply('Test project configuration required', 503);
+
+  const token = (req.headers.get('Authorization') ?? '').match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return reply('Authentication required', 401);
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  const user = authData.user;
+  if (authError || !user) return reply('Authentication required', 401);
+
+  const { data: profile, error: profileError } = await service.from('app_profiles')
+    .select('status,role').eq('id', user.id).maybeSingle();
+  if (profileError || profile?.status !== 'active' ||
+      !['student', 'teacher', 'owner'].includes(profile.role)) {
+    return reply('Account is not active', 403);
   }
 
-  if (req.method !== "POST") {
-    return new Response("Chỉ hỗ trợ phương thức POST", {
-      status: 405,
-      headers: CORS_HEADERS,
-    });
-  }
-
-  if (GEMINI_KEYS.length === 0) {
-    return new Response(
-      "Server chưa cấu hình GEMINI_KEY_1/2/3 (supabase secrets set ...)",
-      { status: 500, headers: CORS_HEADERS },
-    );
-  }
-
-  let body: YeuCauChat;
+  const declaredLength = Number(req.headers.get('content-length') ?? '0');
+  if (declaredLength > 1_600_000) return reply('Request too large', 413);
+  let raw: string;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 1_600_000) {
+      return reply('Request too large', 413);
+    }
+    body = JSON.parse(raw);
   } catch {
-    return new Response("Body không phải JSON hợp lệ", {
-      status: 400,
-      headers: CORS_HEADERS,
-    });
+    return reply('Invalid JSON', 400);
   }
 
-  const { systemInstruction, contents } = body;
-  if (!contents || !Array.isArray(contents) || contents.length === 0) {
-    return new Response("Thiếu trường 'contents' (mảng rỗng hoặc không có)", {
-      status: 400,
-      headers: CORS_HEADERS,
-    });
+  const contents = body.contents;
+  const systemInstruction = typeof body.systemInstruction === 'string'
+    ? body.systemInstruction
+    : '';
+  // The app includes the selected accounting chart and, for TT24, its course
+  // notes in the system prompt. Keep a byte limit above and a generous
+  // character limit here so valid lessons are not rejected as HTTP 400.
+  if (!Array.isArray(contents) || contents.length === 0 || contents.length > 40 ||
+      systemInstruction.length > 400_000) {
+    return reply('Invalid chat request', 400);
   }
 
-  const payload: Record<string, unknown> = { contents };
-  if (systemInstruction && systemInstruction.trim().length > 0) {
+  let textCharacters = systemInstruction.length;
+  for (const item of contents) {
+    if (!item || typeof item !== 'object' || !Array.isArray((item as Record<string, unknown>).parts)) {
+      return reply('Invalid chat request', 400);
+    }
+    for (const part of (item as { parts: unknown[] }).parts) {
+      if (part && typeof part === 'object' && typeof (part as Record<string, unknown>).text === 'string') {
+        textCharacters += ((part as Record<string, string>).text).length;
+      }
+    }
+  }
+  if (textCharacters > 450_000) return reply('Prompt too large', 413);
+
+  if (OWNER_KEYS.length === 0) return reply('AI service is not configured', 503);
+  const { data: allowed, error: quotaError } = await service.rpc('consume_ai_quota', {
+    p_user_id: user.id,
+  });
+  if (quotaError) {
+    console.error('AI quota check failed:', quotaError.message);
+    return reply('AI service temporarily unavailable', 503);
+  }
+  if (allowed !== true) return reply('Rate limit exceeded', 429);
+
+  const payload: Record<string, unknown> = {
+    contents,
+    generationConfig: { maxOutputTokens: 1200 },
+  };
+  if (systemInstruction.trim()) {
     payload.systemInstruction = { parts: [{ text: systemInstruction }] };
   }
 
-  // Thử lần lượt từng key. Chỉ "chốt" dùng 1 key khi Gemini trả HTTP OK -
-  // lúc đó mới bắt đầu forward stream, không bao giờ trộn 2 lần gọi.
   let upstream: Response | null = null;
-  let loiCuoiCung = "";
-
-  for (const key of GEMINI_KEYS) {
+  for (const key of OWNER_KEYS) {
     try {
-      const resp = await fetch(
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60_000);
+      const candidate = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:streamGenerateContent?alt=sse&key=${key}`,
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: controller.signal,
         },
       );
-
-      if (resp.ok && resp.body) {
-        upstream = resp;
+      clearTimeout(timeout);
+      if (candidate.ok && candidate.body) {
+        upstream = candidate;
         break;
       }
-
-      loiCuoiCung = `HTTP ${resp.status}: ${await resp.text().catch(() => "")}`;
-    } catch (e) {
-      loiCuoiCung = String(e);
+      console.error('Gemini upstream rejected request:', candidate.status);
+      await candidate.body?.cancel();
+    } catch (error) {
+      console.error('Gemini upstream request failed:', String(error));
     }
   }
 
-  if (!upstream || !upstream.body) {
-    console.error("Tất cả API key Gemini đều lỗi:", loiCuoiCung);
-    return new Response(
-      `Hệ thống AI hiện đang quá tải hoặc cấu hình key sai: ${loiCuoiCung}`,
-      { status: 502, headers: CORS_HEADERS },
-    );
-  }
+  if (!upstream?.body) return reply('AI service temporarily unavailable', 502);
 
-  // Đọc SSE gốc từ Gemini, chỉ trích xuất phần text và phát lại dạng
-  // plain-text stream đơn giản cho app Flutter.
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      let buffer = "";
+      let buffer = '';
       try {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-
-          const dongDuLieu = buffer.split("\n");
-          buffer = dongDuLieu.pop() ?? "";
-
-          for (const dong of dongDuLieu) {
-            const line = dong.trim();
-            if (!line.startsWith("data:")) continue;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr || jsonStr === "[DONE]") continue;
-
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonText = trimmed.slice(5).trim();
+            if (!jsonText || jsonText === '[DONE]') continue;
             try {
-              const parsed = JSON.parse(jsonStr);
+              const parsed = JSON.parse(jsonText);
               const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (typeof text === "string" && text.length > 0) {
-                controller.enqueue(encoder.encode(text));
-              }
+              if (typeof text === 'string' && text.length) controller.enqueue(encoder.encode(text));
             } catch {
-              // Bỏ qua dòng JSON lỗi/không đầy đủ, không làm hỏng cả stream.
+              // Ignore incomplete or malformed SSE frames.
             }
           }
         }
-      } catch (e) {
-        console.error("Lỗi khi đọc stream từ Gemini:", e);
+      } catch (error) {
+        console.error('Gemini response stream failed:', String(error));
       } finally {
+        try { await reader.cancel(); } catch { /* already closed */ }
         controller.close();
       }
     },
@@ -168,9 +175,9 @@ serve(async (req: Request) => {
 
   return new Response(stream, {
     headers: {
-      ...CORS_HEADERS,
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-cache",
+      ...HEADERS,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 });

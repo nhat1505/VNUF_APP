@@ -1,7 +1,7 @@
 name: vnuf_app_clean
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.0+1
+version: 0.9.1+2
 
 environment:
   sdk: '>=3.4.3 <4.0.0'
@@ -35,7 +35,6 @@ flutter:
     - assets/images/
     - assets/images/bieu_mau/
     - assets/data/
-    - .env
     - assets/data/tai_khoan_sinh_vien.json
 flutter_icons:
   android: true

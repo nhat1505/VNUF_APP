@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'core/dich_vu_thong_bao_fcm.dart';
 
 import 'core/app_state.dart';
@@ -12,31 +12,25 @@ import 'screens/dang_nhap/trang_dang_nhap.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await DichVuThongBaoFcm.khoiTao();
-
-  // NẠP BIẾN MÔI TRƯỜNG (.env) - PHẢI CHẠY TRƯỚC KHI DÙNG supabaseUrl/Key
-  // File .env KHÔNG được đẩy lên Github (đã thêm vào .gitignore). Xem
-  // .env.example để biết cách tạo file .env của riêng bạn.
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (e) {
-    debugPrint('Cảnh báo: Không tìm thấy/không đọc được file .env - $e');
+  if (!cauHinhTestHopLe(supabaseUrl, supabaseAnonKey)) {
+    runApp(const MaterialApp(home: Scaffold(body: SafeArea(child: Center(
+      child: Padding(padding: EdgeInsets.all(24), child: SelectableText(
+        'Kiểm tra SUPABASE_URL và khóa publishable của VNUF-security-test trong dart_defines.json, rồi chạy lại với --dart-define-from-file=dart_defines.json.',
+      )),
+    )))));
+    return;
   }
-
-  // KHỞI TẠO HIVE (CƠ SỞ DỮ LIỆU CỤC BỘ TỐC ĐỘ CAO)
-  await Hive.initFlutter();
+  SharedPreferences.setPrefix('flutter.$duAnTest.');
+  await Hive.initFlutter('vnuf_$duAnTest');
   await DataBaseGiaLap.moCacHop();
   await SyncService.moHopHangDoi();
 
   // KHỞI TẠO SUPABASE
-  try {
-    await Supabase.initialize(
+  await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabaseAnonKey,
     );
-  } catch (e) {
-    debugPrint('Cảnh báo: Chưa cấu hình Supabase hợp lệ - $e');
-  }
+  await DichVuThongBaoFcm.khoiTao();
 
   // NẠP DỮ LIỆU TỪ BỘ NHỚ KHI VỪA MỞ APP
   await DataBaseGiaLap.dongBoTuBoNho();
@@ -62,24 +56,20 @@ Future<void> main() async {
     TrangThaiUngDung.accentColorNotifier.value = Color(savedAccent);
   }
 
-  // ĐỒNG BỘ 2 CHIỀU VỚI MÁY CHỦ
-  // Bọc thêm 1 lớp timeout tổng (15 giây) làm lưới an toàn cuối cùng - dù
-  // bên trong SyncService đã tự kiểm tra mạng thật (coMangThucSu) và có
-  // timeout riêng cho từng truy vấn, vẫn giữ lớp này để CHẮC CHẮN main()
-  // luôn tới được runApp() trong thời gian hợp lý, không bao giờ treo trắng
-  // vô thời hạn dù phát sinh tình huống mạng bất thường nào khác.
-  try {
-    await SyncService.dongBoLenMay().timeout(const Duration(seconds: 15));
-    await SyncService.keoDuLieuVeMay().timeout(const Duration(seconds: 15));
-  } catch (e) {
-    debugPrint(
-        'Cảnh báo: Đồng bộ lúc khởi động bị bỏ qua (mạng chậm/lỗi) - $e');
-  }
-
   // LẮNG NGHE MẠNG
   SyncService.khoiDongLangNgheMang();
 
   runApp(const VNUFApp());
+  if (Supabase.instance.client.auth.currentSession != null) {
+    unawaited(() async {
+      try {
+        await SyncService.dongBoLenMay();
+        await SyncService.keoDuLieuVeMay();
+      } catch (e) {
+        debugPrint('Đồng bộ nền lúc khởi động chưa hoàn tất: $e');
+      }
+    }());
+  }
 }
 
 class VNUFApp extends StatelessWidget {

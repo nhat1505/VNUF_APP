@@ -120,6 +120,7 @@ class SyncService {
   static Future<void> dongBoLenMay() async {
     await _chayTuanTu(() async {
       try {
+        if (Supabase.instance.client.auth.currentSession == null) return;
         final coMang = await coMangThucSu();
         if (!coMang) return;
 
@@ -128,12 +129,39 @@ class SyncService {
 
         List<dynamic> dsThanhCong = [];
         final client = Supabase.instance.client;
+        final userId = client.auth.currentUser?.id;
+        if (userId == null) return;
+        final profile = await client
+            .from('app_profiles')
+            .select('role')
+            .eq('id', userId)
+            .maybeSingle()
+            .timeout(const Duration(seconds: 8));
+        final laNhanVien =
+            profile?['role'] == 'teacher' || profile?['role'] == 'owner';
 
         for (final key in box.keys.toList()) {
           final item = Map<String, dynamic>.from(box.get(key) as Map);
           try {
             final action = item['action'];
             final data = item['data'];
+            if (action == 'INSERT_BAI_TAP' &&
+                data is Map &&
+                data['id']?.toString().startsWith('bt_mau_') == true) {
+              dsThanhCong.add(key);
+              continue;
+            }
+            if (!laNhanVien &&
+                const {
+                  'INSERT_BAI_TAP', 'DELETE_BAI_TAP',
+                  'INSERT_BIEU_MAU', 'DELETE_BIEU_MAU',
+                  'INSERT_CAM_NANG', 'DELETE_CAM_NANG',
+                  'INSERT_TIEN_DO', 'DELETE_TIEN_DO',
+                  'UPDATE_HTTK', 'UPDATE_TRANG_THAI',
+                }.contains(action)) {
+              // Giữ trong hàng đợi tới khi tài khoản giảng viên đăng nhập.
+              continue;
+            }
             // Mỗi item chỉ chờ tối đa 8 giây - phòng trường hợp mạng vừa
             // "chết" ngay sau khi qua được bước kiểm tra coMangThucSu() ở
             // trên (mạng chập chờn), để không kẹt cả hàng đợi vì 1 item.
@@ -224,6 +252,7 @@ class SyncService {
     List<Map<String, dynamic>> dsTuMay,
     List<Map<String, dynamic>> dsCucBoHienTai, {
     bool moiNhatLenDau = true,
+    bool giuBaiTapMau = false,
   }) async {
     final box = Hive.box(_tenHopHangDoi);
     final List<Map<String, dynamic>> queue =
@@ -233,6 +262,14 @@ class SyncService {
     for (final item in dsTuMay) {
       final id = item['id']?.toString();
       if (id != null) gopTheoId[id] = item;
+    }
+    if (giuBaiTapMau) {
+      for (final item in dsCucBoHienTai) {
+        final id = item['id']?.toString();
+        if (id?.startsWith('bt_mau_') == true) {
+          gopTheoId.putIfAbsent(id!, () => item);
+        }
+      }
     }
 
     for (final suKien in queue) {
@@ -268,6 +305,7 @@ class SyncService {
 
   static Future<void> keoDuLieuVeMay() async {
     try {
+      if (Supabase.instance.client.auth.currentSession == null) return;
       final coMang = await coMangThucSu();
       if (!coMang) return;
 
@@ -297,7 +335,8 @@ class SyncService {
       DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBaiTap),
           DataBaseGiaLap.nganHangBaiTap,
-          moiNhatLenDau: false);
+          moiNhatLenDau: false,
+          giuBaiTapMau: true);
 
       final resBieuMau = await client
           .from('bieu_mau_chung_tu')

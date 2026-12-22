@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/app_state.dart';
@@ -15,6 +17,14 @@ import 'bong_bong_chat.dart';
 const int _soTinNhanGuiAiToiDa = 20;
 // Số ảnh tối đa được đính kèm cùng lúc trong 1 tin nhắn của khung chat AI.
 const int _soAnhDinhKemToiDa = 5;
+
+class _LoiGemini implements Exception {
+  final String thongBao;
+  const _LoiGemini(this.thongBao);
+
+  @override
+  String toString() => thongBao;
+}
 
 // Lấy danh sách đường dẫn ảnh local của 1 tin nhắn, tương thích ngược với
 // dữ liệu lịch sử chat CŨ (trước khi hỗ trợ nhiều ảnh) vốn chỉ lưu 1 đường
@@ -49,10 +59,43 @@ String _loiChaoMoDau(String tenNguoiDung) {
       'phân tích nghiệp vụ hay giải đáp về thực tập?';
 }
 
+Future<void> xoaChatTrenMay(String taiKhoan) async {
+  final prefs = await SharedPreferences.getInstance();
+  final key = 'chat_history_ai_$taiKhoan';
+  final history = prefs.getString(key);
+  if (history == null) return;
+  final records = jsonDecode(history) as List;
+  final directory = await getApplicationDocumentsDirectory();
+  for (final record in records.whereType<Map<String, dynamic>>()) {
+    for (final path in _danhSachAnhTuTinNhan(record)) {
+      final file = File(path);
+      if (file.parent.absolute.path != directory.absolute.path ||
+          !RegExp(r'^chat_img_\d+(_\d+)?\.jpg$').hasMatch(file.uri.pathSegments.last)) continue;
+      if (await FileSystemEntity.type(path, followLinks: false) == FileSystemEntityType.file) {
+        await file.delete();
+      }
+    }
+  }
+  await prefs.remove(key);
+}
+
 Future<void> moKhungChat(BuildContext context,
     {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh}) async {
   final prefs = await SharedPreferences.getInstance();
   final String maSVHienTai = prefs.getString('ma_sv_dang_nhap') ?? 'khach';
+  if (!context.mounted) return;
+  if (prefs.getBool('cho_phep_ai_$maSVHienTai') != true) {
+    final allow = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Dùng trợ lý AI?'),
+      content: const Text('Nội dung trò chuyện và ảnh đính kèm sẽ được gửi tới Gemini. Bạn có thể đổi lựa chọn trong Cài đặt.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Để sau')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Cho phép')),
+      ],
+    ));
+    if (allow != true) return;
+    await prefs.setBool('cho_phep_ai_$maSVHienTai',true);
+  }
   final String keyLuuTru = 'chat_history_ai_$maSVHienTai';
   final String tenNguoiDung = prefs.getString('ten_sv_dang_nhap') ?? '';
 
@@ -481,9 +524,13 @@ class _KhungChatModalState extends State<_KhungChatModal>
       final request = await client.postUrl(uri).timeout(timeoutKetNoi);
       request.headers.set(
           HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
-      request.headers
-          .set(HttpHeaders.authorizationHeader, 'Bearer $supabaseAnonKey');
+      request.followRedirects = false;
       request.headers.set('apikey', supabaseAnonKey);
+      final token = Supabase.instance.client.auth.currentSession?.accessToken;
+      if (token == null) {
+        throw const _LoiGemini('Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.');
+      }
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.add(utf8.encode(json.encode({
         'systemInstruction': systemPrompt,
         'contents': contents,
@@ -491,7 +538,18 @@ class _KhungChatModalState extends State<_KhungChatModal>
 
       final response = await request.close().timeout(timeoutChoPhanHoiDau);
       if (response.statusCode != 200) {
-        throw Exception('Edge Function lỗi (mã ${response.statusCode})');
+        final maLoi = response.statusCode;
+        await response.drain<void>();
+        final thongBao = switch (maLoi) {
+          400 => 'Nội dung gửi AI chưa hợp lệ. Hãy thử lại với câu hỏi ngắn hơn.',
+          401 => 'Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.',
+          403 => 'Tài khoản chưa được phép dùng trợ lý AI.',
+          413 => 'Nội dung gửi AI quá dài. Hãy rút ngắn câu hỏi hoặc bớt ảnh.',
+          429 => 'Đã hết lượt hỏi AI lúc này. Hãy thử lại sau.',
+          502 || 503 => 'Dịch vụ AI đang bận. Hãy thử lại sau ít phút.',
+          _ => 'Không gửi được câu hỏi tới AI (mã $maLoi).',
+        };
+        throw _LoiGemini(thongBao);
       }
 
       final luongCoTimeout = response.transform(utf8.decoder).timeout(
@@ -607,6 +665,8 @@ class _KhungChatModalState extends State<_KhungChatModal>
     final thoiGianBatDau = DateTime.now();
 
     bool guiThanhCong = false;
+    String thongBaoLoi =
+        'Không kết nối được với trợ lý AI. Hãy kiểm tra mạng rồi thử lại.';
 
     try {
       final List<Map<String, dynamic>> tinNhanTrongCuaSo =
@@ -722,6 +782,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       // In lỗi thật ra console để debug (trước đây lỗi bị "nuốt" hoàn toàn,
       // khó biết nguyên nhân thật là mạng, 429, hay lỗi Edge Function).
       debugPrint('Lỗi khi gọi AI: $e');
+      if (e is _LoiGemini) thongBaoLoi = e.thongBao;
       guiThanhCong = false;
     }
 
@@ -734,12 +795,12 @@ class _KhungChatModalState extends State<_KhungChatModal>
       setState(() {
         if (boRong) {
           _danhSachTinNhan.last['noiDung'] =
-              'Hệ thống AI hiện đang quá tải hoặc mất kết nối. Vui lòng thử lại sau vài phút nhé!';
+              guiThanhCong ? 'Trợ lý AI chưa trả lời. Hãy thử lại.' : thongBaoLoi;
         } else {
           _dangTraLoi = false;
           _danhSachTinNhan.add({
             'noiDung':
-                'Hệ thống AI hiện đang quá tải hoặc mất kết nối. Vui lòng thử lại sau vài phút nhé!',
+                thongBaoLoi,
             'laCuaMinh': false,
             'thoiGian': DateTime.now().toIso8601String()
           });

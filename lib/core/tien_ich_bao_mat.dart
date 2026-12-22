@@ -66,7 +66,7 @@ Future<bool> coMangThucSu() async {
     } catch (_) {
       host = '';
     }
-    if (host.isEmpty) host = 'supabase.com';
+    if (host.isEmpty) return false;
 
     final ds =
         await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
@@ -80,7 +80,7 @@ Future<bool> coMangThucSu() async {
 }
 
 Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
-    Map<String, dynamic> body) async {
+    Map<String, dynamic> body, {void Function(int)? onHttpError}) async {
   final client = HttpClient();
   client.connectionTimeout = const Duration(seconds: 8);
   try {
@@ -89,18 +89,29 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
         await client.postUrl(uri).timeout(const Duration(seconds: 8));
     request.headers
         .set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
-    request.headers
-        .set(HttpHeaders.authorizationHeader, 'Bearer $supabaseAnonKey');
+    request.followRedirects = false;
     request.headers.set('apikey', supabaseAnonKey);
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    if (token != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    }
     request.add(utf8.encode(json.encode(body)));
 
     final response = await request.close().timeout(const Duration(seconds: 10));
     final noiDung = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
+      onHttpError?.call(response.statusCode);
+      debugPrint('Hàm tài khoản trả HTTP ${response.statusCode}');
       return null;
     }
-    return json.decode(noiDung) as Map<String, dynamic>;
+    final result = json.decode(noiDung) as Map<String, dynamic>;
+    final refreshToken = result.remove('refresh_token');
+    if (refreshToken is String && refreshToken.isNotEmpty) {
+      await Supabase.instance.client.auth.setSession(refreshToken);
+    }
+    return result;
   } catch (e) {
+    debugPrint('Không hoàn tất lời gọi hàm tài khoản: ${e.runtimeType}');
     return null;
   } finally {
     client.close();
@@ -199,7 +210,7 @@ Future<String?> taiAnhLenSupabaseStorage(
 // Xoá một tệp trên Supabase Storage dựa theo URL công khai của nó.
 // Bỏ qua an toàn nếu chuỗi truyền vào không phải URL trên bucket này.
 Future<void> xoaAnhTrenSupabaseStorage(String? urlAnh) async {
-  if (urlAnh == null || !urlAnh.contains('/$_bucketAnhDinhKem/')) return;
+  if (urlAnh == null || !urlAnh.startsWith('$supabaseUrl/storage/v1/object/public/$_bucketAnhDinhKem/')) return;
   try {
     final tenTep = urlAnh.split('/$_bucketAnhDinhKem/').last;
     await Supabase.instance.client.storage

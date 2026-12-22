@@ -1,193 +1,93 @@
-// supabase/functions/xac-thuc-tai-khoan/index.ts
-//
-// Edge Function xử lý MỌI thao tác liên quan tới mật khẩu tài khoản
-// (bảng "tai_khoan_dang_nhap"). Chạy trên server với SERVICE ROLE KEY,
-// không bao giờ gửi mat_khau_hash / salt về phía client.
-//
-// Vì sao cần function này: trước đây Flutter app dùng ANON KEY để SELECT
-// thẳng cột mat_khau_hash + salt từ bảng "tai_khoan_dang_nhap" rồi so sánh
-// ngay trên máy. Anon key KHÔNG PHẢI bí mật (ai decompile app hoặc bắt gói
-// tin cũng lấy được), nên nếu RLS cho phép SELECT/UPDATE bảng đó, bất kỳ ai
-// cũng tải được hash mật khẩu của TẤT CẢ tài khoản để bẻ khoá offline, hoặc
-// tự ý ghi đè mật khẩu người khác. Function này thay client làm toàn bộ
-// việc đọc/ghi bảng đó, chỉ trả về kết quả đúng/sai — không bao giờ trả
-// hash hay salt ra ngoài.
-//
-// Triển khai: `supabase functions deploy xac-thuc-tai-khoan`
-// (SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY được Supabase tự động cấp cho
-// mọi Edge Function, không cần khai báo secret thủ công.)
-//
-// Sau khi deploy xong, vào Supabase Dashboard > Authentication > Policies,
-// khoá RLS của bảng "tai_khoan_dang_nhap" lại KHÔNG cho anon SELECT/INSERT/
-// UPDATE/DELETE gì cả (deny-all cho anon) — vì giờ chỉ có Edge Function
-// (dùng service role, tự động bỏ qua RLS) mới cần đụng vào bảng này.
-
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import roster from './msv.json' with { type: 'json' };
 
-const SO_LAN_SAI_TOI_DA = 5;
+const endpoint = 'https://mfibuagolgouellgeozb.supabase.co';
+const headers = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+};
+const reply = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { headers, status });
+const denied = () => reply({ket_qua: 'sai'});
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
 
-function corsHeaders() {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers':
-      'authorization, x-client-info, apikey, content-type',
-    'Content-Type': 'application/json; charset=utf-8',
-  };
-}
-
-function traVe(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: corsHeaders(),
-  });
-}
-
-// Cùng thuật toán với hashMatKhau() phía Dart: sha256(salt + matKhauGoc).
-async function hashMatKhau(matKhauGoc: string, salt: string): Promise<string> {
-  const bytes = new TextEncoder().encode(salt + matKhauGoc);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function taoSalt(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes));
-}
-
-function anSdt(sdt: string): string {
-  if (!sdt) return '';
-  const cuoi = sdt.length >= 3 ? sdt.slice(-3) : sdt;
-  return '*******' + cuoi;
-}
-
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders() });
-  }
-
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return reply({});
+  if (req.method !== 'POST') return reply({}, 405);
+  if (Deno.env.get('SUPABASE_URL') !== endpoint) return reply({}, 503);
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const body = await req.json().catch(() => null);
+    const id = body?.tai_khoan;
+    if (typeof id !== 'string' || !id || id.length > 128) return reply({}, 400);
+    const service = createClient(endpoint, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, options);
+    const auth = createClient(endpoint, Deno.env.get('SUPABASE_ANON_KEY')!, options).auth;
+    const { data: profile, error } = await service.from('app_profiles')
+      .select('id,email,status,role').eq('account_id',id).maybeSingle();
+    if (error) return reply({}, 503);
+    if (profile && profile.status !== 'active') return denied();
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))),
+      b => b.toString(16).padStart(2,'0')).join('');
+    const email = 'sv-' + hash.slice(0,48) + '@vnuf-test.example.com';
+    if (!profile && !roster.includes(hash)) return denied();
 
-    const body = await req.json();
-    const action = body?.action as string;
-    const taiKhoan = (body?.tai_khoan ?? '').toString().trim();
-
-    if (!taiKhoan) {
-      return traVe({ loi: 'Thiếu tai_khoan' }, 400);
+    if (body.action === 'lay_sdt_an') {
+      return reply({ton_tai:false});
     }
 
-    // ---------------------------------------------------------
-    // 1. ĐĂNG NHẬP: kiểm tra mật khẩu, khoá tài khoản sau 5 lần sai
-    //    (toàn bộ xử lý ở SERVER, không phụ thuộc client báo cáo trung thực)
-    // ---------------------------------------------------------
-    if (action === 'dang_nhap') {
-      const matKhau = (body?.mat_khau ?? '').toString();
-
-      const { data: ban, error } = await supabase
-        .from('tai_khoan_dang_nhap')
-        .select('mat_khau_hash, salt, sdt, so_lan_sai')
-        .eq('tai_khoan', taiKhoan)
-        .maybeSingle();
-
-      if (error) return traVe({ loi: error.message }, 500);
-
-      if (!ban) {
-        // Chưa từng thiết lập mật khẩu trên server -> client tự xử lý luồng
-        // "thiết lập lần đầu" (không phải lỗi).
-        return traVe({ ket_qua: 'chua_co' });
+    if (body.action === 'dang_nhap') {
+      if (typeof body.mat_khau !== 'string' || !body.mat_khau) return denied();
+      if (!profile) {
+        if (body.mat_khau !== id) return denied();
+        return reply({ket_qua:'chua_co'});
       }
-
-      const soLanSaiHienTai = ban.so_lan_sai ?? 0;
-      if (soLanSaiHienTai >= SO_LAN_SAI_TOI_DA) {
-        return traVe({ ket_qua: 'khoa', so_lan_sai: soLanSaiHienTai });
-      }
-
-      const hashNhap = await hashMatKhau(matKhau, ban.salt ?? '');
-      const dung = hashNhap === ban.mat_khau_hash;
-
-      if (dung) {
-        if (soLanSaiHienTai !== 0) {
-          await supabase
-            .from('tai_khoan_dang_nhap')
-            .update({ so_lan_sai: 0 })
-            .eq('tai_khoan', taiKhoan);
-        }
-        return traVe({
-          ket_qua: 'dung',
-          sdt_an: ban.sdt ? anSdt(ban.sdt) : null,
-        });
-      } else {
-        const soLanSaiMoi = soLanSaiHienTai + 1;
-        await supabase
-          .from('tai_khoan_dang_nhap')
-          .update({ so_lan_sai: soLanSaiMoi })
-          .eq('tai_khoan', taiKhoan);
-        return traVe({
-          ket_qua: soLanSaiMoi >= SO_LAN_SAI_TOI_DA ? 'khoa' : 'sai',
-          so_lan_sai: soLanSaiMoi,
-        });
-      }
+      const {data,error: loginError} = await auth.signInWithPassword({email:profile.email,password:body.mat_khau});
+      if (loginError || !data.session || data.user.id !== profile.id) return denied();
+      return reply({ket_qua:'dung',refresh_token:data.session.refresh_token});
     }
-
-    // ---------------------------------------------------------
-    // 2. LẤY SỐ ĐIỆN THOẠI ĐÃ CHE (bước 1 của "Quên mật khẩu")
-    // ---------------------------------------------------------
-    if (action === 'lay_sdt_an') {
-      const { data: ban, error } = await supabase
-        .from('tai_khoan_dang_nhap')
-        .select('sdt')
-        .eq('tai_khoan', taiKhoan)
-        .maybeSingle();
-
-      if (error) return traVe({ loi: error.message }, 500);
-      if (!ban || !ban.sdt) {
-        return traVe({ ton_tai: false });
-      }
-      return traVe({ ton_tai: true, sdt_an: anSdt(ban.sdt) });
+    if (body.action !== 'dat_mat_khau') return denied();
+    const password = body.mat_khau_moi;
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128 || password === id) return reply({},400);
+    if (profile) {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      if (!token) return denied();
+      const {data,error} = await auth.getUser(token);
+      if (error || data.user?.id !== profile.id) return denied();
+      const updated = await service.auth.admin.updateUserById(profile.id,{password});
+      if (updated.error) return reply({},400);
+      return reply({thanh_cong:true});
     }
-
-    // ---------------------------------------------------------
-    // 3. ĐẶT MẬT KHẨU (dùng chung cho: thiết lập lần đầu, đổi mật khẩu khi
-    //    đã đăng nhập, và đặt lại mật khẩu sau khi xác thực OTP thành công).
-    //    Mật khẩu MỚI được hash NGAY TẠI SERVER bằng salt mới sinh ra ở đây
-    //    — client chỉ gửi mật khẩu dạng chữ thường qua HTTPS, không tự tính
-    //    hash rồi gửi hash lên (tránh client "áp đặt" hash tuỳ ý).
-    // ---------------------------------------------------------
-    if (action === 'dat_mat_khau') {
-      const matKhauMoi = (body?.mat_khau_moi ?? '').toString();
-      const sdt = body?.sdt ? (body.sdt as string).toString().trim() : null;
-
-      if (matKhauMoi.length < 4) {
-        return traVe({ loi: 'Mật khẩu cần tối thiểu 4 ký tự' }, 400);
-      }
-
-      const saltMoi = taoSalt();
-      const hashMoi = await hashMatKhau(matKhauMoi, saltMoi);
-
-      const banGhi: Record<string, unknown> = {
-        tai_khoan: taiKhoan,
-        mat_khau_hash: hashMoi,
-        salt: saltMoi,
-        so_lan_sai: 0,
-      };
-      if (sdt) banGhi.sdt = sdt;
-
-      const { error } = await supabase
-        .from('tai_khoan_dang_nhap')
-        .upsert(banGhi);
-
-      if (error) return traVe({ loi: error.message }, 500);
-      return traVe({ thanh_cong: true });
+    if (body.mat_khau_ban_dau !== id) return denied();
+    const recoveryEmail = typeof body.email_khoi_phuc === 'string'
+      ? body.email_khoi_phuc.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail) || recoveryEmail.length > 254) {
+      return reply({}, 400);
     }
-
-    return traVe({ loi: `Không hỗ trợ action "${action}"` }, 400);
-  } catch (e) {
-    return traVe({ loi: String(e) }, 500);
+    const created = await service.auth.admin.createUser({email,password,email_confirm:true});
+    const signed = await auth.signInWithPassword({email,password});
+    if (signed.error || !signed.data.session || !signed.data.user ||
+        (!created.error && signed.data.user.id !== created.data.user?.id)) return denied();
+    if (created.error) {
+      // Resume an interrupted first enrollment only for the same Auth user.
+      const existing = await service.from('app_profiles')
+        .select('account_id,status,role').eq('id', signed.data.user.id).maybeSingle();
+      if (existing.error || existing.data?.account_id ||
+          (existing.data && existing.data.status !== 'pending')) return denied();
+    }
+    const saved = await service.from('app_profiles').upsert({
+      id: signed.data.user.id,
+      email,
+      account_id: id,
+      status: 'active',
+      role: 'student',
+      phone: typeof body.sdt === 'string' ? body.sdt.slice(0,24) : null,
+      recovery_email: recoveryEmail,
+    }, {onConflict:'id'}).select('id').maybeSingle();
+    if (saved.error || !saved.data) return reply({},409);
+    return reply({thanh_cong:true,refresh_token:signed.data.session.refresh_token});
+  } catch {
+    return reply({},503);
   }
 });

@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/thanh_dieu_huong.dart' show hienThiCaiDat;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_state.dart';
 import '../../widgets/hieu_ung_trang_chu.dart';
 import '../../core/ket_sat_bao_mat.dart';
 import '../../core/tien_ich_bao_mat.dart';
+import '../../core/sync_service.dart';
 import '../dashboard_giang_vien.dart';
 import '../dashboard_sinh_vien.dart';
 import 'package:flutter/services.dart';
@@ -616,6 +621,18 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   final _matKhauController = TextEditingController();
   bool _luuMatKhau = false;
 
+  void _dongBoSauDangNhap() {
+    if (Supabase.instance.client.auth.currentSession == null) return;
+    unawaited(() async {
+      try {
+        await SyncService.dongBoLenMay();
+        await SyncService.keoDuLieuVeMay();
+      } catch (e) {
+        debugPrint('Đồng bộ sau đăng nhập chưa hoàn tất: $e');
+      }
+    }());
+  }
+
   @override
   void initState() {
     super.initState();
@@ -662,6 +679,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   void _hienThiThietLapLanDau(
       String taiKhoan, String tenNguoiDung, bool laGiangVien) {
     final sdtController = TextEditingController();
+    final emailController = TextEditingController();
     final mkMoiController = TextEditingController();
     final mkXacNhanController = TextEditingController();
 
@@ -690,16 +708,24 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                       border: Border.all(
                           color: Colors.orange.withValues(alpha: 0.5))),
                   child: const Text(
-                      'Vì đây là lần đăng nhập đầu tiên, bạn bắt buộc phải đổi mật khẩu và cấp SĐT.',
+                      'Lần đầu đăng nhập bằng tài khoản/MSV và mật khẩu là MSV. Hãy thêm email khôi phục và đổi mật khẩu. Số điện thoại là tùy chọn.',
                       style:
                           TextStyle(fontSize: 13, color: Colors.orangeAccent)),
                 ),
                 const SizedBox(height: 15),
                 TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(
+                        labelText: 'Email khôi phục (bắt buộc)',
+                        border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                TextField(
                     controller: sdtController,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
-                        labelText: 'Số điện thoại',
+                        labelText: 'Số điện thoại (tùy chọn)',
                         border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 TextField(
@@ -728,17 +754,32 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   backgroundColor: Theme.of(ctx).colorScheme.primary),
               onPressed: () async {
                 final sdt = sdtController.text.trim();
+                final emailKhoiPhuc = emailController.text.trim().toLowerCase();
                 final mkMoi = mkMoiController.text;
 
-                if (!RegExp(r'^[0-9]{10,}$').hasMatch(sdt)) {
+                if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                        .hasMatch(emailKhoiPhuc) ||
+                    emailKhoiPhuc.length > 254) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Email khôi phục không hợp lệ!'),
+                      backgroundColor: Colors.red));
+                  return;
+                }
+                if (sdt.isNotEmpty && !RegExp(r'^[0-9]{10,15}$').hasMatch(sdt)) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                       content: Text('Số điện thoại không hợp lệ!'),
                       backgroundColor: Colors.red));
                   return;
                 }
-                if (mkMoi.length < 4) {
+                if (mkMoi.length < 6) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Mật khẩu cần tối thiểu 4 ký tự!'),
+                      content: Text('Mật khẩu cần tối thiểu 6 ký tự!'),
+                      backgroundColor: Colors.red));
+                  return;
+                }
+                if (mkMoi == taiKhoan || mkMoi.length > 128) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Mật khẩu mới phải khác tài khoản/MSV và không quá 128 ký tự.'),
                       backgroundColor: Colors.red));
                   return;
                 }
@@ -749,19 +790,30 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   return;
                 }
 
+                int? maLoiHttp;
                 final ketQua = await goiEdgeFunctionTaiKhoan({
                   'action': 'dat_mat_khau',
                   'tai_khoan': taiKhoan,
                   'mat_khau_moi': mkMoi,
                   'sdt': sdt,
-                });
+                  'email_khoi_phuc': emailKhoiPhuc,
+                  'mat_khau_ban_dau': taiKhoan,
+                }, onHttpError: (status) => maLoiHttp = status);
                 if (ketQua == null || ketQua['thanh_cong'] != true) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Cần có mạng để thiết lập lần đầu.'),
+                  if (!ctx.mounted) return;
+                  final thongBao = switch (maLoiHttp) {
+                    400 => 'Mật khẩu mới không hợp lệ: dùng 6–128 ký tự và khác tài khoản/MSV.',
+                    409 => 'Máy chủ chưa lưu được tài khoản. Hãy thử lại hoặc đăng nhập bằng mật khẩu mới.',
+                    503 => 'Máy chủ bản test đang bận. Hãy thử lại sau.',
+                    _ => 'Chưa hoàn tất thiết lập. Kiểm tra kết nối hoặc thử đăng nhập bằng mật khẩu mới.',
+                  };
+                  ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                      content: Text(thongBao),
                       backgroundColor: Colors.red));
                   return;
                 }
+
+                _dongBoSauDangNhap();
 
                 final prefs = await SharedPreferences.getInstance();
                 final saltCucBo = taoSalt();
@@ -799,171 +851,51 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       ),
     ).then((_) {
       sdtController.dispose();
+      emailController.dispose();
       mkMoiController.dispose();
       mkXacNhanController.dispose();
     });
   }
 
   void _hienThiQuenMatKhau(BuildContext context) {
-    final taiKhoanKhueyPhucController = TextEditingController();
-    final otpController = TextEditingController();
-    final mkMoiController = TextEditingController();
-    final mkXacNhanController = TextEditingController();
-    bool daGuiOTP = false;
-    String sdtBaoMat = '';
-    String otpThat = '';
-
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(builder: (context, setStateDialog) {
-        return AlertDialog(
-          title: Text(
-              daGuiOTP ? 'Xác thực & Đổi mật khẩu' : 'Khôi phục mật khẩu',
-              style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.primary,
-                  fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!daGuiOTP) ...[
-                  const Text('Nhập Mã SV / Tài khoản để nhận mã OTP.',
-                      style: TextStyle(fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 15),
-                  TextField(
-                      controller: taiKhoanKhueyPhucController,
-                      decoration: const InputDecoration(
-                          labelText: 'Nhập Tài khoản',
-                          border: OutlineInputBorder())),
-                ] else ...[
-                  Text('Mã xác thực gửi tới số: $sdtBaoMat',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 15),
-                  TextField(
-                      controller: otpController,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      decoration: const InputDecoration(
-                          labelText: 'Nhập mã OTP',
-                          border: OutlineInputBorder())),
-                  const SizedBox(height: 10),
-                  TextField(
-                      controller: mkMoiController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                          labelText: 'Mật khẩu mới',
-                          border: OutlineInputBorder())),
-                  const SizedBox(height: 10),
-                  TextField(
-                      controller: mkXacNhanController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                          labelText: 'Xác nhận mật khẩu mới',
-                          border: OutlineInputBorder())),
-                ]
-              ],
-            ),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khôi phục mật khẩu'),
+        content: const Text(
+          'Nếu đã thiết lập email khôi phục, hãy liên hệ quản trị viên tại $emailHoTroTest và cung cấp tài khoản/MSV cùng email đó để xác minh. Quản trị viên sẽ hướng dẫn đặt lại mật khẩu. Ứng dụng không tự gửi mã OTP.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Đóng'),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Hủy', style: TextStyle(color: Colors.grey))),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(ctx).colorScheme.primary),
-              onPressed: () async {
-                final tk = taiKhoanKhueyPhucController.text.trim();
-                if (!daGuiOTP) {
-                  if (tk.isEmpty) return;
-                  final ketQua = await goiEdgeFunctionTaiKhoan(
-                      {'action': 'lay_sdt_an', 'tai_khoan': tk});
-                  if (!context.mounted) return;
-                  if (ketQua == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Cần có mạng để khôi phục mật khẩu!'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  if (ketQua['ton_tai'] != true) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Tài khoản chưa thiết lập SĐT!'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  otpThat = (100000 + Random().nextInt(900000)).toString();
-                  setStateDialog(() {
-                    sdtBaoMat = ketQua['sdt_an'] as String? ?? '';
-                    daGuiOTP = true;
-                  });
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text('(Demo) Mã OTP của bạn là: $otpThat'),
-                      backgroundColor: Colors.blueGrey,
-                      duration: const Duration(seconds: 6)));
-                  return;
-                }
-                if (daGuiOTP) {
-                  final otp = otpController.text.trim();
-                  final mkMoi = mkMoiController.text;
-                  final mkXacNhan = mkXacNhanController.text;
-                  if (otp != otpThat) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Mã OTP không chính xác!'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  if (mkMoi.length < 4) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Mật khẩu cần tối thiểu 4 ký tự!'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  if (mkMoi != mkXacNhan) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Mật khẩu xác nhận không khớp!'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  final ketQuaDat = await goiEdgeFunctionTaiKhoan({
-                    'action': 'dat_mat_khau',
-                    'tai_khoan': tk,
-                    'mat_khau_moi': mkMoi,
-                  });
-                  if (!context.mounted) return;
-                  if (ketQuaDat == null || ketQuaDat['thanh_cong'] != true) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Không đặt được mật khẩu mới.'),
-                        backgroundColor: Colors.red));
-                    return;
-                  }
-                  final prefs = await SharedPreferences.getInstance();
-                  await KetSatBaoMat.xoa('is_saved_password');
-                  await prefs.remove('sai_pass_count_$tk');
-                  await KetSatBaoMat.xoa('mat_khau_cua_$tk');
-                  await KetSatBaoMat.xoa('salt_cua_$tk');
-                  if (!ctx.mounted) return;
-                  Navigator.pop(ctx);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Khôi phục thành công! Hãy đăng nhập lại.'),
-                      backgroundColor: Colors.green));
-                }
-              },
-              child: Text(daGuiOTP ? 'Đổi mật khẩu' : 'Gửi mã OTP',
-                  style: const TextStyle(color: Colors.white)),
-            )
-          ],
-        );
-      }),
-    ).then((_) {
-      taiKhoanKhueyPhucController.dispose();
-      otpController.dispose();
-      mkMoiController.dispose();
-      mkXacNhanController.dispose();
-    });
+          FilledButton(
+            onPressed: () async {
+              final uri = Uri(
+                scheme: 'mailto',
+                path: emailHoTroTest,
+                query: 'subject=${Uri.encodeComponent('Khôi phục tài khoản VNUF test')}',
+              );
+              try {
+                if (await launchUrl(uri)) return;
+              } catch (_) {
+                // Sao chép địa chỉ nếu thiết bị chưa có ứng dụng email.
+              }
+              await Clipboard.setData(
+                  const ClipboardData(text: emailHoTroTest));
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Đã sao chép email hỗ trợ.'),
+                ));
+              }
+            },
+            child: const Text('Gửi email'),
+          ),
+        ],
+      ),
+    );
   }
 
   void xuLyDangNhap() async {
@@ -1003,6 +935,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       } else if (ketQuaChuoi == 'dung') {
         matKhauDung = true;
         await prefs.remove('sai_pass_count_$taiKhoan');
+        _dongBoSauDangNhap();
       } else if (ketQuaChuoi == 'chua_co') {
         chuaTungThietLap = true;
         final mkMacDinh = (vaiTroDuocChon == 'Giảng viên') ? 'admin' : taiKhoan;
@@ -1168,6 +1101,13 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _KhungLogoKinhMo(),
+                    Center(
+                      child: FilledButton.tonalIcon(
+                        icon: const Icon(Icons.settings_outlined),
+                        label: const Text('Bản test · Cài đặt'),
+                        onPressed: () => hienThiCaiDat(context),
+                      ),
+                    ),
                     const SizedBox(height: 22),
                     // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
                     ValueListenableBuilder<double>(

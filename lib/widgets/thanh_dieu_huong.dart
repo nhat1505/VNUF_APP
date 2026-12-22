@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../screens/cai_dat_ban_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/ket_sat_bao_mat.dart';
@@ -254,7 +255,7 @@ class _VeTuyetThanhDieuHuong extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VeTuyetThanhDieuHuong old) => old.sang != sang;
 }
-void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
+void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
   showModalBottomSheet(
     context: contextGoc,
     isScrollControlled: true,
@@ -277,6 +278,15 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 20),
               ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Quyền riêng tư và thông tin ứng dụng'),
+                subtitle: const Text('VNUF · Bản test'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (page) => CaiDatBanTest(taiKhoan: taiKhoan,
+                    suaHoSo: taiKhoan == null ? null : () => _hienThiHoSoThongTin(page,taiKhoan)),
+                )),
+              ),
+              if(taiKhoan != null) ListTile(
                 leading: Icon(Icons.badge_outlined,
                     color: Theme.of(context).colorScheme.primary),
                 title: const Text('Hồ sơ thông tin'),
@@ -538,7 +548,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
                 },
               ),
               const Divider(),
-              ListTile(
+              if (taiKhoan != null) ListTile(
                 leading: Icon(Icons.lock_reset,
                     color: Theme.of(context).colorScheme.primary),
                 title: const Text('Đổi mật khẩu'),
@@ -553,7 +563,7 @@ void hienThiCaiDat(BuildContext contextGoc, String taiKhoan) {
               ),
               const Divider(),
               // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
-              ListTile(
+              if (taiKhoan != null) ListTile(
                 leading: const Icon(Icons.logout, color: Colors.redAccent),
                 title: const Text('Đăng xuất',
                     style: TextStyle(
@@ -869,9 +879,9 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
                   backgroundColor: Colors.red));
               return;
             }
-            if (mkMoiController.text.length < 4) {
+            if (mkMoiController.text.length < 6) {
               messengerGoc.showSnackBar(const SnackBar(
-                  content: Text('Mật khẩu mới cần tối thiểu 4 ký tự!'),
+                  content: Text('Mật khẩu mới cần tối thiểu 6 ký tự!'),
                   backgroundColor: Colors.red));
               return;
             }
