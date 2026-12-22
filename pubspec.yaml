@@ -1,7 +1,7 @@
 name: vnuf_app_clean
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.9.1+2
+version: 0.9.1+3
 
 environment:
   sdk: '>=3.4.3 <4.0.0'

@@ -4,7 +4,6 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../widgets/thanh_dieu_huong.dart' show hienThiCaiDat;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_state.dart';
@@ -14,6 +13,8 @@ import '../../core/tien_ich_bao_mat.dart';
 import '../../core/sync_service.dart';
 import '../dashboard_giang_vien.dart';
 import '../dashboard_sinh_vien.dart';
+import '../quan_tri_ban_test.dart';
+import 'khoi_phuc_mat_khau.dart';
 import 'package:flutter/services.dart';
 
 // ==========================================
@@ -429,7 +430,7 @@ class _ChonVaiTroKinhMoState extends State<_ChonVaiTroKinhMo> {
   OverlayEntry? _lopPhu;
   bool _dangMo = false;
 
-  static const List<String> _cacTuyChon = ['Sinh viên', 'Giảng viên'];
+  static const List<String> _cacTuyChon = ['Sinh viên', 'Giảng viên', 'Quản trị'];
 
   @override
   void dispose() {
@@ -522,7 +523,9 @@ class _ChonVaiTroKinhMoState extends State<_ChonVaiTroKinhMo> {
                                   Icon(
                                     tuyChon == 'Sinh viên'
                                         ? Icons.school_outlined
-                                        : Icons.badge_outlined,
+                                        : tuyChon == 'Quản trị'
+                                            ? Icons.admin_panel_settings_outlined
+                                            : Icons.badge_outlined,
                                     size: 18,
                                     color: widget.mauChu,
                                   ),
@@ -583,7 +586,9 @@ class _ChonVaiTroKinhMoState extends State<_ChonVaiTroKinhMo> {
                 Icon(
                   widget.giaTri == 'Sinh viên'
                       ? Icons.school_outlined
-                      : Icons.badge_outlined,
+                      : widget.giaTri == 'Quản trị'
+                          ? Icons.admin_panel_settings_outlined
+                          : Icons.badge_outlined,
                   size: 18,
                   color: widget.mauChu,
                 ),
@@ -858,44 +863,11 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   }
 
   void _hienThiQuenMatKhau(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Khôi phục mật khẩu'),
-        content: const Text(
-          'Nếu đã thiết lập email khôi phục, hãy liên hệ quản trị viên tại $emailHoTroTest và cung cấp tài khoản/MSV cùng email đó để xác minh. Quản trị viên sẽ hướng dẫn đặt lại mật khẩu. Ứng dụng không tự gửi mã OTP.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final uri = Uri(
-                scheme: 'mailto',
-                path: emailHoTroTest,
-                query: 'subject=${Uri.encodeComponent('Khôi phục tài khoản VNUF test')}',
-              );
-              try {
-                if (await launchUrl(uri)) return;
-              } catch (_) {
-                // Sao chép địa chỉ nếu thiết bị chưa có ứng dụng email.
-              }
-              await Clipboard.setData(
-                  const ClipboardData(text: emailHoTroTest));
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Đã sao chép email hỗ trợ.'),
-                ));
-              }
-            },
-            child: const Text('Gửi email'),
-          ),
-        ],
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => KhoiPhucMatKhau(
+        maSinhVien: _taiKhoanController.text.trim(),
       ),
-    );
+    ));
   }
 
   void xuLyDangNhap() async {
@@ -911,6 +883,35 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
 
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+
+    if (vaiTroDuocChon == 'Quản trị') {
+      try {
+        final client = Supabase.instance.client;
+        final login = await client.auth.signInWithPassword(
+          email: taiKhoan.toLowerCase(), password: matKhau,
+        );
+        if (login.user == null) throw StateError('Không có tài khoản');
+        final verified = await goiEdgeFunctionTaiKhoan({
+          'action': 'danh_sach_khoi_phuc',
+        });
+        if (verified?['yeu_cau'] is! List) {
+          await client.auth.signOut();
+          throw StateError('Không có quyền quản trị');
+        }
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const QuanTriBanTest()),
+          (_) => false,
+        );
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Không đăng nhập được tài khoản quản trị.'),
+          backgroundColor: Colors.red,
+        ));
+      }
+      return;
+    }
 
     if (vaiTroDuocChon == 'Giảng viên' && taiKhoan != 'vnuf2026admin') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1157,7 +1158,9 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                           const SizedBox(height: 16),
                           _o_TextFieldKinhMo(
                             controller: _taiKhoanController,
-                            nhan: 'Tài khoản',
+                            nhan: vaiTroDuocChon == 'Quản trị'
+                                ? 'Email quản trị'
+                                : 'Tài khoản / MSV',
                             icon: Icons.person_outline_rounded,
                             mauChu: mauChu,
                           ),
@@ -1173,7 +1176,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
+                              if (vaiTroDuocChon != 'Quản trị') SizedBox(
                                 height: 24,
                                 width: 24,
                                 child: Checkbox(
@@ -1186,8 +1189,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                                       () => _luuMatKhau = value ?? false),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Padding(
+                              if (vaiTroDuocChon != 'Quản trị') const SizedBox(width: 8),
+                              if (vaiTroDuocChon != 'Quản trị') Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: GestureDetector(
                                     onTap: () => setState(
@@ -1197,7 +1200,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                                             fontSize: 13, color: mauChu))),
                               ),
                               const Spacer(),
-                              Padding(
+                              if (vaiTroDuocChon != 'Quản trị') Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: TextButton(
                                   style: TextButton.styleFrom(

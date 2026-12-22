@@ -1,7 +1,7 @@
 const duAnTest = 'mfibuagolgouellgeozb';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-const phienBanTest = '0.9.1+2';
+const phienBanTest = '0.9.1+3';
 const emailHoTroTest = 'longnhat6042@gmail.com';
 
 bool cauHinhTestHopLe(String url, String key) =>
