@@ -21,11 +21,27 @@ class VungCuonCoLamMoi extends StatefulWidget {
 
 class _VungCuonCoLamMoiState extends State<VungCuonCoLamMoi> {
   final ValueNotifier<double> _doKeo = ValueNotifier<double>(0);
+  double? _doKeoChoCapNhat;
+  bool _daHenCapNhat = false;
 
   bool _theoDoiCuon(ScrollNotification notification) {
     if (notification.depth == 0) {
       final doKeo = (-notification.metrics.pixels).clamp(0.0, double.infinity);
-      if (_doKeo.value != doKeo) _doKeo.value = doKeo;
+      if (_doKeo.value != doKeo) {
+        _doKeoChoCapNhat = doKeo;
+        if (!_daHenCapNhat) {
+          _daHenCapNhat = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _daHenCapNhat = false;
+            if (!mounted) return;
+            final giaTri = _doKeoChoCapNhat;
+            _doKeoChoCapNhat = null;
+            if (giaTri != null && _doKeo.value != giaTri) {
+              _doKeo.value = giaTri;
+            }
+          });
+        }
+      }
     }
     return false;
   }
