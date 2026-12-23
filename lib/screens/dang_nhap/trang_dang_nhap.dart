@@ -1149,8 +1149,12 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                         children: [
                           _ChonVaiTroKinhMo(
                             giaTri: vaiTroDuocChon,
-                            onChon: (val) =>
-                                setState(() => vaiTroDuocChon = val),
+                            onChon: (val) {
+                              if (val == vaiTroDuocChon) return;
+                              _taiKhoanController.clear();
+                              _matKhauController.clear();
+                              setState(() => vaiTroDuocChon = val);
+                            },
                             mauChu: mauChu,
                             mainColor: mainColor,
                             isDark: false,
