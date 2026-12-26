@@ -4,7 +4,6 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../widgets/thanh_dieu_huong.dart' show hienThiCaiDat;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_state.dart';
 import '../../widgets/hieu_ung_trang_chu.dart';
@@ -1102,13 +1101,6 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _KhungLogoKinhMo(),
-                    Center(
-                      child: FilledButton.tonalIcon(
-                        icon: const Icon(Icons.settings_outlined),
-                        label: const Text('Bản test · Cài đặt'),
-                        onPressed: () => hienThiCaiDat(context),
-                      ),
-                    ),
                     const SizedBox(height: 22),
                     // ==== KHỐI KÍNH MỜ (GLASSMORPHISM) BỌC FORM ĐĂNG NHẬP ====
                     ValueListenableBuilder<double>(
