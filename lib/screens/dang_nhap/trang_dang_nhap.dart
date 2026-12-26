@@ -808,7 +808,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   final thongBao = switch (maLoiHttp) {
                     400 => 'Mật khẩu mới không hợp lệ: dùng 6–128 ký tự và khác tài khoản/MSV.',
                     409 => 'Máy chủ chưa lưu được tài khoản. Hãy thử lại hoặc đăng nhập bằng mật khẩu mới.',
-                    503 => 'Máy chủ bản test đang bận. Hãy thử lại sau.',
+                    503 => 'Máy chủ đang bận. Hãy thử lại sau.',
                     _ => 'Chưa hoàn tất thiết lập. Kiểm tra kết nối hoặc thử đăng nhập bằng mật khẩu mới.',
                   };
                   ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(

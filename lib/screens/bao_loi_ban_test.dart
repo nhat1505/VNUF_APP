@@ -44,7 +44,7 @@ class _BaoLoiBanTestState extends State<BaoLoiBanTest> {
         final uri = Uri(
             scheme: 'mailto',
             path: emailHoTroTest,
-            query: 'subject=${Uri.encodeComponent('Báo lỗi VNUF test: $title')}'
+            query: 'subject=${Uri.encodeComponent('Báo lỗi VNUF: $title')}'
                 '&body=${Uri.encodeComponent('Tài khoản tự khai: ${widget.taiKhoan ?? 'chưa rõ'}\n\n$description')}');
         if (!await launchUrl(uri)) {
           throw Exception('Không mở được ứng dụng email');
@@ -74,7 +74,7 @@ class _BaoLoiBanTestState extends State<BaoLoiBanTest> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Báo lỗi bản test')),
+        appBar: AppBar(title: Text(laBanTest ? 'Báo lỗi bản test' : 'Báo lỗi')),
         body: SafeArea(
             child: ListView(padding: const EdgeInsets.all(20), children: [
           Text('Mô tả điều gì đã xảy ra',

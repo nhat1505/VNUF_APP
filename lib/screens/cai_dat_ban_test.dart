@@ -193,15 +193,15 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     leading: bieuTuong(Icons.privacy_tip_outlined),
                     title: const Text('Chính sách bảo mật'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => thongTin('Dữ liệu trên bản test',
-                        'Tùy chọn và lịch sử trò chuyện được lưu trên thiết bị. Hồ sơ tài khoản, email khôi phục, số điện thoại nếu bạn nhập, bài tập, nhật ký thực tập, hoạt động mở app và báo lỗi đã xác thực được lưu tại dự án VNUF-security-test. Quản trị viên xem được số liệu và báo lỗi gắn với tài khoản. Khi bạn cho phép dùng trợ lý AI, nội dung trò chuyện và ảnh đính kèm có thể được chuyển tới Gemini; phân tích quản trị chỉ gửi số liệu tổng hợp.')),
+                    onTap: () => thongTin('Dữ liệu ứng dụng',
+                        'Tùy chọn và lịch sử trò chuyện được lưu trên thiết bị. Hồ sơ tài khoản, email khôi phục, số điện thoại nếu bạn nhập, bài tập, nhật ký thực tập, hoạt động mở app và báo lỗi đã xác thực được lưu tại dự án ${laBanTest ? 'VNUF-security-test' : 'VNUF chính thức'}. Quản trị viên xem được số liệu và báo lỗi gắn với tài khoản. Khi bạn cho phép dùng trợ lý AI, nội dung trò chuyện và ảnh đính kèm có thể được chuyển tới Gemini; phân tích quản trị chỉ gửi số liệu tổng hợp.')),
                 ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: bieuTuong(Icons.description_outlined),
                     title: const Text('Điều khoản sử dụng'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => thongTin('Điều khoản bản thử nghiệm',
+                    onTap: () => thongTin('Điều khoản sử dụng',
                         'Dùng dữ liệu mẫu để thử các chức năng học tập. Chỉ tải lên nội dung bạn có quyền chia sẻ. Kiểm tra lại câu trả lời của AI trước khi sử dụng trong bài làm.')),
                 ListTile(
                     contentPadding:
@@ -271,15 +271,15 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                         id == null ? null : const Icon(Icons.chevron_right),
                     onTap: id == null
                         ? null
-                        : () => guiEmail('Yêu cầu xóa tài khoản VNUF test',
-                            'Tôi muốn xóa tài khoản $id và dữ liệu liên quan trên VNUF bản test. Vui lòng hướng dẫn tôi xác nhận yêu cầu.')),
+                        : () => guiEmail('Yêu cầu xóa tài khoản VNUF',
+                            'Tôi muốn xóa tài khoản $id và dữ liệu liên quan trên VNUF ${laBanTest ? 'bản test' : 'chính thức'}. Vui lòng hướng dẫn tôi xác nhận yêu cầu.')),
               ]),
               nhom('Thông tin ứng dụng', [
                 ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: bieuTuong(Icons.school_outlined),
-                    title: const Text('VNUF · Bản thử nghiệm'),
+                    title: Text(laBanTest ? 'VNUF · Bản thử nghiệm' : 'VNUF'),
                     subtitle: const Text(
                         'Ứng dụng hỗ trợ học tập và thực tập\nPhiên bản $phienBanTest')),
                 ListTile(
@@ -317,8 +317,8 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     title: const Text('Liên hệ nhà phát triển'),
                     subtitle: const Text(emailHoTroTest),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => guiEmail('Hỗ trợ VNUF test',
-                        'Tôi đang dùng VNUF bản test $phienBanTest và cần hỗ trợ về …')),
+                    onTap: () => guiEmail('Hỗ trợ VNUF',
+                        'Tôi đang dùng VNUF ${laBanTest ? 'bản test' : 'chính thức'} $phienBanTest và cần hỗ trợ về …')),
               ]),
             ])));
   }

@@ -6,11 +6,12 @@ class KetSatBaoMat {
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
 
+  static String _key(String key) => '${laBanTest ? duAnTest : duAnChinh}_$key';
+
   static Future<void> luu(String key, String value) =>
-      _kho.write(key: '${duAnTest}_$key', value: value);
+      _kho.write(key: _key(key), value: value);
 
-  static Future<String?> doc(String key) => _kho.read(key: '${duAnTest}_$key');
+  static Future<String?> doc(String key) => _kho.read(key: _key(key));
 
-  static Future<void> xoa(String key) => _kho.delete(key: '${duAnTest}_$key');
+  static Future<void> xoa(String key) => _kho.delete(key: _key(key));
 }
-

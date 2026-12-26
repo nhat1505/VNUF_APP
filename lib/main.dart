@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'core/dich_vu_thong_bao_fcm.dart';
 
 import 'core/app_state.dart';
@@ -12,16 +13,30 @@ import 'screens/dang_nhap/trang_dang_nhap.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!cauHinhTestHopLe(supabaseUrl, supabaseAnonKey)) {
+  const urlTuBuild = String.fromEnvironment('SUPABASE_URL');
+  const keyTuBuild = String.fromEnvironment('SUPABASE_ANON_KEY');
+  if (urlTuBuild.isEmpty && keyTuBuild.isEmpty) {
+    try {
+      await dotenv.load(fileName: '.env');
+    } catch (e) {
+      debugPrint('Không đọc được cấu hình Supabase: $e');
+    }
+  }
+  if ((urlTuBuild.isEmpty != keyTuBuild.isEmpty) ||
+      !cauHinhHopLe(supabaseUrl, supabaseAnonKey)) {
     runApp(const MaterialApp(home: Scaffold(body: SafeArea(child: Center(
       child: Padding(padding: EdgeInsets.all(24), child: SelectableText(
-        'Kiểm tra SUPABASE_URL và khóa publishable của VNUF-security-test trong dart_defines.json, rồi chạy lại với --dart-define-from-file=dart_defines.json.',
+        'Kiểm tra SUPABASE_URL và khóa publishable của đúng dự án VNUF. Bản test dùng dart_defines.json; bản chính dùng cấu hình chính thức.',
       )),
     )))));
     return;
   }
-  SharedPreferences.setPrefix('flutter.$duAnTest.');
-  await Hive.initFlutter('vnuf_$duAnTest');
+  if (laBanTest) {
+    SharedPreferences.setPrefix('flutter.$duAnTest.');
+    await Hive.initFlutter('vnuf_$duAnTest');
+  } else {
+    await Hive.initFlutter();
+  }
   await DataBaseGiaLap.moCacHop();
   await SyncService.moHopHangDoi();
 
