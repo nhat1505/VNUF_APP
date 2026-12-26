@@ -4,6 +4,7 @@ import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
 import '../core/dich_vu_thong_bao_fcm.dart';
+import '../core/dich_vu_thong_ke_test.dart';
 import 'duyet_nhat_ky_screen.dart';
 import 'he_thong_tai_khoan_screen.dart';
 import 'ngan_hang_bai_tap_gv_screen.dart';
@@ -102,6 +103,7 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
   @override
   void initState() {
     super.initState();
+    ghiNhanMoUngDung();
     _pageController = PageController(initialPage: _currentTab);
     _taiDuLieu();
     DichVuThongBaoRealtime.batDauLangNgheGiangVien();
@@ -169,7 +171,6 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                   Container(
                     padding: const EdgeInsets.only(
                         top: 50, left: 16, right: 16, bottom: 50),
-                    
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -301,13 +302,14 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
                                 fontSize: 14,
                                 letterSpacing: 0.3)),
                         const SizedBox(height: 4),
-                        ChuVNUFHieuUng(doiMuNoel: true,
-                            key: ValueKey('${_vnufHieuUngLan}_ten'),
-                            chu: 'THẦY/CÔ HƯỚNG DẪN',
-                            fontSize: 22,
-                            mauChu: Colors.white,
-                            doDayChu: 1.0,
-                          ),
+                        ChuVNUFHieuUng(
+                          doiMuNoel: true,
+                          key: ValueKey('${_vnufHieuUngLan}_ten'),
+                          chu: 'THẦY/CÔ HƯỚNG DẪN',
+                          fontSize: 22,
+                          mauChu: Colors.white,
+                          doDayChu: 1.0,
+                        ),
                         const SizedBox(height: 8),
                         Container(
                           width: 36,

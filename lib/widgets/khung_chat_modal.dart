@@ -80,9 +80,10 @@ Future<void> xoaChatTrenMay(String taiKhoan) async {
 }
 
 Future<void> moKhungChat(BuildContext context,
-    {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh}) async {
+    {String? cauHoiGoiY, ThongTuTaiKhoan? thongTuMacDinh,
+    String? taiKhoan, String? tenHienThi, String? systemPromptTuyChinh}) async {
   final prefs = await SharedPreferences.getInstance();
-  final String maSVHienTai = prefs.getString('ma_sv_dang_nhap') ?? 'khach';
+  final String maSVHienTai = taiKhoan ?? prefs.getString('ma_sv_dang_nhap') ?? 'khach';
   if (!context.mounted) return;
   if (prefs.getBool('cho_phep_ai_$maSVHienTai') != true) {
     final allow = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -97,7 +98,7 @@ Future<void> moKhungChat(BuildContext context,
     await prefs.setBool('cho_phep_ai_$maSVHienTai',true);
   }
   final String keyLuuTru = 'chat_history_ai_$maSVHienTai';
-  final String tenNguoiDung = prefs.getString('ten_sv_dang_nhap') ?? '';
+  final String tenNguoiDung = tenHienThi ?? prefs.getString('ten_sv_dang_nhap') ?? '';
 
   final String? chatHistoryJson = prefs.getString(keyLuuTru);
   List<Map<String, dynamic>> danhSachTinNhan = [];
@@ -168,6 +169,7 @@ Future<void> moKhungChat(BuildContext context,
       danhSachTinNhanBanDau: danhSachTinNhan,
       cauHoiGoiY: cauHoiGoiY,
       thongTuMacDinh: thongTuMacDinh,
+      systemPromptTuyChinh: systemPromptTuyChinh,
     ),
   );
 }
@@ -179,6 +181,7 @@ class _KhungChatModal extends StatefulWidget {
   final List<Map<String, dynamic>> danhSachTinNhanBanDau;
   final String? cauHoiGoiY;
   final ThongTuTaiKhoan? thongTuMacDinh;
+  final String? systemPromptTuyChinh;
 
   const _KhungChatModal({
     required this.keyLuuTru,
@@ -187,6 +190,7 @@ class _KhungChatModal extends StatefulWidget {
     required this.danhSachTinNhanBanDau,
     this.cauHoiGoiY,
     this.thongTuMacDinh,
+    this.systemPromptTuyChinh,
   });
 
   @override
@@ -761,7 +765,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
       await GioiHanGuiAI.ghiNhanDaGui(widget.maSV);
 
       final luongPhanHoi = _goiGeminiQuaEdgeFunction(
-        systemPrompt:
+        systemPrompt: widget.systemPromptTuyChinh ??
             _xayDungSystemPrompt(_cheDoHuongDan, Set.of(_thongTuChat)),
         contents: contents,
       );

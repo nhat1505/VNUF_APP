@@ -255,16 +255,60 @@ class _VeTuyetThanhDieuHuong extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VeTuyetThanhDieuHuong old) => old.sang != sang;
 }
+Widget _nhomCaiDat(BuildContext context, String title, List<Widget> children) {
+  final theme = Theme.of(context);
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 0, 10),
+        child: Text(title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            )),
+      ),
+      Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: theme.cardColor,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.1)),
+        ),
+        child: Column(children: children),
+      ),
+    ]),
+  );
+}
+
+Widget _bieuTuongCaiDat(BuildContext context, IconData icon) {
+  final primary = Theme.of(context).colorScheme.primary;
+  return Container(
+    width: 42,
+    height: 42,
+    decoration: BoxDecoration(
+      color: primary.withValues(alpha: 0.11),
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Icon(icon, color: primary, size: 22),
+  );
+}
+
 void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
   showModalBottomSheet(
     context: contextGoc,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    backgroundColor: Colors.transparent,
     builder: (context) {
       return Container(
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
         padding: EdgeInsets.only(
             left: 20,
             right: 20,
@@ -274,23 +318,30 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Cài đặt hệ thống',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Cài đặt',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: Theme.of(context).colorScheme.primary)),
+              ),
               const SizedBox(height: 20),
+              _nhomCaiDat(context, 'Tài khoản', [
               ListTile(
-                leading: const Icon(Icons.privacy_tip_outlined),
+                leading: _bieuTuongCaiDat(context, Icons.privacy_tip_outlined),
                 title: const Text('Quyền riêng tư và thông tin ứng dụng'),
                 subtitle: const Text('VNUF · Bản test'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (page) => CaiDatBanTest(taiKhoan: taiKhoan,
                     suaHoSo: taiKhoan == null ? null : () => _hienThiHoSoThongTin(page,taiKhoan)),
                 )),
               ),
               if(taiKhoan != null) ListTile(
-                leading: Icon(Icons.badge_outlined,
-                    color: Theme.of(context).colorScheme.primary),
+                leading: _bieuTuongCaiDat(context, Icons.badge_outlined),
                 title: const Text('Hồ sơ thông tin'),
                 subtitle: const Text('Cập nhật thẻ điện tử và chuyên ngành'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.pop(context);
                   Future.delayed(const Duration(milliseconds: 200), () {
@@ -300,7 +351,8 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                   });
                 },
               ),
-              const Divider(),
+              ]),
+              _nhomCaiDat(context, 'Giao diện & trải nghiệm', [
               ValueListenableBuilder<ThemeMode>(
                 valueListenable: TrangThaiUngDung.themeNotifier,
                 builder: (context, currentMode, child) {
@@ -310,10 +362,14 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 10, left: 4),
-                          child: Text('Giao diện sáng / tối',
-                              style: TextStyle(fontSize: 16)),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10, left: 4),
+                          child: Row(children: [
+                            _bieuTuongCaiDat(context, Icons.contrast_outlined),
+                            const SizedBox(width: 14),
+                            const Text('Giao diện sáng / tối',
+                                style: TextStyle(fontSize: 16)),
+                          ]),
                         ),
                         // Công tắc kiểu "Liquid Glass": kéo hoặc chạm để đổi
                         // theme, có vệt sáng chạy theo hướng kéo, tự snap khi
@@ -342,7 +398,7 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
               ValueListenableBuilder<bool>(
                 valueListenable: TrangThaiUngDung.giamChuyenDongNotifier,
                 builder: (context, giam, _) => SwitchListTile(
-                  secondary: const Icon(Icons.motion_photos_off_outlined),
+                  secondary: _bieuTuongCaiDat(context, Icons.motion_photos_off_outlined),
                   title: const Text('Giảm chuyển động'),
                   subtitle: const Text('Dừng hiệu ứng chuyển động trang trí'),
                   value: giam,
@@ -356,7 +412,7 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
               ValueListenableBuilder<bool>(
                 valueListenable: TrangThaiUngDung.hieuUngTrangChuNotifier,
                 builder: (context, bat, _) => SwitchListTile(
-                  secondary: const Icon(Icons.auto_awesome_outlined),
+                  secondary: _bieuTuongCaiDat(context, Icons.auto_awesome_outlined),
                   title: const Text('Hiệu ứng trang chủ'),
                   subtitle: const Text('Hiển thị hiệu ứng ngày lễ và thời tiết'),
                   value: bat,
@@ -379,8 +435,7 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.format_size,
-                                color: Theme.of(context).colorScheme.primary),
+                            _bieuTuongCaiDat(context, Icons.format_size),
                             const SizedBox(width: 15),
                             const Text('Chỉnh cỡ chữ hiển thị',
                                 style: TextStyle(fontSize: 16)),
@@ -416,8 +471,7 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.blur_on,
-                                color: Theme.of(context).colorScheme.primary),
+                            _bieuTuongCaiDat(context, Icons.blur_on),
                             const SizedBox(width: 15),
                             const Text('Hiệu ứng kính mờ',
                                 style: TextStyle(fontSize: 16)),
@@ -454,7 +508,7 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.palette_outlined, color: currentAccent),
+                            _bieuTuongCaiDat(context, Icons.palette_outlined),
                             const SizedBox(width: 15),
                             const Text('Màu nhấn giao diện',
                                 style: TextStyle(fontSize: 16)),
@@ -547,11 +601,12 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                   );
                 },
               ),
-              const Divider(),
-              if (taiKhoan != null) ListTile(
-                leading: Icon(Icons.lock_reset,
-                    color: Theme.of(context).colorScheme.primary),
+              ]),
+              if (taiKhoan != null) _nhomCaiDat(context, 'Bảo mật', [
+              ListTile(
+                leading: _bieuTuongCaiDat(context, Icons.lock_reset),
                 title: const Text('Đổi mật khẩu'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.pop(context);
                   Future.delayed(const Duration(milliseconds: 200), () {
@@ -561,17 +616,23 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                   });
                 },
               ),
-              const Divider(),
-              // CHUYỂN ĐĂNG XUẤT VÀO BÁNH RĂNG CÀI ĐẶT CỦA CẬU ĐÂY NHÉ
-              if (taiKhoan != null) ListTile(
-                leading: const Icon(Icons.logout, color: Colors.redAccent),
-                title: const Text('Đăng xuất',
-                    style: TextStyle(
-                        color: Colors.redAccent, fontWeight: FontWeight.bold)),
-                onTap: () {
-                  Navigator.pop(context);
-                  dangXuat(contextGoc);
-                },
+              ]),
+              if (taiKhoan != null) SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Đăng xuất'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.35)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    dangXuat(contextGoc);
+                  },
+                ),
               ),
             ],
           ),
