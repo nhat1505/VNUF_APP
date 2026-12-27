@@ -1,6 +1,7 @@
 -- Production: count accounts that have completed the legacy MSV password setup
--- alongside Supabase Auth profiles. The legacy table does not record app opens
--- or authenticated error reports, so those metrics remain unavailable.
+-- alongside Supabase Auth profiles. Only owner/active receives the directory.
+-- Legacy phone numbers are masked; passwords and salts are never returned.
+-- The legacy table does not record app opens or authenticated error reports.
 begin;
 
 create or replace function public.owner_dashboard_snapshot()
@@ -35,16 +36,45 @@ begin
     'recent_users', null,
     'open_reports', null,
     'users', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'account_id', coalesce(p.account_id, p.email),
-        'role', p.role, 'status', p.status,
-        'last_seen_at', null, 'open_count', 0
-      ))
-      from (select account_id, email, role, status from public.app_profiles
-            order by created_at desc limit 100) p
+      select jsonb_agg(u.row_data order by u.sort_group, u.account_id)
+      from (
+        select coalesce(p.account_id, p.email) as account_id,
+               0 as sort_group,
+               jsonb_build_object(
+                 'account_id', coalesce(p.account_id, p.email),
+                 'role', p.role, 'status', p.status,
+                 'source', 'auth', 'email', p.email,
+                 'phone_masked', null,
+                 'created_at', p.created_at,
+                 'last_seen_at', null, 'open_count', 0
+               ) as row_data
+        from public.app_profiles p
+        union all
+        select l.tai_khoan as account_id,
+               1 as sort_group,
+               jsonb_build_object(
+                 'account_id', l.tai_khoan,
+                 'role', case when l.tai_khoan = 'vnuf2026admin'
+                              then 'teacher' else 'student' end,
+                 'status', case when coalesce(l.so_lan_sai, 0) >= 5
+                                then 'locked' else 'active' end,
+                 'source', 'legacy', 'email', null,
+                 'phone_masked', case when nullif(btrim(l.sdt), '') is null
+                                       then null else '***' || right(btrim(l.sdt), 3) end,
+                 'created_at', null,
+                 'last_seen_at', null, 'open_count', 0
+               ) as row_data
+        from public.tai_khoan_dang_nhap l
+        where not exists (
+          select 1 from public.app_profiles p where p.account_id = l.tai_khoan
+        )
+        order by sort_group, account_id
+        limit 100
+      ) u
     ), '[]'::jsonb),
     'reports', '[]'::jsonb,
-    'data_scope', 'registered_legacy_and_auth'
+    'data_scope', 'registered_legacy_and_auth',
+    'directory_scope', 'registered_accounts'
   ) into snapshot;
 
   return snapshot;

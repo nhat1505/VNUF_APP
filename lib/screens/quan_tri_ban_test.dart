@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,8 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
   String? _loiThongKe;
   bool _dangTaiThongKe = false;
   String _timNguoiDung = '';
+  String _vaiTroNguoiDung = 'all';
+  Map<String, String> _tenTheoMsv = const {};
   String _timBaoLoi = '';
   final _timNguoiDungController = TextEditingController();
   final _timBaoLoiController = TextEditingController();
@@ -47,6 +50,7 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
     super.initState();
     _taiYeuCau();
     _taiThongKe();
+    _napTenSinhVien();
     ghiNhanMoUngDung();
   }
 
@@ -114,6 +118,39 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
   int _so(String key) => (_tongQuan?[key] as num?)?.toInt() ?? 0;
   String _giaTriThongKe(String key) =>
       _tongQuan?[key] is num ? '${_so(key)}' : '—';
+
+  Future<void> _napTenSinhVien() async {
+    try {
+      final raw =
+          await rootBundle.loadString('assets/data/tai_khoan_sinh_vien.json');
+      final rows = jsonDecode(raw);
+      if (rows is! List) return;
+      final names = <String, String>{};
+      for (final row in rows.whereType<Map>()) {
+        final id = row['ma_sinh_vien']?.toString().trim() ?? '';
+        final name = row['ho_va_ten']?.toString().trim() ?? '';
+        if (id.isNotEmpty && name.isNotEmpty) names[id] = name;
+      }
+      if (mounted) setState(() => _tenTheoMsv = names);
+    } catch (_) {
+      // Tên chỉ bổ sung cho danh sách; mã tài khoản vẫn đến từ máy chủ.
+    }
+  }
+
+  String _nhanVaiTro(String? role) => switch (role) {
+        'student' => 'Sinh viên',
+        'teacher' => 'Giảng viên',
+        'owner' => 'Quản trị viên',
+        _ => 'Chưa xác định',
+      };
+
+  String _nhanTrangThai(String? status) => switch (status) {
+        'active' => 'Có thể đăng nhập',
+        'locked' => 'Đã khóa sau nhiều lần nhập sai',
+        'suspended' => 'Tạm ngưng',
+        'pending' => 'Chờ kích hoạt',
+        _ => 'Chưa xác định',
+      };
 
   String _ngayGio(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
@@ -700,39 +737,101 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
 
   Widget _trangNguoiDung() {
     final query = _timNguoiDung.trim().toLowerCase();
-    final users = _ds('users').where((row) =>
-        query.isEmpty ||
-        '${row['account_id']} ${row['role']} ${row['status']}'
-            .toLowerCase()
-            .contains(query));
+    final hasLegacyDirectory =
+        _tongQuan?['directory_scope'] == 'registered_accounts';
+    final users = _ds('users').where((row) {
+      final accountId = row['account_id']?.toString() ?? '';
+      final role = row['role']?.toString() ?? '';
+      final name = _tenTheoMsv[accountId] ?? '';
+      final matchesRole = _vaiTroNguoiDung == 'all' || role == _vaiTroNguoiDung;
+      final matchesQuery = query.isEmpty ||
+          '$accountId $name $role ${_nhanVaiTro(role)} ${row['status']} ${row['email']}'
+              .toLowerCase()
+              .contains(query);
+      return matchesRole && matchesQuery;
+    }).toList();
     return _khungTrangChucNang(
       title: 'Người dùng',
       onRefresh: _taiThongKe,
       children: [
-        _oTimKiem('Tìm tài khoản hoặc vai trò', _timNguoiDungController,
+        _oTimKiem('Tìm tên, MSV, email hoặc vai trò', _timNguoiDungController,
             (value) => setState(() => _timNguoiDung = value)),
-        Text(_tongQuan?['data_scope'] == 'registered_legacy_and_auth'
-            ? 'Tổng số đã tính cả tài khoản MSV/GV. Danh sách này hiện chỉ hiển thị hồ sơ Supabase Auth; tài khoản MSV/GV chưa có nhật ký hoạt động.'
-            : 'Tối đa 100 tài khoản gần đây. Hoạt động được ghi từ phiên đăng nhập đã xác thực.'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (value, label) in const [
+              ('all', 'Tất cả'),
+              ('student', 'Sinh viên'),
+              ('teacher', 'Giảng viên'),
+              ('owner', 'Quản trị'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: _vaiTroNguoiDung == value,
+                onSelected: (_) => setState(() => _vaiTroNguoiDung = value),
+              ),
+          ],
+        ),
+        if (_tongQuan != null)
+          Text(
+              'Hiển thị ${users.length}/${_so('total_users')} tài khoản đã đăng ký.'),
+        if (hasLegacyDirectory)
+          const Text(
+              'Tên sinh viên lấy từ danh sách có sẵn trong app. Số điện thoại được che bớt; tài khoản MSV cũ chưa lưu email hoặc lịch sử mở app.'),
+        if (!hasLegacyDirectory &&
+            _tongQuan?['data_scope'] == 'registered_legacy_and_auth')
+          const Text(
+              'Máy chủ đã tính tài khoản MSV/GV vào tổng, nhưng chưa trả các tài khoản đó trong danh sách.'),
         const SizedBox(height: 12),
         if (_tongQuan == null) _loiTai(),
         if (_tongQuan != null && users.isEmpty)
           const Center(child: Text('Không tìm thấy tài khoản phù hợp.')),
-        for (final row in users)
-          _theDuLieu(ListTile(
-            leading: Icon(
-                row['role'] == 'teacher'
-                    ? Icons.school_outlined
-                    : row['role'] == 'owner'
-                        ? Icons.admin_panel_settings_outlined
-                        : Icons.person_outline,
-                color: Theme.of(context).colorScheme.primary),
-            title: Text(row['account_id']?.toString() ?? ''),
-            subtitle:
-                Text('Vai trò: ${row['role'] ?? ''} · ${row['status'] ?? ''}\n'
-                    'Lần hoạt động: ${_ngayGio(row['last_seen_at'])}'),
-            isThreeLine: true,
+        for (final row in users) ...[
+          _theDuLieu(Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(
+                    row['role'] == 'teacher'
+                        ? Icons.school_outlined
+                        : row['role'] == 'owner'
+                            ? Icons.admin_panel_settings_outlined
+                            : Icons.person_outline,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _tenTheoMsv[row['account_id']?.toString()] ??
+                          _nhanVaiTro(row['role']?.toString()),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Text('Tài khoản/MSV: ${row['account_id'] ?? '—'}'),
+                Text('Vai trò: ${_nhanVaiTro(row['role']?.toString())}'),
+                Text(
+                    'Trạng thái: ${_nhanTrangThai(row['status']?.toString())}'),
+                Text(
+                    'Nguồn: ${row['source'] == 'legacy' ? 'Đăng nhập MSV cũ' : 'Supabase Auth'}'),
+                if (row['email'] != null)
+                  Text('Email: ${row['email']}')
+                else if (row['source'] == 'legacy')
+                  const Text('Email: chưa lưu trên máy chủ cũ'),
+                if (row['source'] == 'legacy')
+                  Text('SĐT: ${row['phone_masked'] ?? 'Chưa cung cấp'}'),
+                if (row['created_at'] != null)
+                  Text('Tạo tài khoản: ${_ngayGio(row['created_at'])}'),
+                Text('Lần mở app: ${_ngayGio(row['last_seen_at'])}'),
+              ],
+            ),
           )),
+          const SizedBox(height: 10),
+        ],
       ],
     );
   }
