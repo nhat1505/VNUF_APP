@@ -112,7 +112,8 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
   }
 
   int _so(String key) => (_tongQuan?[key] as num?)?.toInt() ?? 0;
-  String _giaTriThongKe(String key) => _tongQuan == null ? '—' : '${_so(key)}';
+  String _giaTriThongKe(String key) =>
+      _tongQuan?[key] is num ? '${_so(key)}' : '—';
 
   String _ngayGio(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
@@ -127,19 +128,25 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
       _thongBao('Hãy đăng nhập tài khoản quản trị để dùng AI.');
       return;
     }
+    final hoatDong7Ngay = _tongQuan?['recent_users'] is num
+        ? '${_so('recent_users')} người mở app trong 7 ngày.'
+        : 'Chưa có dữ liệu người mở app trong 7 ngày.';
+    final baoLoi = _tongQuan?['open_reports'] is num
+        ? '${_so('open_reports')} báo lỗi chưa xử lý.'
+        : 'Chưa có dữ liệu báo lỗi đã xác thực.';
     final summary = phanTich && _tongQuan != null
-        ? 'Hãy phân tích số liệu tổng hợp của app VNUF bản test: '
-            '${_so('total_users')} tài khoản, ${_so('students')} sinh viên, '
-            '${_so('teachers')} giảng viên, ${_so('recent_users')} người mở app '
-            'trong 7 ngày, ${_so('open_reports')} báo lỗi chưa xử lý. '
-            'Nêu xu hướng, giới hạn của dữ liệu và 3 việc nên ưu tiên.'
+        ? 'Hãy phân tích số liệu tổng hợp của app VNUF: '
+            '${_so('total_users')} tài khoản đã đăng ký, '
+            '${_so('students')} sinh viên, ${_so('teachers')} giảng viên. '
+            '$hoatDong7Ngay $baoLoi '
+            'Nêu giới hạn của dữ liệu và 3 việc nên ưu tiên.'
         : null;
     await moKhungChat(context,
         taiKhoan: 'owner_$userId',
         tenHienThi: 'Quản trị viên',
         cauHoiGoiY: summary,
         systemPromptTuyChinh:
-            'Bạn là trợ lý phân tích vận hành VNUF bản test. Chỉ dùng số liệu '
+            'Bạn là trợ lý phân tích vận hành VNUF. Chỉ dùng số liệu '
             'tổng hợp mà quản trị viên gửi, không suy đoán hành vi hay danh tính '
             'của từng người. Phân biệt dữ liệu quan sát với giả định. Trả lời '
             'ngắn gọn bằng tiếng Việt và đề xuất hành động thực tế.');
@@ -603,31 +610,31 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                       _theThongKe(
                           Icons.people_outline,
                           _giaTriThongKe('total_users'),
-                          'Người dùng',
+                          'Tài khoản',
                           () => _chuyenTab(0)),
                       const SizedBox(width: 12),
                       _theThongKe(
-                          Icons.person_search_outlined,
-                          _giaTriThongKe('recent_users'),
-                          '7 ngày qua',
+                          Icons.school_outlined,
+                          _giaTriThongKe('students'),
+                          'Sinh viên',
                           () => _chuyenTab(1)),
                       const SizedBox(width: 12),
                       _theThongKe(
-                          Icons.bug_report_outlined,
-                          _giaTriThongKe('open_reports'),
-                          'Lỗi mở',
-                          () => _chuyenTab(3)),
+                          Icons.co_present_outlined,
+                          _giaTriThongKe('teachers'),
+                          'Giảng viên',
+                          () => _chuyenTab(1)),
                     ]),
                   ),
                 ),
               ]),
             ),
-            if (_tongQuan?['data_scope'] == 'auth_profiles_only')
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
+            if (_tongQuan?['data_scope'] == 'registered_legacy_and_auth')
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'Thống kê production hiện chỉ tính tài khoản Supabase Auth. '
-                  'Tài khoản MSV cũ chưa được tính.',
+                  'Đã tính ${_so('legacy_accounts')} tài khoản MSV/GV thiết lập mật khẩu. '
+                  'Số người mở app 7 ngày và báo lỗi chưa được theo dõi trên bản chính.',
                 ),
               ),
             if (_loiThongKe != null) _loiTai(),
@@ -704,8 +711,9 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
       children: [
         _oTimKiem('Tìm tài khoản hoặc vai trò', _timNguoiDungController,
             (value) => setState(() => _timNguoiDung = value)),
-        const Text(
-            'Tối đa 100 tài khoản gần đây. Hoạt động được ghi từ phiên đăng nhập đã xác thực.'),
+        Text(_tongQuan?['data_scope'] == 'registered_legacy_and_auth'
+            ? 'Tổng số đã tính cả tài khoản MSV/GV. Danh sách này hiện chỉ hiển thị hồ sơ Supabase Auth; tài khoản MSV/GV chưa có nhật ký hoạt động.'
+            : 'Tối đa 100 tài khoản gần đây. Hoạt động được ghi từ phiên đăng nhập đã xác thực.'),
         const SizedBox(height: 12),
         if (_tongQuan == null) _loiTai(),
         if (_tongQuan != null && users.isEmpty)
@@ -745,8 +753,9 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
       title: 'Phân tích người dùng',
       onRefresh: _taiThongKe,
       children: [
-        const Text(
-            'Số liệu lấy từ hồ sơ tài khoản bản test; “7 ngày qua” chỉ tính phiên app đã ghi nhận.'),
+        Text(_tongQuan?['data_scope'] == 'registered_legacy_and_auth'
+            ? 'Số liệu gồm tài khoản Auth và tài khoản MSV/GV đã thiết lập mật khẩu. Chưa có dữ liệu mở app trong 7 ngày.'
+            : 'Số liệu lấy từ hồ sơ tài khoản bản test; “7 ngày qua” chỉ tính phiên app đã ghi nhận.'),
         const SizedBox(height: 20),
         if (_tongQuan == null)
           _loiTai()
@@ -762,9 +771,10 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                 dong('Giảng viên', _so('teachers')),
                 dong('Quản trị', _so('owners')),
                 const Divider(),
-                Text('Đang hoạt động: ${_so('active_users')}'),
-                Text('Đã mở app trong 7 ngày: ${_so('recent_users')}'),
-                Text('Báo lỗi chưa xử lý: ${_so('open_reports')}'),
+                Text('Có thể đăng nhập: ${_giaTriThongKe('active_users')}'),
+                Text(
+                    'Đã mở app trong 7 ngày: ${_giaTriThongKe('recent_users')}'),
+                Text('Báo lỗi chưa xử lý: ${_giaTriThongKe('open_reports')}'),
               ],
             ),
           )),
@@ -842,8 +852,9 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
           const SizedBox(height: 20),
           if (_dangTai) const Center(child: CircularProgressIndicator()),
           if (_isProduction)
-            const Center(child: Text(
-              'Duyệt mã khôi phục MSV trên production sẽ có trong v0.9.2.')),
+            const Center(
+                child: Text(
+                    'Duyệt mã khôi phục MSV trên production sẽ có trong v0.9.2.')),
           if (!_isProduction && !_dangTai && _yeuCau.isEmpty)
             const Center(child: Text('Chưa có yêu cầu khôi phục.')),
           for (final row in _yeuCau)

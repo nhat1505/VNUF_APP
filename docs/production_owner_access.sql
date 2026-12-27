@@ -31,6 +31,8 @@ grant execute on function public.current_owner_access() to authenticated;
 
 -- v0.9.1 production analytics covers Auth profiles only. Legacy MSV accounts
 -- are intentionally excluded until the v0.9.2 account migration is designed.
+-- For combined registered-account counts, apply production_owner_statistics.sql
+-- after this bootstrap script.
 create or replace function public.owner_dashboard_snapshot()
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
