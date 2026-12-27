@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_state.dart';
+import 'ket_sat_bao_mat.dart';
 import 'package:flutter/foundation.dart';
 
 // ==========================================
@@ -105,6 +106,11 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
       return null;
     }
     final result = json.decode(noiDung) as Map<String, dynamic>;
+    final aiToken = result.remove('ai_token');
+    final accountId = body['tai_khoan'];
+    if (aiToken is String && aiToken.isNotEmpty && accountId is String) {
+      await KetSatBaoMat.luu('ai_session_$accountId', aiToken);
+    }
     final refreshToken = result.remove('refresh_token');
     if (refreshToken is String && refreshToken.isNotEmpty) {
       await Supabase.instance.client.auth.setSession(refreshToken);

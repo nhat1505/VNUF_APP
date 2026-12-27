@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
 import '../core/tien_ich_bao_mat.dart';
+import '../core/ket_sat_bao_mat.dart';
 import '../core/gioi_han_gui_ai.dart';
 import '../core/tai_khoan_model.dart' show ThongTuTaiKhoan;
 import 'bong_bong_chat.dart';
@@ -530,9 +531,14 @@ class _KhungChatModalState extends State<_KhungChatModal>
           HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
       request.followRedirects = false;
       request.headers.set('apikey', supabaseAnonKey);
-      final token = Supabase.instance.client.auth.currentSession?.accessToken;
+      final bool dungPhienMsv = !laBanTest && !widget.maSV.startsWith('owner_');
+      final token = dungPhienMsv
+          ? await KetSatBaoMat.doc('ai_session_${widget.maSV}')
+          : Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) {
-        throw const _LoiGemini('Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.');
+        throw _LoiGemini(dungPhienMsv
+            ? 'Hãy đăng xuất rồi đăng nhập lại bằng MSV để bật trợ lý AI.'
+            : 'Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.');
       }
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.add(utf8.encode(json.encode({
@@ -546,7 +552,9 @@ class _KhungChatModalState extends State<_KhungChatModal>
         await response.drain<void>();
         final thongBao = switch (maLoi) {
           400 => 'Nội dung gửi AI chưa hợp lệ. Hãy thử lại với câu hỏi ngắn hơn.',
-          401 => 'Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.',
+          401 => dungPhienMsv
+              ? 'Phiên AI đã hết hạn. Hãy đăng xuất rồi đăng nhập lại bằng MSV.'
+              : 'Phiên đăng nhập đã hết. Hãy đăng nhập lại để dùng trợ lý AI.',
           403 => 'Tài khoản chưa được phép dùng trợ lý AI.',
           413 => 'Nội dung gửi AI quá dài. Hãy rút ngắn câu hỏi hoặc bớt ảnh.',
           429 => 'Đã hết lượt hỏi AI lúc này. Hãy thử lại sau.',

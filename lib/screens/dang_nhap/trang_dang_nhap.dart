@@ -817,6 +817,16 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   return;
                 }
 
+                // The production legacy account function issues an AI session
+                // only after verifying the newly saved password at login.
+                if (!laBanTest) {
+                  await goiEdgeFunctionTaiKhoan({
+                    'action': 'dang_nhap',
+                    'tai_khoan': taiKhoan,
+                    'mat_khau': mkMoi,
+                  });
+                }
+
                 _dongBoSauDangNhap();
 
                 final prefs = await SharedPreferences.getInstance();
