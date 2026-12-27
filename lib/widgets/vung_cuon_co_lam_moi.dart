@@ -21,26 +21,12 @@ class VungCuonCoLamMoi extends StatefulWidget {
 
 class _VungCuonCoLamMoiState extends State<VungCuonCoLamMoi> {
   final ValueNotifier<double> _doKeo = ValueNotifier<double>(0);
-  double? _doKeoChoCapNhat;
-  bool _daHenCapNhat = false;
 
   bool _theoDoiCuon(ScrollNotification notification) {
     if (notification.depth == 0) {
       final doKeo = (-notification.metrics.pixels).clamp(0.0, double.infinity);
       if (_doKeo.value != doKeo) {
-        _doKeoChoCapNhat = doKeo;
-        if (!_daHenCapNhat) {
-          _daHenCapNhat = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _daHenCapNhat = false;
-            if (!mounted) return;
-            final giaTri = _doKeoChoCapNhat;
-            _doKeoChoCapNhat = null;
-            if (giaTri != null && _doKeo.value != giaTri) {
-              _doKeo.value = giaTri;
-            }
-          });
-        }
+        _doKeo.value = doKeo;
       }
     }
     return false;
@@ -55,21 +41,19 @@ class _VungCuonCoLamMoiState extends State<VungCuonCoLamMoi> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final mauDinh = Color.lerp(widget.mauAccent, Colors.black, 0.45)!;
     return Stack(
       fit: StackFit.expand,
       children: [
         ColoredBox(color: theme.scaffoldBackgroundColor),
-        // Chỉ tô phần lộ ra phía trên khi kéo, nối với màu đỉnh của header.
-        ValueListenableBuilder<double>(
-          valueListenable: _doKeo,
-          builder: (context, doKeo, _) => Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: doKeo,
-            child: IgnorePointer(child: ColoredBox(color: mauDinh)),
+        // Tô ngay trong lượt vẽ hiện tại để không lộ nền trắng khi kéo nhanh.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _NenKhiKeo(_doKeo, mauDinh),
+              ),
+            ),
           ),
         ),
         if (widget.hieuUngNen != null)
@@ -85,7 +69,7 @@ class _VungCuonCoLamMoiState extends State<VungCuonCoLamMoi> {
                 notificationPredicate: (notification) => notification.depth == 0,
                 strokeWidth: 2.5,
                 color: widget.mauAccent,
-                backgroundColor: isDark ? const Color(0xFF1E2130) : Colors.white,
+                backgroundColor: mauDinh,
                 child: widget.child,
               ),
             ),
@@ -94,4 +78,25 @@ class _VungCuonCoLamMoiState extends State<VungCuonCoLamMoi> {
       ],
     );
   }
+}
+
+class _NenKhiKeo extends CustomPainter {
+  _NenKhiKeo(this.doKeo, this.mau) : super(repaint: doKeo);
+
+  final ValueNotifier<double> doKeo;
+  final Color mau;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (doKeo.value <= 0) return;
+    final chieuCao = (doKeo.value + 2).clamp(0.0, size.height);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, chieuCao),
+      Paint()..color = mau,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _NenKhiKeo oldDelegate) =>
+      oldDelegate.mau != mau || oldDelegate.doKeo != doKeo;
 }

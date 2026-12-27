@@ -220,6 +220,10 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics()),
+        padding: EdgeInsets.only(
+          bottom: khoangTrongCuoiTrangCoThanhTab +
+              MediaQuery.viewPaddingOf(context).bottom,
+        ),
         child: Column(
           children: [
             NenDauTrangLe(

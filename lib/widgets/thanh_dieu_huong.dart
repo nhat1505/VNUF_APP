@@ -14,6 +14,9 @@ import 'khung_chat_modal.dart';
 import 'cong_tac_long_lanh.dart';
 import 'hieu_ung_trang_chu.dart' show dangCoTuyet;
 
+// 70 px nội dung, 8 px mỗi cạnh và 12 px để thẻ cuộn không chạm thanh.
+const double khoangTrongCuoiTrangCoThanhTab = 98;
+
 class ThanhDieuHuongKinhMo extends StatelessWidget {
   final int currentTab;
   final List<IconData> danhSachIcon;
@@ -363,10 +366,10 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 10, left: 4),
+                          padding: const EdgeInsets.only(bottom: 10, left: 16),
                           child: Row(children: [
                             _bieuTuongCaiDat(context, Icons.contrast_outlined),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: 16),
                             const Text('Giao diện sáng / tối',
                                 style: TextStyle(fontSize: 16)),
                           ]),
