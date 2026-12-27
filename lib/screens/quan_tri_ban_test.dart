@@ -24,6 +24,9 @@ class QuanTriBanTest extends StatefulWidget {
 }
 
 class _QuanTriBanTestState extends State<QuanTriBanTest> {
+  bool get _isProduction =>
+      supabaseUrl == 'https://ocuqykkbohdkvbndutlc.supabase.co';
+
   bool _dangTai = false;
   List<Map<String, dynamic>> _yeuCau = [];
   Map<String, dynamic>? _tongQuan;
@@ -164,6 +167,10 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
 
   Future<void> _taiYeuCau() async {
     if (_dangTai) return;
+    if (_isProduction) {
+      if (mounted) setState(() => _yeuCau = []);
+      return;
+    }
     setState(() => _dangTai = true);
     final result = await goiEdgeFunctionTaiKhoan({
       'action': 'danh_sach_khoi_phuc',
@@ -615,6 +622,14 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                 ),
               ]),
             ),
+            if (_tongQuan?['data_scope'] == 'auth_profiles_only')
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Thống kê production hiện chỉ tính tài khoản Supabase Auth. '
+                  'Tài khoản MSV cũ chưa được tính.',
+                ),
+              ),
             if (_loiThongKe != null) _loiTai(),
             if (_dangTaiThongKe && _tongQuan == null)
               const Center(child: CircularProgressIndicator()),
@@ -826,7 +841,10 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
           const Text('Email hỗ trợ: $emailHoTroTest'),
           const SizedBox(height: 20),
           if (_dangTai) const Center(child: CircularProgressIndicator()),
-          if (!_dangTai && _yeuCau.isEmpty)
+          if (_isProduction)
+            const Center(child: Text(
+              'Duyệt mã khôi phục MSV trên production sẽ có trong v0.9.2.')),
+          if (!_isProduction && !_dangTai && _yeuCau.isEmpty)
             const Center(child: Text('Chưa có yêu cầu khôi phục.')),
           for (final row in _yeuCau)
             _theDuLieu(Padding(

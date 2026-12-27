@@ -890,10 +890,18 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           email: taiKhoan.toLowerCase(), password: matKhau,
         );
         if (login.user == null) throw StateError('Không có tài khoản');
-        final verified = await goiEdgeFunctionTaiKhoan({
-          'action': 'danh_sach_khoi_phuc',
-        });
-        if (verified?['yeu_cau'] is! List) {
+        // Production still uses the legacy MSV function. Owner access is
+        // checked by a separate, authenticated database function there.
+        bool hasOwnerAccess;
+        if (supabaseUrl == 'https://ocuqykkbohdkvbndutlc.supabase.co') {
+          hasOwnerAccess = await client.rpc('current_owner_access') == true;
+        } else {
+          final verified = await goiEdgeFunctionTaiKhoan({
+            'action': 'danh_sach_khoi_phuc',
+          });
+          hasOwnerAccess = verified?['yeu_cau'] is List;
+        }
+        if (!hasOwnerAccess) {
           await client.auth.signOut();
           throw StateError('Không có quyền quản trị');
         }
