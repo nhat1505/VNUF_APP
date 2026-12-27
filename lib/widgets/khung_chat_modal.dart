@@ -89,7 +89,8 @@ Future<void> moKhungChat(BuildContext context,
   if (prefs.getBool('cho_phep_ai_$maSVHienTai') != true) {
     final allow = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Dùng trợ lý AI?'),
-      content: const Text('Nội dung trò chuyện và ảnh đính kèm sẽ được gửi tới Gemini. Bạn có thể đổi lựa chọn trong Cài đặt.'),
+      content: const Text(
+          'Khi bạn gửi câu hỏi, nội dung trò chuyện và ảnh bạn chọn sẽ được chuyển tới dịch vụ AI bên thứ ba để tạo câu trả lời. Bạn có thể đổi lựa chọn trong Cài đặt.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Để sau')),
         FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Cho phép')),

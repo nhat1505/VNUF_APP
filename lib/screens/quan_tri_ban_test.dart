@@ -666,14 +666,6 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                 ),
               ]),
             ),
-            if (_tongQuan?['data_scope'] == 'registered_legacy_and_auth')
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Đã tính ${_so('legacy_accounts')} tài khoản MSV/GV thiết lập mật khẩu. '
-                  'Số người mở app 7 ngày và báo lỗi chưa được theo dõi trên bản chính.',
-                ),
-              ),
             if (_loiThongKe != null) _loiTai(),
             if (_dangTaiThongKe && _tongQuan == null)
               const Center(child: CircularProgressIndicator()),

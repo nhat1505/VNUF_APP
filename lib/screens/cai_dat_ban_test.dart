@@ -194,7 +194,7 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     title: const Text('Chính sách bảo mật'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => thongTin('Dữ liệu ứng dụng',
-                        'Tùy chọn và lịch sử trò chuyện được lưu trên thiết bị. Hồ sơ tài khoản, email khôi phục, số điện thoại nếu bạn nhập, bài tập, nhật ký thực tập, hoạt động mở app và báo lỗi đã xác thực được lưu tại dự án ${laBanTest ? 'VNUF-security-test' : 'VNUF chính thức'}. Quản trị viên xem được số liệu và báo lỗi gắn với tài khoản. Khi bạn cho phép dùng trợ lý AI, nội dung trò chuyện và ảnh đính kèm có thể được chuyển tới Gemini; phân tích quản trị chỉ gửi số liệu tổng hợp.')),
+                        'Tùy chọn và lịch sử trò chuyện được lưu trên thiết bị. Hồ sơ tài khoản, email khôi phục, số điện thoại nếu bạn nhập, bài tập, nhật ký thực tập, hoạt động mở app và báo lỗi đã xác thực được lưu tại dự án ${laBanTest ? 'VNUF-security-test' : 'VNUF chính thức'}. Quản trị viên xem được số liệu và báo lỗi gắn với tài khoản. Khi bạn cho phép và gửi câu hỏi, nội dung trò chuyện cùng ảnh bạn chọn được chuyển tới dịch vụ AI bên thứ ba để tạo câu trả lời; phân tích quản trị chỉ gửi số liệu tổng hợp.')),
                 ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -226,10 +226,10 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 5),
                             secondary: bieuTuong(Icons.auto_awesome_outlined),
-                            title: const Text('Cho phép dùng trợ lý AI'),
+                            title: const Text('Cho phép Trợ lý AI xử lý nội dung chat và ảnh'),
                             subtitle: Text(id == null
                                 ? 'Đăng nhập để chọn quyền cho tài khoản'
-                                : 'Gửi nội dung chat và ảnh đã chọn tới Gemini'),
+                                : 'Chỉ gửi nội dung chat và ảnh bạn chọn khi hỏi AI'),
                             value: id != null &&
                                 (p?.getBool('cho_phep_ai_$id') ?? false),
                             onChanged: id == null || p == null
