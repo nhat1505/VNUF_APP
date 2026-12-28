@@ -1,4 +1,4 @@
-# Khôi phục tài khoản VNUF test 0.9.1
+# Khôi phục tài khoản VNUF test (chuẩn bị v0.9.2)
 
 ## Quy trình miễn phí
 
@@ -23,6 +23,8 @@ where public.app_profiles.email = excluded.email;
 ```
 
 Quyền quản trị được máy chủ kiểm tra lại bằng JWT và `app_profiles.role`. Không lưu mật khẩu quản trị trong tùy chọn **Lưu thông tin đăng nhập**. Bảng yêu cầu chỉ cho service role truy cập; app gọi qua Edge Function.
+
+Máy chủ đối chiếu vai trò sinh viên/giảng viên với hồ sơ khi app gửi vai trò đã chọn. Mỗi `account_id` chỉ được liên kết một hồ sơ Auth. Khi sinh viên nhập mã khôi phục, máy chủ kiểm tra lại hồ sơ còn `student/active`; mã đã cấp không còn dùng được nếu tài khoản bị khóa. Thao tác này đã triển khai trên **VNUF-security-test**; vẫn cần thử trọn luồng trên thiết bị trước khi chuyển sang production.
 
 ## Giới hạn đang chấp nhận trên bản test
 

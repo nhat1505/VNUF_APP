@@ -175,6 +175,14 @@ Deno.serve(async req => {
       .select('id,email,status,role').eq('account_id',id).maybeSingle();
     if (error) return reply({}, 503);
     if (profile && profile.status !== 'active') return denied();
+    const requestedRole = body.vai_tro;
+    if (requestedRole !== undefined && requestedRole !== 'student' && requestedRole !== 'teacher') {
+      return reply({}, 400);
+    }
+    if (profile && requestedRole && profile.role !== requestedRole) return denied();
+    // The public MSV roster is only for students. Teacher accounts must have
+    // an existing profile issued by an administrator.
+    if (!profile && requestedRole === 'teacher') return denied();
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))),
       b => b.toString(16).padStart(2,'0')).join('');
     const email = 'sv-' + hash.slice(0,48) + '@vnuf-test.example.com';

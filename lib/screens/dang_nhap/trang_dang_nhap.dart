@@ -798,6 +798,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                 final ketQua = await goiEdgeFunctionTaiKhoan({
                   'action': 'dat_mat_khau',
                   'tai_khoan': taiKhoan,
+                  'vai_tro': laGiangVien ? 'teacher' : 'student',
                   'mat_khau_moi': mkMoi,
                   'sdt': sdt,
                   'email_khoi_phuc': emailKhoiPhuc,
@@ -920,7 +921,8 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     }
 
     final ketQua = await goiEdgeFunctionTaiKhoan(
-        {'action': 'dang_nhap', 'tai_khoan': taiKhoan, 'mat_khau': matKhau});
+        {'action': 'dang_nhap', 'tai_khoan': taiKhoan, 'mat_khau': matKhau,
+         'vai_tro': vaiTroDuocChon == 'Giảng viên' ? 'teacher' : 'student'});
     if (!mounted) return;
 
     bool matKhauDung;
