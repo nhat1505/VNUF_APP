@@ -28,9 +28,9 @@ class DichVuThongBaoFcm {
           options: DefaultFirebaseOptions.currentPlatform);
       _sanSang = true;
       FirebaseMessaging.onMessage.listen((message) {
-        _nhanVaoHopThu(message);
+        final canHienThi = _nhanVaoHopThu(message);
         final notification = message.notification;
-        if (notification != null) {
+        if (canHienThi && notification != null) {
           unawaited(DichVuThongBaoThietBi.hienThi(
               notification.title ?? 'Bài tập mới',
               notification.body ?? 'Giảng viên vừa đăng bài tập mới.'));
@@ -43,27 +43,27 @@ class DichVuThongBaoFcm {
     }
   }
 
-  static void _nhanVaoHopThu(RemoteMessage message) {
+  static bool _nhanVaoHopThu(RemoteMessage message) {
     if (_choSinhVien == null) {
       _choXuLy.add(message);
-      return;
+      return false;
     }
     final title =
         message.notification?.title ?? message.data['title']?.toString();
     final body = message.notification?.body ?? message.data['body']?.toString();
-    if (title == null || body == null) return;
+    if (title == null || body == null) return false;
     final destination = message.data['destination']?.toString();
-    if (_choSinhVien == true && destination == 'duyet_nhat_ky') return;
+    if (_choSinhVien == true && destination == 'duyet_nhat_ky') return false;
     if (_choSinhVien == false &&
         destination != 'duyet_nhat_ky' &&
         destination != 'he_thong') {
-      return;
+      return false;
     }
     if (destination == 'he_thong' && message.data['event_id'] != null) {
       final id = 'publisher_${message.data['event_id']}';
       final danhSach =
           _choSinhVien! ? DataBaseGiaLap.thongBaoSV : DataBaseGiaLap.thongBaoGV;
-      if (danhSach.any((e) => e['id'] == id)) return;
+      if (danhSach.any((e) => e['id'] == id)) return false;
       danhSach.insert(0, {
         'id': id,
         'loai': 'he_thong',
@@ -79,12 +79,12 @@ class DichVuThongBaoFcm {
       } else {
         TrangThaiUngDung.thongBaoGVPhienBanNotifier.value++;
       }
-      return;
+      return true;
     }
     final id = message.messageId;
     final danhSach =
         _choSinhVien! ? DataBaseGiaLap.thongBaoSV : DataBaseGiaLap.thongBaoGV;
-    if (id != null && danhSach.any((e) => e['fcmId'] == id)) return;
+    if (id != null && danhSach.any((e) => e['fcmId'] == id)) return false;
     final eventId = message.data['event_id']?.toString();
     final eventType = message.data['event_type']?.toString() ?? 'INSERT';
     final eventVersion = message.data['event_version']?.toString() ?? '';
@@ -92,6 +92,9 @@ class DichVuThongBaoFcm {
         ? null
         : 'content_${destination}_${eventType}_$eventId'
             '${eventType == 'UPDATE' && eventVersion.isNotEmpty ? '_$eventVersion' : ''}';
+    if (suKienId != null && danhSach.any((e) => e['id'] == suKienId)) {
+      return false;
+    }
     DataBaseGiaLap.themThongBao(
       choSinhVien: _choSinhVien!,
       loai: message.data['loai'] == 'he_thong' ? 'he_thong' : 'noi_dung_moi',
@@ -101,6 +104,7 @@ class DichVuThongBaoFcm {
       fcmId: id,
       suKienId: suKienId,
     );
+    return true;
   }
 
   static Future<void> _napThongBao(bool choSinhVien) async {
@@ -200,6 +204,7 @@ class DichVuThongBaoFcm {
   static Future<void> tatVaiTro() async {
     ++_phien;
     _choSinhVien = null;
+    _choXuLy.clear();
     if (!_sanSang) return;
     try {
       await Future.wait([

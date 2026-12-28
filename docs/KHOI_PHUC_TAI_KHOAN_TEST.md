@@ -1,4 +1,4 @@
-# Khôi phục tài khoản VNUF test (chuẩn bị v0.9.2)
+# Khôi phục tài khoản VNUF test (v0.9.2)
 
 ## Quy trình miễn phí
 

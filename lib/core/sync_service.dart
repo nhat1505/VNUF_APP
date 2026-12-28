@@ -305,10 +305,12 @@ class SyncService {
         if (userId == null) return;
         final profile = await client
             .from('app_profiles')
-            .select('role')
+            .select('role,status,account_id')
             .eq('id', userId)
             .maybeSingle()
             .timeout(const Duration(seconds: 8));
+        if (profile?['status'] != 'active') return;
+        final accountId = profile?['account_id']?.toString();
         final laNhanVien =
             profile?['role'] == 'teacher' || profile?['role'] == 'owner';
 
@@ -317,6 +319,14 @@ class SyncService {
           try {
             final action = item['action'];
             final data = item['data'];
+            if ((action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY') &&
+                (profile?['role'] != 'student' ||
+                    data is! Map ||
+                    data['maSV']?.toString() != accountId)) {
+              // Giữ nhật ký offline cho đúng sinh viên đã tạo nó. Thiết bị
+              // dùng chung có thể đã chuyển sang tài khoản khác.
+              continue;
+            }
             if (action == 'INSERT_BAI_TAP' &&
                 data is Map &&
                 data['id']?.toString().startsWith('bt_mau_') == true) {
@@ -428,6 +438,10 @@ class SyncService {
                 'id': 'httk_$thongTu',
                 'duLieuJson': data['duLieuJson']
               }).timeout(gioiHanCho);
+            } else {
+              // Phiên bản app mới có thể thêm action khác. Không xóa sự kiện
+              // chưa xử lý khỏi hàng đợi.
+              continue;
             }
             dsThanhCong.add(key);
           } catch (e) {
@@ -447,6 +461,8 @@ class SyncService {
   static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
     List<Map<String, dynamic>> dsTuMay,
     List<Map<String, dynamic>> dsCucBoHienTai, {
+    required String? role,
+    required String? accountId,
     bool moiNhatLenDau = true,
     bool giuBaiTapMau = false,
   }) async {
@@ -472,6 +488,14 @@ class SyncService {
       final data = suKien['data'];
       final action = (suKien['action'] ?? '').toString();
       if (data is! Map || data['id'] == null) continue;
+      final laNhatKy = action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY';
+      if (laNhatKy) {
+        if (role != 'student' || data['maSV']?.toString() != accountId) {
+          continue;
+        }
+      } else if (role != 'teacher' && role != 'owner') {
+        continue;
+      }
       final id = data['id'].toString();
 
       if (action.startsWith('DELETE_')) {
@@ -514,6 +538,17 @@ class SyncService {
       // trắng ở đúng bước gọi Supabase bên dưới (đây là bước main() đang
       // await TRƯỚC KHI chạy runApp()).
       const gioiHanCho = Duration(seconds: 10);
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return;
+      final profile = await client
+          .from('app_profiles')
+          .select('role,status,account_id')
+          .eq('id', userId)
+          .maybeSingle()
+          .timeout(gioiHanCho);
+      if (profile?['status'] != 'active') return;
+      final role = profile?['role']?.toString();
+      final accountId = profile?['account_id']?.toString();
 
       final resNhatKy = await client
           .from('nhat_ky_thuc_tap')
@@ -522,7 +557,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.nhatKyChung = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resNhatKy),
-          DataBaseGiaLap.nhatKyChung);
+          DataBaseGiaLap.nhatKyChung,
+          role: role,
+          accountId: accountId);
 
       // Ngân hàng bài tập: hiển thị CŨ NHẤT lên đầu (Bài 1 ở trên cùng).
       final resBaiTap = await client
@@ -533,6 +570,8 @@ class SyncService {
       DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBaiTap),
           DataBaseGiaLap.nganHangBaiTap,
+          role: role,
+          accountId: accountId,
           moiNhatLenDau: false,
           giuBaiTapMau: true);
 
@@ -543,7 +582,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.bieuMauChungTu = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBieuMau),
-          DataBaseGiaLap.bieuMauChungTu);
+          DataBaseGiaLap.bieuMauChungTu,
+          role: role,
+          accountId: accountId);
 
       final resCamNang = await client
           .from('cam_nang_thuc_tap')
@@ -552,7 +593,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.camNangThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resCamNang),
-          DataBaseGiaLap.camNangThucTap);
+          DataBaseGiaLap.camNangThucTap,
+          role: role,
+          accountId: accountId);
 
       final resTienDo = await client
           .from('tien_do_thuc_tap')
@@ -562,51 +605,43 @@ class SyncService {
       DataBaseGiaLap.tienDoThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resTienDo),
           DataBaseGiaLap.tienDoThucTap,
+          role: role,
+          accountId: accountId,
           moiNhatLenDau: false);
 
       // Hộp thư trong app có thể bù sự kiện dù người dùng không chạm FCM.
       // Lần đồng bộ đầu chỉ ghi mốc, tránh báo lại toàn bộ dữ liệu lịch sử.
       try {
-        final userId = client.auth.currentUser?.id;
-        if (userId != null) {
-          final profile = await client
-              .from('app_profiles')
-              .select('role,account_id')
-              .eq('id', userId)
-              .maybeSingle()
-              .timeout(gioiHanCho);
-          final role = profile?['role']?.toString();
-          if (role == 'student' || role == 'teacher') {
-            final prefs = await SharedPreferences.getInstance();
-            const cacBang = [
-              'nhat_ky',
-              'bai_tap',
-              'bieu_mau',
-              'cam_nang',
-              'tien_do',
-            ];
-            final lanTruoc = {
-              for (final bang in cacBang)
-                bang: DateTime.tryParse(
-                    prefs.getString('last_inbox_sync_${userId}_$bang') ?? ''),
-            };
-            final moiNhat = _buThongBaoSauDongBo(
-              role!,
-              profile?['account_id']?.toString(),
-              lanTruoc,
-              List<Map<String, dynamic>>.from(resNhatKy),
-              List<Map<String, dynamic>>.from(resBaiTap),
-              List<Map<String, dynamic>>.from(resBieuMau),
-              List<Map<String, dynamic>>.from(resCamNang),
-              List<Map<String, dynamic>>.from(resTienDo),
-            );
-            for (final bang in cacBang) {
-              final ngay = moiNhat[bang] ??
-                  lanTruoc[bang] ??
-                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
-              await prefs.setString('last_inbox_sync_${userId}_$bang',
-                  ngay.toUtc().toIso8601String());
-            }
+        if (role == 'student' || role == 'teacher') {
+          final prefs = await SharedPreferences.getInstance();
+          const cacBang = [
+            'nhat_ky',
+            'bai_tap',
+            'bieu_mau',
+            'cam_nang',
+            'tien_do',
+          ];
+          final lanTruoc = {
+            for (final bang in cacBang)
+              bang: DateTime.tryParse(
+                  prefs.getString('last_inbox_sync_${userId}_$bang') ?? ''),
+          };
+          final moiNhat = _buThongBaoSauDongBo(
+            role!,
+            accountId,
+            lanTruoc,
+            List<Map<String, dynamic>>.from(resNhatKy),
+            List<Map<String, dynamic>>.from(resBaiTap),
+            List<Map<String, dynamic>>.from(resBieuMau),
+            List<Map<String, dynamic>>.from(resCamNang),
+            List<Map<String, dynamic>>.from(resTienDo),
+          );
+          for (final bang in cacBang) {
+            final ngay = moiNhat[bang] ??
+                lanTruoc[bang] ??
+                DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+            await prefs.setString('last_inbox_sync_${userId}_$bang',
+                ngay.toUtc().toIso8601String());
           }
         }
       } catch (e) {
