@@ -375,9 +375,14 @@ class DataBaseGiaLap {
     // (VD: 'he_thong') - khi đó ấn vào chỉ đánh dấu đã đọc, không điều hướng.
     String? dich,
     String? fcmId,
+    String? suKienId,
   }) {
+    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
+    if (suKienId != null && danhSach.any((e) => e['id'] == suKienId)) {
+      return;
+    }
     final banGhi = {
-      'id': taoIdDuyNhat('tb'),
+      'id': suKienId ?? taoIdDuyNhat('tb'),
       'loai': loai,
       'tieuDe': tieuDe,
       'noiDung': noiDung,
@@ -386,7 +391,6 @@ class DataBaseGiaLap {
       if (dich != null) 'dich': dich,
       if (fcmId != null) 'fcmId': fcmId,
     };
-    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
     danhSach.insert(0, banGhi);
     SyncService.sapXepMoiNhatLenDau(danhSach);
     if (luuNgay) {

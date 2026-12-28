@@ -4,7 +4,8 @@ import 'database_gia_lap.dart';
 import 'sync_service.dart';
 import 'dich_vu_thong_bao_thiet_bi.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, mapEquals;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform, mapEquals;
 
 class DichVuThongBaoRealtime {
   static RealtimeChannel? _kenh;
@@ -50,7 +51,9 @@ class DichVuThongBaoRealtime {
                 loai: 'nop_moi',
                 tieuDe: 'Nhật ký thực tập mới',
                 noiDung: '$tenSV vừa nộp nhật ký thực tập mới',
-                dich: 'duyet_nhat_ky');
+                dich: 'duyet_nhat_ky',
+                suKienId:
+                    id == null ? null : 'content_duyet_nhat_ky_INSERT_$id');
             _hienThiThongBao('📥 $tenSV vừa nộp nhật ký thực tập mới',
                 const Color(0xFF0284C7));
           },
@@ -110,7 +113,10 @@ class DichVuThongBaoRealtime {
                 noiDung: laDuyet
                     ? 'Nhật ký ngày ${ngayNhatKy ?? ''} của bạn vừa được giảng viên duyệt.'
                     : 'Giảng viên yêu cầu bạn sửa lại nhật ký ngày ${ngayNhatKy ?? ''}.',
-                dich: 'nhat_ky_thuc_tap');
+                dich: 'nhat_ky_thuc_tap',
+                suKienId: id == null
+                    ? null
+                    : 'journal_status_${id}_${trangThai}_${banGhiMoi['updated_at'] ?? ''}');
             _hienThiThongBao(
                 laDuyet
                     ? '✅ Nhật ký của bạn vừa được duyệt'
@@ -159,14 +165,18 @@ class DichVuThongBaoRealtime {
     phienBan.value++;
     if (tieuDeThongBao != null) {
       if (thongBaoCucBo) {
-        await DichVuThongBaoThietBi.hienThi(tieuDeThongBao, noiDungThongBao ?? '');
+        await DichVuThongBaoThietBi.hienThi(
+            tieuDeThongBao, noiDungThongBao ?? '');
       }
       DataBaseGiaLap.themThongBao(
           choSinhVien: true,
           loai: 'noi_dung_moi',
           tieuDe: tieuDeThongBao,
           noiDung: noiDungThongBao ?? '',
-          dich: dichThongBao);
+          dich: dichThongBao,
+          suKienId: id == null || dichThongBao == null
+              ? null
+              : 'content_${dichThongBao}_INSERT_$id');
     }
   }
 
@@ -211,6 +221,8 @@ class DichVuThongBaoRealtime {
       tieuDe: tieuDe,
       noiDung: 'Giảng viên vừa cập nhật nội dung. Mở ứng dụng để xem.',
       dich: dich,
+      suKienId: 'content_${dich}_UPDATE_$id'
+          '${banGhi['updated_at'] == null ? '' : '_${banGhi['updated_at']}'}',
     );
   }
 
@@ -219,21 +231,46 @@ class DichVuThongBaoRealtime {
     var kenh = Supabase.instance.client.channel('thong_bao_sv_noi_dung');
 
     for (final muc in [
-      ('ngan_hang_bai_tap', DataBaseGiaLap.nganHangBaiTap, 'bai_tap',
-          TrangThaiUngDung.baiTapPhienBanNotifier, 'Bài tập được cập nhật'),
-      ('bieu_mau_chung_tu', DataBaseGiaLap.bieuMauChungTu, 'bieu_mau',
-          TrangThaiUngDung.bieuMauPhienBanNotifier, 'Biểu mẫu được cập nhật'),
-      ('cam_nang_thuc_tap', DataBaseGiaLap.camNangThucTap, 'cam_nang',
-          TrangThaiUngDung.camNangPhienBanNotifier, 'Cẩm nang được cập nhật'),
-      ('tien_do_thuc_tap', DataBaseGiaLap.tienDoThucTap, 'tien_do',
-          TrangThaiUngDung.tienDoPhienBanNotifier, 'Tiến độ được cập nhật'),
+      (
+        'ngan_hang_bai_tap',
+        DataBaseGiaLap.nganHangBaiTap,
+        'bai_tap',
+        TrangThaiUngDung.baiTapPhienBanNotifier,
+        'Bài tập được cập nhật'
+      ),
+      (
+        'bieu_mau_chung_tu',
+        DataBaseGiaLap.bieuMauChungTu,
+        'bieu_mau',
+        TrangThaiUngDung.bieuMauPhienBanNotifier,
+        'Biểu mẫu được cập nhật'
+      ),
+      (
+        'cam_nang_thuc_tap',
+        DataBaseGiaLap.camNangThucTap,
+        'cam_nang',
+        TrangThaiUngDung.camNangPhienBanNotifier,
+        'Cẩm nang được cập nhật'
+      ),
+      (
+        'tien_do_thuc_tap',
+        DataBaseGiaLap.tienDoThucTap,
+        'tien_do',
+        TrangThaiUngDung.tienDoPhienBanNotifier,
+        'Tiến độ được cập nhật'
+      ),
     ]) {
       kenh = kenh.onPostgresChanges(
         event: PostgresChangeEvent.update,
         schema: 'public',
         table: muc.$1,
         callback: (payload) => _xuLyCapNhat(
-          Map<String, dynamic>.from(payload.newRecord), muc.$2, muc.$3, muc.$4, muc.$5, muc.$3),
+            Map<String, dynamic>.from(payload.newRecord),
+            muc.$2,
+            muc.$3,
+            muc.$4,
+            muc.$5,
+            muc.$3),
       );
     }
 
@@ -245,7 +282,8 @@ class DichVuThongBaoRealtime {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.nganHangBaiTap, 'bai_tap',
             TrangThaiUngDung.baiTapPhienBanNotifier,
-            thongBaoCucBo: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+            thongBaoCucBo:
+                kIsWeb || defaultTargetPlatform != TargetPlatform.android,
             tieuDeThongBao: 'Bài tập mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm bài tập: ${banGhi['tieuDe'] ?? ''}',
@@ -271,7 +309,8 @@ class DichVuThongBaoRealtime {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.bieuMauChungTu, 'bieu_mau',
             TrangThaiUngDung.bieuMauPhienBanNotifier,
-            thongBaoCucBo: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+            thongBaoCucBo:
+                kIsWeb || defaultTargetPlatform != TargetPlatform.android,
             tieuDeThongBao: 'Biểu mẫu mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm biểu mẫu: ${banGhi['tenBieuMau'] ?? ''}',
@@ -297,7 +336,8 @@ class DichVuThongBaoRealtime {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.camNangThucTap, 'cam_nang',
             TrangThaiUngDung.camNangPhienBanNotifier,
-            thongBaoCucBo: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+            thongBaoCucBo:
+                kIsWeb || defaultTargetPlatform != TargetPlatform.android,
             tieuDeThongBao: 'Cẩm nang mới',
             noiDungThongBao:
                 'Giảng viên vừa thêm cẩm nang: ${banGhi['tieuDe'] ?? ''}',
@@ -323,7 +363,8 @@ class DichVuThongBaoRealtime {
         final banGhi = Map<String, dynamic>.from(payload.newRecord);
         _xuLyThem(banGhi, DataBaseGiaLap.tienDoThucTap, 'tien_do',
             TrangThaiUngDung.tienDoPhienBanNotifier,
-            thongBaoCucBo: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+            thongBaoCucBo:
+                kIsWeb || defaultTargetPlatform != TargetPlatform.android,
             moiNhatLenDau: false,
             tieuDeThongBao: 'Cập nhật tiến độ thực tập',
             noiDungThongBao:

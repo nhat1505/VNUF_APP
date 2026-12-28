@@ -12,9 +12,10 @@ import 'dich_vu_thong_bao_thiet_bi.dart';
 
 /// Thông báo chung trên Android. Không gửi dữ liệu cá nhân qua chủ đề FCM.
 class DichVuThongBaoFcm {
-  static const _chuDeSinhVien = 'bai-tap-moi';
-  static const _chuDeGiangVien = 'vnuf-giang-vien';
-  static const _chuDeHeThong = 'vnuf-he-thong';
+  static const _chuDeSinhVien = 'vnuf-test-bai-tap-moi';
+  static const _chuDeGiangVien = 'vnuf-test-giang-vien';
+  static const _chuDeHeThong = 'vnuf-test-he-thong';
+  static const _chuDeCu = ['bai-tap-moi', 'vnuf-giang-vien', 'vnuf-he-thong'];
   static bool _sanSang = false;
   static int _phien = 0;
   static bool? _choSinhVien;
@@ -27,10 +28,7 @@ class DichVuThongBaoFcm {
           options: DefaultFirebaseOptions.currentPlatform);
       _sanSang = true;
       FirebaseMessaging.onMessage.listen((message) {
-        // Luồng Realtime đã ghi hộp thư cho bài học và nhật ký.
-        if (message.data['destination'] == 'he_thong') {
-          _nhanVaoHopThu(message);
-        }
+        _nhanVaoHopThu(message);
         final notification = message.notification;
         if (notification != null) {
           unawaited(DichVuThongBaoThietBi.hienThi(
@@ -58,7 +56,9 @@ class DichVuThongBaoFcm {
     if (_choSinhVien == true && destination == 'duyet_nhat_ky') return;
     if (_choSinhVien == false &&
         destination != 'duyet_nhat_ky' &&
-        destination != 'he_thong') return;
+        destination != 'he_thong') {
+      return;
+    }
     if (destination == 'he_thong' && message.data['event_id'] != null) {
       final id = 'publisher_${message.data['event_id']}';
       final danhSach =
@@ -85,6 +85,13 @@ class DichVuThongBaoFcm {
     final danhSach =
         _choSinhVien! ? DataBaseGiaLap.thongBaoSV : DataBaseGiaLap.thongBaoGV;
     if (id != null && danhSach.any((e) => e['fcmId'] == id)) return;
+    final eventId = message.data['event_id']?.toString();
+    final eventType = message.data['event_type']?.toString() ?? 'INSERT';
+    final eventVersion = message.data['event_version']?.toString() ?? '';
+    final suKienId = eventId == null || destination == null
+        ? null
+        : 'content_${destination}_${eventType}_$eventId'
+            '${eventType == 'UPDATE' && eventVersion.isNotEmpty ? '_$eventVersion' : ''}';
     DataBaseGiaLap.themThongBao(
       choSinhVien: _choSinhVien!,
       loai: message.data['loai'] == 'he_thong' ? 'he_thong' : 'noi_dung_moi',
@@ -92,6 +99,7 @@ class DichVuThongBaoFcm {
       noiDung: body,
       dich: destination,
       fcmId: id,
+      suKienId: suKienId,
     );
   }
 
@@ -176,6 +184,9 @@ class DichVuThongBaoFcm {
         return;
       }
       await FirebaseMessaging.instance.unsubscribeFromTopic(chuDeKhac);
+      for (final chuDeCu in _chuDeCu) {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(chuDeCu);
+      }
       await _dangKyHeThong();
       await FirebaseMessaging.instance.subscribeToTopic(chuDe);
       if (phien != _phien) {
@@ -194,6 +205,8 @@ class DichVuThongBaoFcm {
       await Future.wait([
         FirebaseMessaging.instance.unsubscribeFromTopic(_chuDeSinhVien),
         FirebaseMessaging.instance.unsubscribeFromTopic(_chuDeGiangVien),
+        FirebaseMessaging.instance.unsubscribeFromTopic(_chuDeHeThong),
+        ..._chuDeCu.map(FirebaseMessaging.instance.unsubscribeFromTopic),
       ]);
     } catch (e) {
       debugPrint('Không hủy đăng ký được thông báo Firebase: $e');

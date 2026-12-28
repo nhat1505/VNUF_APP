@@ -43,6 +43,9 @@ async function accessToken(account: { client_email: string; private_key: string 
 
 Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (Deno.env.get('SUPABASE_URL') !== 'https://mfibuagolgouellgeozb.supabase.co') {
+    return json({ error: 'Unexpected Supabase project' }, 503);
+  }
   const secret = Deno.env.get('BAI_TAP_WEBHOOK_SECRET');
   if (!secret || !await equalSecret(req.headers.get('x-webhook-secret') ?? '', secret)) {
     return json({ error: 'Unauthorized' }, 401);
@@ -54,12 +57,12 @@ Deno.serve(async req => {
     }
     // Chỉ gửi nội dung chung. Các phản hồi cá nhân được xem trong ứng dụng.
     const thongBao: Record<string, { topic: string; title: string; body: string; destination: string }> = {
-      ngan_hang_bai_tap: { topic: 'bai-tap-moi', title: 'Bài tập mới', body: 'Giảng viên vừa đăng bài tập mới. Mở VNUF để xem.', destination: 'bai_tap' },
-      bieu_mau_chung_tu: { topic: 'bai-tap-moi', title: 'Biểu mẫu mới', body: 'Giảng viên vừa cập nhật biểu mẫu. Mở VNUF để xem.', destination: 'bieu_mau' },
-      cam_nang_thuc_tap: { topic: 'bai-tap-moi', title: 'Cẩm nang mới', body: 'Giảng viên vừa thêm cẩm nang. Mở VNUF để xem.', destination: 'cam_nang' },
-      tien_do_thuc_tap: { topic: 'bai-tap-moi', title: 'Tiến độ mới', body: 'Giảng viên vừa cập nhật tiến độ thực tập.', destination: 'tien_do' },
-      nhat_ky_thuc_tap: { topic: 'vnuf-giang-vien', title: 'Nhật ký mới', body: 'Có nhật ký thực tập mới. Mở VNUF để xem.', destination: 'duyet_nhat_ky' },
-      thong_bao_nha_phat_hanh: { topic: 'vnuf-he-thong', title: 'Thông báo VNUF', body: 'Nhà phát hành vừa đăng thông báo mới. Mở VNUF để xem.', destination: 'he_thong' },
+      ngan_hang_bai_tap: { topic: 'vnuf-test-bai-tap-moi', title: 'Bài tập mới', body: 'Giảng viên vừa đăng bài tập mới. Mở VNUF để xem.', destination: 'bai_tap' },
+      bieu_mau_chung_tu: { topic: 'vnuf-test-bai-tap-moi', title: 'Biểu mẫu mới', body: 'Giảng viên vừa cập nhật biểu mẫu. Mở VNUF để xem.', destination: 'bieu_mau' },
+      cam_nang_thuc_tap: { topic: 'vnuf-test-bai-tap-moi', title: 'Cẩm nang mới', body: 'Giảng viên vừa thêm cẩm nang. Mở VNUF để xem.', destination: 'cam_nang' },
+      tien_do_thuc_tap: { topic: 'vnuf-test-bai-tap-moi', title: 'Tiến độ mới', body: 'Giảng viên vừa cập nhật tiến độ thực tập.', destination: 'tien_do' },
+      nhat_ky_thuc_tap: { topic: 'vnuf-test-giang-vien', title: 'Nhật ký mới', body: 'Có nhật ký thực tập mới. Mở VNUF để xem.', destination: 'duyet_nhat_ky' },
+      thong_bao_nha_phat_hanh: { topic: 'vnuf-test-he-thong', title: 'Thông báo VNUF', body: 'Nhà phát hành vừa đăng thông báo mới. Mở VNUF để xem.', destination: 'he_thong' },
     };
     const tin = thongBao[event.table];
     if (!tin || !Object.hasOwn(thongBao, event.table)) {
@@ -72,21 +75,11 @@ Deno.serve(async req => {
       tin.body = String(event.record.noi_dung ?? tin.body).slice(0, 500);
     }
     if (event.type === 'UPDATE') {
-      if (!event.old_record || Object.keys(event.old_record).length <= 1) {
-        return json({ skipped: true, reason: 'Previous values unavailable' });
-      }
-      const fields: Record<string, string[]> = {
-        ngan_hang_bai_tap: ['tieuDe', 'noiDung', 'monHoc'],
-        bieu_mau_chung_tu: ['tenBieuMau', 'noiDung', 'duongDan'],
-        cam_nang_thuc_tap: ['tieuDe', 'noiDung', 'duongDan'],
-        tien_do_thuc_tap: ['tuan', 'noiDung', 'trangThai'],
-        nhat_ky_thuc_tap: ['trangThai'],
-      };
-      if (!Object.hasOwn(fields, event.table) ||
-          !fields[event.table].some(key => JSON.stringify(event.record[key]) !== JSON.stringify(event.old_record?.[key]))) {
+      // Content tables are edited by teachers; webhook old_record often has
+      // only the primary key, so it cannot reliably compare changed fields.
+      if (event.table === 'nhat_ky_thuc_tap' || event.table === 'thong_bao_nha_phat_hanh') {
         return json({ skipped: true });
       }
-      if (event.table === 'nhat_ky_thuc_tap') return json({ skipped: true });
       tin.title = 'Nội dung học tập được cập nhật';
       tin.body = 'Giảng viên vừa cập nhật nội dung. Mở VNUF để xem.';
     }
@@ -101,8 +94,12 @@ Deno.serve(async req => {
           topic: tin.topic,
           notification: { title: tin.title, body: tin.body },
           data: { destination: tin.destination, loai: tin.destination === 'he_thong' ? 'he_thong' : 'noi_dung_moi',
-            event_id: String(event.record.id) },
-          android: { notification: { channel_id: 'vnuf_assignments' } },
+            event_id: String(event.record.id), event_type: event.type,
+            event_version: String(event.record.updated_at ?? '') },
+          android: { notification: {
+            channel_id: 'vnuf_assignments',
+            tag: `${event.table}_${event.type}_${event.record.id}_${event.record.updated_at ?? ''}`,
+          } },
         } }),
       });
     if (!response.ok) throw new Error('FCM failed: ' + response.status);
