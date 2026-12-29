@@ -31,10 +31,10 @@
 - `docs/production_password_recovery.sql` đã được áp dụng trên production. Bảng yêu cầu khôi phục chỉ dành cho `service_role`; `anon` và `authenticated` không được gọi trực tiếp hàm đổi mật khẩu bằng mã.
 - Hàm `xac-thuc-tai-khoan` đã triển khai riêng lên Supabase production, gồm đăng nhập MSV, email khôi phục và mã do owner cấp. Mã trên `main` và ổ D đã đồng bộ; vẫn cần thử toàn bộ luồng trên máy thật.
 - Token chat AI phiên bản 2 chỉ mang mã kiểm tra có HMAC, không chứa hash mật khẩu. Hàm chat vẫn chấp nhận token phiên bản 1 đã cấp trước đây cho tới khi tự hết hạn (tối đa 14 ngày).
-- Hàm FCM của bản test đã sửa để gửi đúng chủ đề `vnuf-test-*` và đã triển khai lại. Script `docs/production-edge-functions/deploy-notifications.ps1` đã chuẩn bị cấu hình production bằng khóa Firebase nằm ngoài repo; chưa chạy trên production.
+- Hàm FCM của bản test gửi đúng chủ đề `vnuf-test-*` và đã triển khai lại. Trên production, `docs/production-edge-functions/deploy-notifications.ps1` đã cấu hình `FIREBASE_SERVICE_ACCOUNT`, `BAI_TAP_WEBHOOK_SECRET`, triển khai hàm `gui-thong-bao-bai-tap` và tạo webhook cho sáu bảng. Đã kiểm tra hai secret tồn tại và truy vấn xác nhận đủ sáu trigger `vnuf_prod_notify_content`. Khóa Firebase nằm ngoài repo.
 
 ## Vẫn cần nghiệm thu trước khi gọi là hoàn tất
 
 - Production còn dùng tài khoản MSV cũ, chưa liên kết Auth cho sinh viên/giảng viên. Cần kiểm thử khôi phục trên thiết bị và liên kết danh tính Auth để hàng đợi đồng bộ chạy đầy đủ trên production.
-- Production chưa có webhook FCM cho các bảng nội dung; thông báo nền chỉ hoạt động sau khi triển khai webhook và kiểm tra trên hai thiết bị.
+- FCM production đã được cấu hình ở máy chủ; còn cần kiểm tra thông báo thực nhận khi app ở nền trên thiết bị, quyền thông báo và việc không gửi trùng.
 - Cần kiểm thử trên hai máy: tạo, sửa, duyệt nhật ký, mất mạng rồi kết nối lại, hộp thư không trùng và thông báo khi app ở nền.
