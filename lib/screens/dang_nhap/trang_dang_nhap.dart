@@ -801,7 +801,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   'mat_khau_moi': mkMoi,
                   'sdt': sdt,
                   'email_khoi_phuc': emailKhoiPhuc,
-                  'mat_khau_ban_dau': taiKhoan,
+                  'mat_khau_ban_dau': laGiangVien ? 'admin' : taiKhoan,
                 }, onHttpError: (status) => maLoiHttp = status);
                 if (ketQua == null || ketQua['thanh_cong'] != true) {
                   if (!ctx.mounted) return;
@@ -879,6 +879,76 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     ));
   }
 
+  Future<bool> _boSungEmailKhoiPhuc(String taiKhoan, String matKhau) async {
+    final controller = TextEditingController();
+    var dangLuu = false;
+    final completed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('Bổ sung email khôi phục'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Tài khoản đã tạo trước đây cần email để quản trị viên cấp mã đổi mật khẩu khi cần.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(
+                    labelText: 'Email khôi phục',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: dangLuu ? null : () => Navigator.pop(dialogContext, false),
+                child: const Text('Hủy đăng nhập'),
+              ),
+              FilledButton(
+                onPressed: dangLuu ? null : () async {
+                  final email = controller.text.trim().toLowerCase();
+                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ||
+                      email.length > 254) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Email khôi phục không hợp lệ.'),
+                    ));
+                    return;
+                  }
+                  setDialogState(() => dangLuu = true);
+                  final result = await goiEdgeFunctionTaiKhoan({
+                    'action': 'cap_nhat_email_khoi_phuc',
+                    'tai_khoan': taiKhoan,
+                    'mat_khau_cu': matKhau,
+                    'email_khoi_phuc': email,
+                  });
+                  if (!dialogContext.mounted) return;
+                  if (result?['thanh_cong'] == true) {
+                    Navigator.pop(dialogContext, true);
+                  } else {
+                    setDialogState(() => dangLuu = false);
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(
+                      content: Text('Chưa lưu được email. Kiểm tra kết nối rồi thử lại.'),
+                    ));
+                  }
+                },
+                child: Text(dangLuu ? 'Đang lưu...' : 'Lưu email'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
+    return completed == true;
+  }
+
   void xuLyDangNhap() async {
     final taiKhoan = _taiKhoanController.text.trim();
     final matKhau = _matKhauController.text.trim();
@@ -952,6 +1022,14 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         matKhauDung = false;
       } else if (ketQuaChuoi == 'dung') {
         matKhauDung = true;
+        if (vaiTroDuocChon != 'Giảng viên' &&
+            ketQua['thieu_email_khoi_phuc'] == true) {
+          final daLuuEmail = await _boSungEmailKhoiPhuc(taiKhoan, matKhau);
+          if (!mounted || !daLuuEmail) {
+            await KetSatBaoMat.xoa('ai_session_$taiKhoan');
+            return;
+          }
+        }
         await prefs.remove('sai_pass_count_$taiKhoan');
         _dongBoSauDangNhap();
       } else if (ketQuaChuoi == 'chua_co') {

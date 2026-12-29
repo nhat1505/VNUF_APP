@@ -23,8 +23,15 @@
 // (dùng service role, tự động bỏ qua RLS) mới cần đụng vào bảng này.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import roster from './msv.json' with { type: 'json' };
 
 const SO_LAN_SAI_TOI_DA = 5;
+const ownerActions = new Set([
+  'danh_sach_khoi_phuc', 'duyet_khoi_phuc',
+  'cap_lai_ma_khoi_phuc', 'tu_choi_khoi_phuc',
+]);
+const emailValid = (value: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 
 function corsHeaders() {
   return {
@@ -49,6 +56,22 @@ async function hashMatKhau(matKhauGoc: string, salt: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+async function hashMsv(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function codeDigest(accountId: string, code: string, secret: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key,
+    new TextEncoder().encode(`${accountId}:${code}`));
+  return Array.from(new Uint8Array(signature))
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function taoSalt(): string {
@@ -99,8 +122,149 @@ Deno.serve(async (req) => {
     const action = body?.action as string;
     const taiKhoan = (body?.tai_khoan ?? '').toString().trim();
 
+    if (ownerActions.has(action)) {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      if (!token) return traVe({}, 401);
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+      if (!anonKey) return traVe({}, 503);
+      const auth = createClient(Deno.env.get('SUPABASE_URL')!, anonKey,
+        { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+      const { data: verified, error: authError } = await auth.getUser(token);
+      if (authError || !verified.user) return traVe({}, 401);
+      const { data: owner, error: ownerError } = await supabase
+        .from('app_profiles').select('role,status')
+        .eq('id', verified.user.id).maybeSingle();
+      if (ownerError) return traVe({}, 503);
+      if (owner?.role !== 'owner' || owner.status !== 'active') {
+        return traVe({}, 403);
+      }
+
+      if (action === 'danh_sach_khoi_phuc') {
+        const { data, error } = await supabase
+          .from('legacy_password_recovery_requests')
+          .select('id,account_id,recovery_email,status,requested_at,issued_at,code_expires_at')
+          .in('status', ['pending', 'issued'])
+          .order('requested_at', { ascending: false }).limit(100);
+        return error ? traVe({}, 503) : traVe({ yeu_cau: data });
+      }
+
+      const requestId = body?.request_id;
+      if (typeof requestId !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+        return traVe({}, 400);
+      }
+      const { data: request, error } = await supabase
+        .from('legacy_password_recovery_requests')
+        .select('id,account_id,recovery_email,status,requested_at,issued_at')
+        .eq('id', requestId).maybeSingle();
+      if (error) return traVe({}, 503);
+      if (!request) return traVe({}, 404);
+      if (action === 'tu_choi_khoi_phuc') {
+        const { data, error: updateError } = await supabase
+          .from('legacy_password_recovery_requests')
+          .update({ status: 'denied', code_hash: null, code_expires_at: null })
+          .eq('id', requestId).in('status', ['pending', 'issued'])
+          .select('id').maybeSingle();
+        return updateError ? traVe({}, 503) : traVe({ thanh_cong: !!data });
+      }
+      const reissue = action === 'cap_lai_ma_khoi_phuc';
+      if (request.status !== (reissue ? 'issued' : 'pending')) {
+        return traVe({}, 409);
+      }
+      if (!reissue && Date.parse(request.requested_at) < Date.now() - 24 * 60 * 60 * 1000) {
+        await supabase.from('legacy_password_recovery_requests')
+          .update({ status: 'expired' }).eq('id', requestId).eq('status', 'pending');
+        return traVe({}, 410);
+      }
+      if (reissue && Date.parse(request.issued_at) > Date.now() - 60_000) {
+        return traVe({}, 429);
+      }
+      const { data: account, error: accountError } = await supabase
+        .from('tai_khoan_dang_nhap').select('tai_khoan')
+        .eq('tai_khoan', request.account_id)
+        .eq('recovery_email', request.recovery_email).maybeSingle();
+      if (accountError) return traVe({}, 503);
+      if (!account) return traVe({}, 409);
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000)
+        .padStart(8, '0');
+      const codeHash = await codeDigest(request.account_id, code,
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const now = new Date();
+      const expires = new Date(now.getTime() + 10 * 60_000).toISOString();
+      const { data: updated, error: updateError } = await supabase
+        .from('legacy_password_recovery_requests').update({
+          status: 'issued', code_hash: codeHash, attempts: 0,
+          issued_at: now.toISOString(), code_expires_at: expires,
+          approved_by: verified.user.id,
+        }).eq('id', requestId).eq('status', request.status)
+        .select('id').maybeSingle();
+      if (updateError) return traVe({}, 503);
+      if (!updated) return traVe({}, 409);
+      return traVe({ thanh_cong: true, ma: code,
+        email_khoi_phuc: request.recovery_email, het_han: expires });
+    }
+
     if (!taiKhoan) {
       return traVe({ loi: 'Thiếu tai_khoan' }, 400);
+    }
+
+    if (action === 'yeu_cau_khoi_phuc') {
+      const recoveryEmail = typeof body?.email_khoi_phuc === 'string'
+        ? body.email_khoi_phuc.trim().toLowerCase() : '';
+      if (!emailValid(recoveryEmail)) return traVe({}, 400);
+      const generic = { thanh_cong: true };
+      const { data: account, error } = await supabase
+        .from('tai_khoan_dang_nhap').select('recovery_email')
+        .eq('tai_khoan', taiKhoan).maybeSingle();
+      if (error) return traVe({}, 503);
+      if (!account || account.recovery_email !== recoveryEmail ||
+          taiKhoan === 'vnuf2026admin') return traVe(generic);
+      const { data: existing, error: existingError } = await supabase
+        .from('legacy_password_recovery_requests')
+        .select('id,status,requested_at,code_expires_at')
+        .eq('account_id', taiKhoan)
+        .order('requested_at', { ascending: false }).limit(1).maybeSingle();
+      if (existingError) return traVe({}, 503);
+      if (existing && ['pending', 'issued'].includes(existing.status)) {
+        const stale = existing.status === 'pending'
+          ? Date.parse(existing.requested_at) < Date.now() - 24 * 60 * 60 * 1000
+          : Date.parse(existing.code_expires_at) < Date.now();
+        if (!stale) return traVe(generic);
+        await supabase.from('legacy_password_recovery_requests')
+          .update({ status: 'expired' }).eq('id', existing.id)
+          .eq('status', existing.status);
+      }
+      if (existing && Date.parse(existing.requested_at) > Date.now() - 15 * 60_000) {
+        return traVe(generic);
+      }
+      const inserted = await supabase
+        .from('legacy_password_recovery_requests')
+        .insert({ account_id: taiKhoan, recovery_email: recoveryEmail });
+      if (inserted.error && inserted.error.code !== '23505') {
+        return traVe({}, 503);
+      }
+      return traVe(generic);
+    }
+
+    if (action === 'nhap_ma_khoi_phuc') {
+      const code = body?.ma;
+      const password = body?.mat_khau_moi;
+      if (typeof code !== 'string' || !/^\d{8}$/.test(code) ||
+          typeof password !== 'string' || password.length < 6 ||
+          password.length > 128 || password === taiKhoan) {
+        return traVe({}, 400);
+      }
+      const salt = taoSalt();
+      const hash = await hashMatKhau(password, salt);
+      const codeHash = await codeDigest(taiKhoan, code,
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { data: done, error } = await supabase
+        .rpc('complete_legacy_password_recovery', {
+          p_account_id: taiKhoan, p_code_hash: codeHash,
+          p_new_password_hash: hash, p_new_salt: salt,
+        });
+      if (error) return traVe({}, 503);
+      return traVe({ thanh_cong: done === true });
     }
 
     // ---------------------------------------------------------
@@ -112,15 +276,19 @@ Deno.serve(async (req) => {
 
       const { data: ban, error } = await supabase
         .from('tai_khoan_dang_nhap')
-        .select('mat_khau_hash, salt, sdt, so_lan_sai')
+        .select('mat_khau_hash, salt, sdt, so_lan_sai, recovery_email')
         .eq('tai_khoan', taiKhoan)
         .maybeSingle();
 
-      if (error) return traVe({ loi: error.message }, 500);
+      if (error) return traVe({}, 503);
 
       if (!ban) {
-        // Chưa từng thiết lập mật khẩu trên server -> client tự xử lý luồng
-        // "thiết lập lần đầu" (không phải lỗi).
+        const laGiangVien = taiKhoan === 'vnuf2026admin';
+        const hopLe = laGiangVien || roster.includes(await hashMsv(taiKhoan));
+        const matKhauBanDau = laGiangVien ? 'admin' : taiKhoan;
+        if (!hopLe || matKhau !== matKhauBanDau) {
+          return traVe({ ket_qua: 'sai' });
+        }
         return traVe({ ket_qua: 'chua_co' });
       }
 
@@ -143,6 +311,8 @@ Deno.serve(async (req) => {
           ket_qua: 'dung',
           sdt_an: ban.sdt ? anSdt(ban.sdt) : null,
           ai_token: await issueAiToken(taiKhoan, ban.mat_khau_hash),
+          thieu_email_khoi_phuc: taiKhoan !== 'vnuf2026admin' &&
+            !ban.recovery_email,
         });
       } else {
         const soLanSaiMoi = soLanSaiHienTai + 1;
@@ -157,6 +327,42 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (action === 'cap_nhat_email_khoi_phuc') {
+      const recoveryEmail = typeof body?.email_khoi_phuc === 'string'
+        ? body.email_khoi_phuc.trim().toLowerCase() : '';
+      if (!emailValid(recoveryEmail) || taiKhoan === 'vnuf2026admin') {
+        return traVe({}, 400);
+      }
+      const oldPassword = body?.mat_khau_cu;
+      if (typeof oldPassword !== 'string' || !oldPassword) return traVe({}, 403);
+      const { data: account, error } = await supabase
+        .from('tai_khoan_dang_nhap')
+        .select('mat_khau_hash,salt,so_lan_sai,recovery_email')
+        .eq('tai_khoan', taiKhoan).maybeSingle();
+      if (error) return traVe({}, 503);
+      if (!account || (account.so_lan_sai ?? 0) >= SO_LAN_SAI_TOI_DA) {
+        return traVe({}, 403);
+      }
+      if (await hashMatKhau(oldPassword, account.salt ?? '') !==
+          account.mat_khau_hash) {
+        await supabase.from('tai_khoan_dang_nhap')
+          .update({ so_lan_sai: (account.so_lan_sai ?? 0) + 1 })
+          .eq('tai_khoan', taiKhoan).eq('mat_khau_hash', account.mat_khau_hash);
+        return traVe({}, 403);
+      }
+      if (account.recovery_email) {
+        return traVe({ thanh_cong: account.recovery_email === recoveryEmail });
+      }
+      const { data: updated, error: updateError } = await supabase
+        .from('tai_khoan_dang_nhap')
+        .update({ recovery_email: recoveryEmail })
+        .eq('tai_khoan', taiKhoan).is('recovery_email', null)
+        .eq('mat_khau_hash', account.mat_khau_hash)
+        .select('tai_khoan').maybeSingle();
+      if (updateError) return traVe({}, 503);
+      return traVe({ thanh_cong: !!updated });
+    }
+
     // ---------------------------------------------------------
     // 2. LẤY SỐ ĐIỆN THOẠI ĐÃ CHE (bước 1 của "Quên mật khẩu")
     // ---------------------------------------------------------
@@ -167,7 +373,7 @@ Deno.serve(async (req) => {
         .eq('tai_khoan', taiKhoan)
         .maybeSingle();
 
-      if (error) return traVe({ loi: error.message }, 500);
+      if (error) return traVe({}, 503);
       if (!ban || !ban.sdt) {
         return traVe({ ton_tai: false });
       }
@@ -175,8 +381,8 @@ Deno.serve(async (req) => {
     }
 
     // ---------------------------------------------------------
-    // 3. ĐẶT MẬT KHẨU (dùng chung cho: thiết lập lần đầu, đổi mật khẩu khi
-    //    đã đăng nhập, và đặt lại mật khẩu sau khi xác thực OTP thành công).
+    // 3. ĐẶT MẬT KHẨU: kích hoạt lần đầu hoặc đổi bằng mật khẩu cũ.
+    //    Khôi phục bằng mã dùng action riêng và giao dịch SQL một lần.
     //    Mật khẩu MỚI được hash NGAY TẠI SERVER bằng salt mới sinh ra ở đây
     //    — client chỉ gửi mật khẩu dạng chữ thường qua HTTPS, không tự tính
     //    hash rồi gửi hash lên (tránh client "áp đặt" hash tuỳ ý).
@@ -184,32 +390,71 @@ Deno.serve(async (req) => {
     if (action === 'dat_mat_khau') {
       const matKhauMoi = (body?.mat_khau_moi ?? '').toString();
       const sdt = body?.sdt ? (body.sdt as string).toString().trim() : null;
-
-      if (matKhauMoi.length < 4) {
-        return traVe({ loi: 'Mật khẩu cần tối thiểu 4 ký tự' }, 400);
+      const recoveryEmail = typeof body?.email_khoi_phuc === 'string'
+        ? body.email_khoi_phuc.trim().toLowerCase() : null;
+      if (matKhauMoi.length < 6 || matKhauMoi.length > 128 ||
+          matKhauMoi === taiKhoan ||
+          (taiKhoan === 'vnuf2026admin' && matKhauMoi === 'admin') ||
+          (sdt !== null && !/^\d{10,15}$/.test(sdt)) ||
+          (recoveryEmail !== null && !emailValid(recoveryEmail))) {
+        return traVe({}, 400);
       }
-
+      const { data: existing, error: lookupError } = await supabase
+        .from('tai_khoan_dang_nhap')
+        .select('mat_khau_hash,salt,so_lan_sai')
+        .eq('tai_khoan', taiKhoan).maybeSingle();
+      if (lookupError) return traVe({}, 503);
       const saltMoi = taoSalt();
       const hashMoi = await hashMatKhau(matKhauMoi, saltMoi);
-
-      const banGhi: Record<string, unknown> = {
-        tai_khoan: taiKhoan,
-        mat_khau_hash: hashMoi,
-        salt: saltMoi,
-        so_lan_sai: 0,
-      };
-      if (sdt) banGhi.sdt = sdt;
-
-      const { error } = await supabase
-        .from('tai_khoan_dang_nhap')
-        .upsert(banGhi);
-
-      if (error) return traVe({ loi: error.message }, 500);
+      if (existing) {
+        if ((existing.so_lan_sai ?? 0) >= SO_LAN_SAI_TOI_DA) {
+          return traVe({}, 403);
+        }
+        const oldPassword = body?.mat_khau_cu;
+        const oldHash = typeof oldPassword === 'string'
+          ? await hashMatKhau(oldPassword, existing.salt ?? '') : '';
+        if (oldHash !== existing.mat_khau_hash) {
+          await supabase.from('tai_khoan_dang_nhap')
+            .update({ so_lan_sai: (existing.so_lan_sai ?? 0) + 1 })
+            .eq('tai_khoan', taiKhoan).eq('mat_khau_hash', existing.mat_khau_hash);
+          return traVe({}, 403);
+        }
+        const changes: Record<string, unknown> = {
+          mat_khau_hash: hashMoi, salt: saltMoi, so_lan_sai: 0,
+        };
+        if (sdt) changes.sdt = sdt;
+        if (recoveryEmail) changes.recovery_email = recoveryEmail;
+        const { data: changed, error } = await supabase
+          .from('tai_khoan_dang_nhap').update(changes)
+          .eq('tai_khoan', taiKhoan)
+          .eq('mat_khau_hash', existing.mat_khau_hash)
+          .select('tai_khoan').maybeSingle();
+        if (error) return traVe({}, 503);
+        if (!changed) return traVe({}, 409);
+        const cancelled = await supabase
+          .from('legacy_password_recovery_requests')
+          .update({ status: 'expired', code_hash: null })
+          .eq('account_id', taiKhoan).in('status', ['pending', 'issued']);
+        if (cancelled.error) console.error('Could not expire recovery requests', cancelled.error);
+      } else {
+        const laGiangVien = taiKhoan === 'vnuf2026admin';
+        const allowed = laGiangVien || roster.includes(await hashMsv(taiKhoan));
+        const expected = laGiangVien ? 'admin' : taiKhoan;
+        if (!allowed || body?.mat_khau_ban_dau !== expected ||
+            !recoveryEmail) return traVe({}, 403);
+        const { error } = await supabase.from('tai_khoan_dang_nhap').insert({
+          tai_khoan: taiKhoan, mat_khau_hash: hashMoi, salt: saltMoi,
+          so_lan_sai: 0, recovery_email: recoveryEmail,
+          ...(sdt ? { sdt } : {}),
+        });
+        if (error) return traVe({}, error.code === '23505' ? 409 : 503);
+      }
       return traVe({ thanh_cong: true });
     }
 
     return traVe({ loi: `Không hỗ trợ action "${action}"` }, 400);
   } catch (e) {
-    return traVe({ loi: String(e) }, 500);
+    console.error('Account function failed', e);
+    return traVe({}, 503);
   }
 });

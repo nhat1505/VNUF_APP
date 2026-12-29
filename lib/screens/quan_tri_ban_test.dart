@@ -211,10 +211,6 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
 
   Future<void> _taiYeuCau() async {
     if (_dangTai) return;
-    if (_isProduction) {
-      if (mounted) setState(() => _yeuCau = []);
-      return;
-    }
     setState(() => _dangTai = true);
     final result = await goiEdgeFunctionTaiKhoan({
       'action': 'danh_sach_khoi_phuc',
@@ -266,8 +262,9 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
   }
 
   Future<void> _hienThiMa(String accountId, String email, String code) async {
+    final tenMoiTruong = _isProduction ? 'VNUF' : 'VNUF test';
     final message =
-        'Mã đặt lại mật khẩu VNUF test cho tài khoản $accountId: $code. '
+        'Mã đặt lại mật khẩu $tenMoiTruong cho tài khoản $accountId: $code. '
         'Mã dùng một lần và hết hạn sau 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.';
     await showDialog<void>(
       context: context,
@@ -302,7 +299,7 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                 scheme: 'mailto',
                 path: email,
                 query:
-                    'subject=${Uri.encodeComponent('Mã khôi phục VNUF test')}'
+                    'subject=${Uri.encodeComponent('Mã khôi phục $tenMoiTruong')}'
                     '&body=${Uri.encodeComponent(message)}',
               );
               try {
@@ -946,11 +943,7 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
           const Text('Email hỗ trợ: $emailHoTroTest'),
           const SizedBox(height: 20),
           if (_dangTai) const Center(child: CircularProgressIndicator()),
-          if (_isProduction)
-            const Center(
-                child: Text(
-                    'Duyệt mã khôi phục MSV trên production sẽ có trong v0.9.2.')),
-          if (!_isProduction && !_dangTai && _yeuCau.isEmpty)
+          if (!_dangTai && _yeuCau.isEmpty)
             const Center(child: Text('Chưa có yêu cầu khôi phục.')),
           for (final row in _yeuCau)
             _theDuLieu(Padding(

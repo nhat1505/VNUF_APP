@@ -943,15 +943,18 @@ void _hienThiDoiMatKhau(BuildContext contextGoc, String taiKhoan) {
                   backgroundColor: Colors.red));
               return;
             }
-            if (mkMoiController.text.length < 6) {
+            if (mkMoiController.text.length < 6 ||
+                mkMoiController.text.length > 128 ||
+                mkMoiController.text == taiKhoan) {
               messengerGoc.showSnackBar(const SnackBar(
-                  content: Text('Mật khẩu mới cần tối thiểu 6 ký tự!'),
+                  content: Text('Mật khẩu mới cần 6–128 ký tự và khác tài khoản!'),
                   backgroundColor: Colors.red));
               return;
             }
             final ketQua = await goiEdgeFunctionTaiKhoan({
               'action': 'dat_mat_khau',
               'tai_khoan': taiKhoan,
+              'mat_khau_cu': mkCuController.text,
               'mat_khau_moi': mkMoiController.text,
             });
             if (ketQua == null || ketQua['thanh_cong'] != true) {
