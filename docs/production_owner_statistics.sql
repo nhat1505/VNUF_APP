@@ -14,8 +14,11 @@ begin
   end if;
 
   with account_rows as (
-    select p.role, (p.status = 'active') as can_sign_in, false as legacy
+    select p.role,
+           (p.status = 'active' and coalesce(l.so_lan_sai, 0) < 5) as can_sign_in,
+           (l.tai_khoan is not null) as legacy
     from public.app_profiles p
+    left join public.tai_khoan_dang_nhap l on l.tai_khoan = p.account_id
     union all
     select case when l.tai_khoan = 'vnuf2026admin' then 'teacher'
                 else 'student' end as role,
@@ -42,13 +45,21 @@ begin
                0 as sort_group,
                jsonb_build_object(
                  'account_id', coalesce(p.account_id, p.email),
-                 'role', p.role, 'status', p.status,
-                 'source', 'auth', 'email', p.email,
-                 'phone_masked', null,
+                 'role', p.role,
+                 'status', case when p.status = 'active' and
+                                coalesce(l.so_lan_sai, 0) >= 5
+                                then 'locked' else p.status end,
+                 'source', case when l.tai_khoan is null then 'auth'
+                                else 'legacy_auth' end,
+                 'email', case when l.tai_khoan is null then p.email
+                                else l.recovery_email end,
+                 'phone_masked', case when nullif(btrim(l.sdt), '') is null
+                                      then null else '***' || right(btrim(l.sdt), 3) end,
                  'created_at', p.created_at,
                  'last_seen_at', null, 'open_count', 0
                ) as row_data
         from public.app_profiles p
+        left join public.tai_khoan_dang_nhap l on l.tai_khoan = p.account_id
         union all
         select l.tai_khoan as account_id,
                1 as sort_group,

@@ -39,6 +39,7 @@ function corsHeaders() {
     'Access-Control-Allow-Headers':
       'authorization, x-client-info, apikey, content-type',
     'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
   };
 }
 
@@ -108,6 +109,89 @@ async function issueAiToken(accountId: string, passwordHash: string): Promise<st
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key,
     new TextEncoder().encode(message)));
   return `${message}.${base64Url(signature)}`;
+}
+
+// Legacy passwords stay in tai_khoan_dang_nhap. Auth receives a separate,
+// server-derived credential so the MSV/default password is never an Auth login.
+async function authCredential(accountId: string, passwordHash: string) {
+  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!secret) throw new Error('Auth signing key unavailable');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  async function sign(value: string) {
+    return base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key,
+      new TextEncoder().encode(value))));
+  }
+  return {
+    email: `legacy-${await sign(`email:${accountId}`)}@vnuf-legacy.example.com`,
+    password: await sign(`password:${accountId}:${passwordHash}`),
+  };
+}
+
+async function issueLegacyRefreshToken(
+  service: ReturnType<typeof createClient>, accountId: string,
+  passwordHash: string,
+): Promise<string> {
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!anonKey) throw new Error('Anon key unavailable');
+  const auth = createClient(url, anonKey,
+    { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+  const credential = await authCredential(accountId, passwordHash);
+  const role = accountId === 'vnuf2026admin' ? 'teacher' : 'student';
+  const { data: current, error: lookupError } = await service
+    .from('app_profiles').select('id,email,role,status')
+    .eq('account_id', accountId).maybeSingle();
+  if (lookupError) throw lookupError;
+  let profile = current;
+  if (profile) {
+    if (profile.status !== 'active' || profile.role !== role ||
+        profile.email !== credential.email) {
+      throw new Error('Legacy Auth profile mismatch');
+    }
+  } else {
+    const { data: created, error: createError } = await service.auth.admin.createUser({
+      email: credential.email, password: credential.password, email_confirm: true,
+    });
+    if (createError || !created.user) throw createError ?? new Error('Auth create failed');
+    const { data: inserted, error: insertError } = await service.from('app_profiles')
+      .insert({ id: created.user.id, email: credential.email,
+        account_id: accountId, role, status: 'active' })
+      .select('id,email,role,status').single();
+    if (insertError || !inserted) {
+      await service.auth.admin.deleteUser(created.user.id);
+      throw insertError ?? new Error('Auth profile create failed');
+    }
+    profile = inserted;
+  }
+  let signed = await auth.signInWithPassword(credential);
+  if (signed.error && current) {
+    // A legacy password change/recovery rotates the derived Auth credential.
+    const updated = await service.auth.admin.updateUserById(profile.id,
+      { password: credential.password });
+    if (updated.error) throw updated.error;
+    signed = await auth.signInWithPassword(credential);
+  }
+  if (signed.error || !signed.data.session ||
+      signed.data.user?.id !== profile.id) {
+    throw signed.error ?? new Error('Auth identity mismatch');
+  }
+  return signed.data.session.refresh_token;
+}
+
+async function rotateLegacyAuthPassword(
+  service: ReturnType<typeof createClient>, accountId: string,
+  passwordHash: string,
+) {
+  const { data: profile, error } = await service.from('app_profiles')
+    .select('id,email').eq('account_id', accountId).maybeSingle();
+  if (error) throw error;
+  if (!profile) return;
+  const credential = await authCredential(accountId, passwordHash);
+  if (profile.email !== credential.email) throw new Error('Legacy Auth profile mismatch');
+  const updated = await service.auth.admin.updateUserById(profile.id,
+    { password: credential.password });
+  if (updated.error) throw updated.error;
 }
 
 Deno.serve(async (req) => {
@@ -267,6 +351,7 @@ Deno.serve(async (req) => {
           p_new_password_hash: hash, p_new_salt: salt,
         });
       if (error) return traVe({}, 503);
+      if (done === true) await rotateLegacyAuthPassword(supabase, taiKhoan, hash);
       return traVe({ thanh_cong: done === true });
     }
 
@@ -310,8 +395,11 @@ Deno.serve(async (req) => {
             .update({ so_lan_sai: 0 })
             .eq('tai_khoan', taiKhoan);
         }
+        const refreshToken = await issueLegacyRefreshToken(
+          supabase, taiKhoan, ban.mat_khau_hash);
         return traVe({
           ket_qua: 'dung',
+          refresh_token: refreshToken,
           sdt_an: ban.sdt ? anSdt(ban.sdt) : null,
           ai_token: await issueAiToken(taiKhoan, ban.mat_khau_hash),
           thieu_email_khoi_phuc: taiKhoan !== 'vnuf2026admin' &&
@@ -452,6 +540,7 @@ Deno.serve(async (req) => {
         });
         if (error) return traVe({}, error.code === '23505' ? 409 : 503);
       }
+      await rotateLegacyAuthPassword(supabase, taiKhoan, hashMoi);
       return traVe({ thanh_cong: true });
     }
 

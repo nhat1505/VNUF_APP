@@ -625,14 +625,34 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   final _matKhauController = TextEditingController();
   bool _luuMatKhau = false;
 
-  void _dongBoSauDangNhap() {
+  void _dongBoSauDangNhap(String taiKhoan) {
     if (Supabase.instance.client.auth.currentSession == null) return;
     unawaited(() async {
       try {
+        final client = Supabase.instance.client;
+        final userId = client.auth.currentUser?.id;
+        if (userId == null) return;
+        final profile = await client.from('app_profiles')
+            .select('account_id,role,status').eq('id', userId)
+            .maybeSingle().timeout(const Duration(seconds: 8));
+        final expectedRole = taiKhoan == 'vnuf2026admin'
+            ? 'teacher' : 'student';
+        if (profile?['account_id'] != taiKhoan ||
+            profile?['role'] != expectedRole ||
+            profile?['status'] != 'active') {
+          await client.auth.signOut();
+          return;
+        }
         await SyncService.dongBoLenMay();
         await SyncService.keoDuLieuVeMay();
       } catch (e) {
         debugPrint('Đồng bộ sau đăng nhập chưa hoàn tất: $e');
+        // Never reuse an unverified Auth session from a previous account.
+        try {
+          await Supabase.instance.client.auth.signOut();
+        } catch (_) {
+          // Offline sign-out may fail; no data sync is allowed in this path.
+        }
       }
     }());
   }
@@ -817,17 +837,26 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
                   return;
                 }
 
-                // The production legacy account function issues an AI session
-                // only after verifying the newly saved password at login.
+                // The production bridge issues the Auth session only after
+                // verifying the newly saved legacy password.
                 if (!laBanTest) {
-                  await goiEdgeFunctionTaiKhoan({
+                  final verified = await goiEdgeFunctionTaiKhoan({
                     'action': 'dang_nhap',
                     'tai_khoan': taiKhoan,
                     'mat_khau': mkMoi,
                   });
+                  if (verified?['ket_qua'] != 'dung' ||
+                      Supabase.instance.client.auth.currentSession == null) {
+                    if (!ctx.mounted) return;
+                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                      content: Text('Đã lưu mật khẩu. Hãy đăng nhập lại khi máy chủ sẵn sàng.'),
+                      backgroundColor: Colors.orange,
+                    ));
+                    return;
+                  }
                 }
 
-                _dongBoSauDangNhap();
+                _dongBoSauDangNhap(taiKhoan);
 
                 final prefs = await SharedPreferences.getInstance();
                 final saltCucBo = taoSalt();
@@ -1007,9 +1036,18 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       return;
     }
 
+    int? maLoiMayChu;
     final ketQua = await goiEdgeFunctionTaiKhoan(
-        {'action': 'dang_nhap', 'tai_khoan': taiKhoan, 'mat_khau': matKhau});
+        {'action': 'dang_nhap', 'tai_khoan': taiKhoan, 'mat_khau': matKhau},
+        onHttpError: (status) => maLoiMayChu = status);
     if (!mounted) return;
+    if (maLoiMayChu != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Máy chủ chưa xác thực được tài khoản. Hãy thử lại sau.'),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
 
     bool matKhauDung;
     bool taiKhoanBiKhoa = false;
@@ -1031,7 +1069,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           }
         }
         await prefs.remove('sai_pass_count_$taiKhoan');
-        _dongBoSauDangNhap();
+        _dongBoSauDangNhap(taiKhoan);
       } else if (ketQuaChuoi == 'chua_co') {
         chuaTungThietLap = true;
         final mkMacDinh = (vaiTroDuocChon == 'Giảng viên') ? 'admin' : taiKhoan;
