@@ -31,6 +31,7 @@
 - `docs/production_password_recovery.sql` đã được áp dụng trên production. Bảng yêu cầu khôi phục chỉ dành cho `service_role`; `anon` và `authenticated` không được gọi trực tiếp hàm đổi mật khẩu bằng mã.
 - Hàm `xac-thuc-tai-khoan` đã triển khai riêng lên Supabase production, gồm đăng nhập MSV, email khôi phục và mã do owner cấp. Mã trên `main` và ổ D đã đồng bộ; vẫn cần thử toàn bộ luồng trên máy thật.
 - Token chat AI phiên bản 2 chỉ mang mã kiểm tra có HMAC, không chứa hash mật khẩu. Hàm chat vẫn chấp nhận token phiên bản 1 đã cấp trước đây cho tới khi tự hết hạn (tối đa 14 ngày).
+- Hàm FCM của bản test đã sửa để gửi đúng chủ đề `vnuf-test-*` và đã triển khai lại. Script `docs/production-edge-functions/deploy-notifications.ps1` đã chuẩn bị cấu hình production bằng khóa Firebase nằm ngoài repo; chưa chạy trên production.
 
 ## Vẫn cần nghiệm thu trước khi gọi là hoàn tất
 
