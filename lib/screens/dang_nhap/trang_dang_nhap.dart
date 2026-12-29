@@ -628,6 +628,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
   void _dongBoSauDangNhap(String taiKhoan) {
     if (Supabase.instance.client.auth.currentSession == null) return;
     unawaited(() async {
+      var daXacMinhTaiKhoan = false;
       try {
         final client = Supabase.instance.client;
         final userId = client.auth.currentUser?.id;
@@ -643,15 +644,18 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           await client.auth.signOut();
           return;
         }
+        daXacMinhTaiKhoan = true;
         await SyncService.dongBoLenMay();
         await SyncService.keoDuLieuVeMay();
       } catch (e) {
         debugPrint('Đồng bộ sau đăng nhập chưa hoàn tất: $e');
-        // Never reuse an unverified Auth session from a previous account.
-        try {
-          await Supabase.instance.client.auth.signOut();
-        } catch (_) {
-          // Offline sign-out may fail; no data sync is allowed in this path.
+        if (!daXacMinhTaiKhoan) {
+          // Never reuse an unverified Auth session from a previous account.
+          try {
+            await Supabase.instance.client.auth.signOut();
+          } catch (_) {
+            // Offline sign-out may fail; no data sync is allowed in this path.
+          }
         }
       }
     }());
