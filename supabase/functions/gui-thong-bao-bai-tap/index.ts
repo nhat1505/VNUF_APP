@@ -52,14 +52,29 @@ Deno.serve(async req => {
     if (!['INSERT', 'UPDATE'].includes(event.type) || event.schema !== 'public' || !event.record?.id) {
       return json({ error: 'Unexpected event' }, 400);
     }
+    const projectUrl = Deno.env.get('SUPABASE_URL');
+    const topics = projectUrl === 'https://mfibuagolgouellgeozb.supabase.co'
+      ? {
+        student: 'vnuf-test-bai-tap-moi',
+        teacher: 'vnuf-test-giang-vien',
+        system: 'vnuf-test-he-thong',
+      }
+      : projectUrl === 'https://ocuqykkbohdkvbndutlc.supabase.co'
+      ? {
+        student: 'bai-tap-moi',
+        teacher: 'vnuf-giang-vien',
+        system: 'vnuf-he-thong',
+      }
+      : null;
+    if (!topics) throw new Error('Unexpected Supabase project');
     // Chỉ gửi nội dung chung. Các phản hồi cá nhân được xem trong ứng dụng.
     const thongBao: Record<string, { topic: string; title: string; body: string; destination: string }> = {
-      ngan_hang_bai_tap: { topic: 'bai-tap-moi', title: 'Bài tập mới', body: 'Giảng viên vừa đăng bài tập mới. Mở VNUF để xem.', destination: 'bai_tap' },
-      bieu_mau_chung_tu: { topic: 'bai-tap-moi', title: 'Biểu mẫu mới', body: 'Giảng viên vừa cập nhật biểu mẫu. Mở VNUF để xem.', destination: 'bieu_mau' },
-      cam_nang_thuc_tap: { topic: 'bai-tap-moi', title: 'Cẩm nang mới', body: 'Giảng viên vừa thêm cẩm nang. Mở VNUF để xem.', destination: 'cam_nang' },
-      tien_do_thuc_tap: { topic: 'bai-tap-moi', title: 'Tiến độ mới', body: 'Giảng viên vừa cập nhật tiến độ thực tập.', destination: 'tien_do' },
-      nhat_ky_thuc_tap: { topic: 'vnuf-giang-vien', title: 'Nhật ký mới', body: 'Có nhật ký thực tập mới. Mở VNUF để xem.', destination: 'duyet_nhat_ky' },
-      thong_bao_nha_phat_hanh: { topic: 'vnuf-he-thong', title: 'Thông báo VNUF', body: 'Nhà phát hành vừa đăng thông báo mới. Mở VNUF để xem.', destination: 'he_thong' },
+      ngan_hang_bai_tap: { topic: topics.student, title: 'Bài tập mới', body: 'Giảng viên vừa đăng bài tập mới. Mở VNUF để xem.', destination: 'bai_tap' },
+      bieu_mau_chung_tu: { topic: topics.student, title: 'Biểu mẫu mới', body: 'Giảng viên vừa cập nhật biểu mẫu. Mở VNUF để xem.', destination: 'bieu_mau' },
+      cam_nang_thuc_tap: { topic: topics.student, title: 'Cẩm nang mới', body: 'Giảng viên vừa thêm cẩm nang. Mở VNUF để xem.', destination: 'cam_nang' },
+      tien_do_thuc_tap: { topic: topics.student, title: 'Tiến độ mới', body: 'Giảng viên vừa cập nhật tiến độ thực tập.', destination: 'tien_do' },
+      nhat_ky_thuc_tap: { topic: topics.teacher, title: 'Nhật ký mới', body: 'Có nhật ký thực tập mới. Mở VNUF để xem.', destination: 'duyet_nhat_ky' },
+      thong_bao_nha_phat_hanh: { topic: topics.system, title: 'Thông báo VNUF', body: 'Nhà phát hành vừa đăng thông báo mới. Mở VNUF để xem.', destination: 'he_thong' },
     };
     const tin = thongBao[event.table];
     if (!tin || !Object.hasOwn(thongBao, event.table)) {
@@ -101,7 +116,8 @@ Deno.serve(async req => {
           topic: tin.topic,
           notification: { title: tin.title, body: tin.body },
           data: { destination: tin.destination, loai: tin.destination === 'he_thong' ? 'he_thong' : 'noi_dung_moi',
-            event_id: String(event.record.id) },
+            event_id: String(event.record.id), event_type: event.type,
+            event_version: String(event.record.updated_at ?? '') },
           android: { notification: { channel_id: 'vnuf_assignments' } },
         } }),
       });
