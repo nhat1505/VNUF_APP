@@ -375,9 +375,14 @@ class DataBaseGiaLap {
     // (VD: 'he_thong') - khi đó ấn vào chỉ đánh dấu đã đọc, không điều hướng.
     String? dich,
     String? fcmId,
+    String? suKienId,
   }) {
+    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
+    if (suKienId != null && danhSach.any((e) => e['id'] == suKienId)) {
+      return;
+    }
     final banGhi = {
-      'id': taoIdDuyNhat('tb'),
+      'id': suKienId ?? taoIdDuyNhat('tb'),
       'loai': loai,
       'tieuDe': tieuDe,
       'noiDung': noiDung,
@@ -386,9 +391,15 @@ class DataBaseGiaLap {
       if (dich != null) 'dich': dich,
       if (fcmId != null) 'fcmId': fcmId,
     };
-    final danhSach = choSinhVien ? thongBaoSV : thongBaoGV;
     danhSach.insert(0, banGhi);
-    SyncService.sapXepMoiNhatLenDau(danhSach);
+    // Event IDs are stable for deduplication, but do not contain a timestamp.
+    // Order notifications by their own time instead of parsing the ID.
+    danhSach.sort((a, b) {
+      final ngayA = DateTime.tryParse(a['thoiGian']?.toString() ?? '');
+      final ngayB = DateTime.tryParse(b['thoiGian']?.toString() ?? '');
+      return (ngayB ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(ngayA ?? DateTime.fromMillisecondsSinceEpoch(0));
+    });
     if (luuNgay) {
       luuVaoBoNho(choSinhVien ? 'thong_bao_sv' : 'thong_bao_gv');
     }

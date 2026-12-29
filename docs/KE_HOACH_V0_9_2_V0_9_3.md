@@ -22,4 +22,15 @@
 - [ ] Thử Realtime khi app mở, FCM khi app ở nền và đồng bộ hộp thư sau khi mở lại.
 - [ ] Đối chiếu webhook và Firebase riêng cho môi trường test và production. Không gửi dữ liệu cá nhân qua chủ đề FCM chung.
 
-Triển khai từng mục trên bản test trước; chỉ đưa lên main khi đạt điều kiện nghiệm thu.
+## Phần đã đưa vào main để thử với Supabase chính thức
+
+- App dùng đúng Supabase production theo cấu hình build hiện tại. Chủ đề FCM của test và production được tách riêng.
+- Hộp thư dùng ID sự kiện ổn định để tránh lặp tin khi Realtime, FCM và thao tác tải lại cùng nhận một bản ghi. Tin được xếp theo thời gian nhận.
+- Hàng đợi đồng bộ giữ nguyên sự kiện khi có xung đột; thao tác xóa hoặc duyệt chỉ ghi khi phiên bản trên máy chủ chưa đổi.
+- `docs/production_sync_revisions.sql` đã được áp dụng trên production. Cả 5 bảng nội dung có `updated_at` và trigger cập nhật. Không dùng `supabase db push` với toàn bộ thư mục migrations của repo trên production vì các migration cũ dành riêng cho test.
+
+## Vẫn cần nghiệm thu trước khi gọi là hoàn tất
+
+- Production còn dùng tài khoản MSV cũ, chưa liên kết Auth cho sinh viên/giảng viên. Vì vậy luồng khôi phục bằng mã và hàng đợi đồng bộ có xác thực của bản test chưa chạy đầy đủ trên production.
+- Production chưa có webhook FCM cho các bảng nội dung; thông báo nền chỉ hoạt động sau khi triển khai webhook và kiểm tra trên hai thiết bị.
+- Cần kiểm thử trên hai máy: tạo, sửa, duyệt nhật ký, mất mạng rồi kết nối lại, hộp thư không trùng và thông báo khi app ở nền.

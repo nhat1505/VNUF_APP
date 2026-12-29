@@ -38,6 +38,7 @@ class SyncService {
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
   static bool _dangDongBo = false;
+  static bool _dangKeo = false;
   static Future<void> _khoaHangDoi = Future.value();
 
   static Future<void> moHopHangDoi() async {
@@ -75,6 +76,177 @@ class SyncService {
     final ketQua = _khoaHangDoi.then((_) => congViec());
     _khoaHangDoi = ketQua.then((_) {}, onError: (_) {});
     return ketQua;
+  }
+
+  static bool _giaTriGiong(Object? a, Object? b) {
+    if (a == b) return true;
+    if (a == null || b == null) return false;
+    final first = DateTime.tryParse(a.toString());
+    final second = DateTime.tryParse(b.toString());
+    if (first != null && second != null) {
+      return first.isAtSameMomentAs(second);
+    }
+    return a.toString() == b.toString();
+  }
+
+  static Future<void> _chenMotLan(SupabaseClient client, String bang,
+      Map<String, dynamic> data, Duration gioiHanCho) async {
+    try {
+      await client.from(bang).insert(data).timeout(gioiHanCho);
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+      final existing = await client
+          .from(bang)
+          .select('*')
+          .eq('id', data['id'])
+          .maybeSingle()
+          .timeout(gioiHanCho);
+      if (existing == null ||
+          data.entries.any(
+              (entry) => !_giaTriGiong(existing[entry.key], entry.value))) {
+        rethrow;
+      }
+    }
+  }
+
+  static Future<bool> _xoaNeuChuaDoi(SupabaseClient client, String bang,
+      Map<String, dynamic> data, Duration gioiHanCho) async {
+    final existing = await client
+        .from(bang)
+        .select('*')
+        .eq('id', data['id'])
+        .maybeSingle()
+        .timeout(gioiHanCho);
+    if (existing == null) return true;
+    final revision = data['updated_at']?.toString();
+    if (revision != null && !_giaTriGiong(existing['updated_at'], revision)) {
+      return false;
+    }
+    if (revision == null &&
+        data.entries.any((entry) =>
+            entry.key != 'updated_at' &&
+            !_giaTriGiong(existing[entry.key], entry.value))) {
+      return false;
+    }
+    final currentRevision = existing['updated_at']?.toString();
+    if (currentRevision == null) return false;
+    final deleted = await client
+        .from(bang)
+        .delete()
+        .eq('id', data['id'])
+        .eq('updated_at', currentRevision)
+        .select('id')
+        .maybeSingle()
+        .timeout(gioiHanCho);
+    return deleted != null;
+  }
+
+  static void _baoXungDotXoa(String ten, Object? suKienId) {
+    DataBaseGiaLap.themThongBao(
+      choSinhVien: false,
+      loai: 'he_thong',
+      tieuDe: '$ten đã thay đổi ở thiết bị khác',
+      noiDung: 'Nội dung chưa được xóa. Hãy tải lại và kiểm tra.',
+      suKienId: 'sync_conflict_$suKienId',
+    );
+  }
+
+  // Bù thông báo khi FCM đến lúc app đóng nhưng người dùng không chạm vào tin.
+  // Mốc là thời gian từ bản ghi máy chủ, không phụ thuộc đồng hồ thiết bị.
+  static Map<String, DateTime> _buThongBaoSauDongBo(
+    String role,
+    String? accountId,
+    Map<String, DateTime?> lanTruoc,
+    List<Map<String, dynamic>> nhatKy,
+    List<Map<String, dynamic>> baiTap,
+    List<Map<String, dynamic>> bieuMau,
+    List<Map<String, dynamic>> camNang,
+    List<Map<String, dynamic>> tienDo,
+  ) {
+    final moiNhat = <String, DateTime>{};
+
+    DateTime? phienBan(Map<String, dynamic> row) =>
+        DateTime.tryParse(row['updated_at']?.toString() ?? '');
+
+    void quanSat(String bang, Map<String, dynamic> row,
+        void Function(DateTime, DateTime) thongBao) {
+      final ngay = phienBan(row);
+      if (ngay == null) return;
+      final cu = lanTruoc[bang];
+      final moi = moiNhat[bang] ??
+          cu ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+      if (ngay.isAfter(moi)) moiNhat[bang] = ngay;
+      if (cu != null && ngay.isAfter(cu)) thongBao(ngay, cu);
+    }
+
+    if (role == 'student') {
+      for (final muc in [
+        (baiTap, 'bai_tap', 'Bài tập'),
+        (bieuMau, 'bieu_mau', 'Biểu mẫu'),
+        (camNang, 'cam_nang', 'Cẩm nang'),
+        (tienDo, 'tien_do', 'Tiến độ'),
+      ]) {
+        for (final row in muc.$1) {
+          quanSat(muc.$2, row, (ngay, cu) {
+            final id = row['id']?.toString();
+            if (id == null) return;
+            final ngayTao =
+                DateTime.tryParse(row['thoi_gian_tao']?.toString() ?? '');
+            final laMoi = ngayTao != null && ngayTao.isAfter(cu);
+            DataBaseGiaLap.themThongBao(
+              choSinhVien: true,
+              loai: 'noi_dung_moi',
+              tieuDe: laMoi ? '${muc.$3} mới' : '${muc.$3} được cập nhật',
+              noiDung: 'Giảng viên vừa cập nhật nội dung. Mở VNUF để xem.',
+              dich: muc.$2,
+              suKienId: 'content_${muc.$2}_${laMoi ? 'INSERT' : 'UPDATE'}_$id'
+                  '${laMoi ? '' : '_${row['updated_at']}'}',
+            );
+          });
+        }
+      }
+      for (final row in nhatKy) {
+        quanSat('nhat_ky', row, (_, cu) {
+          if (row['maSV']?.toString() != accountId) return;
+          final trangThai = row['trangThai']?.toString();
+          if (trangThai != 'Đã duyệt' && trangThai != 'Yêu cầu sửa') return;
+          final id = row['id']?.toString();
+          if (id == null) return;
+          DataBaseGiaLap.themThongBao(
+            choSinhVien: true,
+            loai: trangThai == 'Đã duyệt' ? 'duyet' : 'yeu_cau_sua',
+            tieuDe: trangThai == 'Đã duyệt'
+                ? 'Nhật ký đã được duyệt'
+                : 'Yêu cầu chỉnh sửa nhật ký',
+            noiDung: 'Giảng viên vừa cập nhật nhật ký của bạn.',
+            dich: 'nhat_ky_thuc_tap',
+            suKienId: 'journal_status_${id}_${trangThai}_${row['updated_at']}',
+          );
+        });
+      }
+    } else if (role == 'teacher') {
+      for (final row in nhatKy) {
+        quanSat('nhat_ky', row, (_, cu) {
+          final id = row['id']?.toString();
+          final ngayTao =
+              DateTime.tryParse(row['thoi_gian_tao']?.toString() ?? '');
+          if (id == null || ngayTao == null || !ngayTao.isAfter(cu)) {
+            return;
+          }
+          DataBaseGiaLap.themThongBao(
+            choSinhVien: false,
+            loai: 'nop_moi',
+            tieuDe: 'Nhật ký thực tập mới',
+            noiDung: 'Có nhật ký thực tập mới. Mở VNUF để xem.',
+            dich: 'duyet_nhat_ky',
+            suKienId: 'content_duyet_nhat_ky_INSERT_$id',
+          );
+        });
+      }
+    }
+
+    return moiNhat;
   }
 
   static void khoiDongLangNgheMang() {
@@ -133,10 +305,12 @@ class SyncService {
         if (userId == null) return;
         final profile = await client
             .from('app_profiles')
-            .select('role')
+            .select('role,status,account_id')
             .eq('id', userId)
             .maybeSingle()
             .timeout(const Duration(seconds: 8));
+        if (profile?['status'] != 'active') return;
+        final accountId = profile?['account_id']?.toString();
         final laNhanVien =
             profile?['role'] == 'teacher' || profile?['role'] == 'owner';
 
@@ -145,6 +319,14 @@ class SyncService {
           try {
             final action = item['action'];
             final data = item['data'];
+            if ((action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY') &&
+                (profile?['role'] != 'student' ||
+                    data is! Map ||
+                    data['maSV']?.toString() != accountId)) {
+              // Giữ nhật ký offline cho đúng sinh viên đã tạo nó. Thiết bị
+              // dùng chung có thể đã chuyển sang tài khoản khác.
+              continue;
+            }
             if (action == 'INSERT_BAI_TAP' &&
                 data is Map &&
                 data['id']?.toString().startsWith('bt_mau_') == true) {
@@ -153,11 +335,16 @@ class SyncService {
             }
             if (!laNhanVien &&
                 const {
-                  'INSERT_BAI_TAP', 'DELETE_BAI_TAP',
-                  'INSERT_BIEU_MAU', 'DELETE_BIEU_MAU',
-                  'INSERT_CAM_NANG', 'DELETE_CAM_NANG',
-                  'INSERT_TIEN_DO', 'DELETE_TIEN_DO',
-                  'UPDATE_HTTK', 'UPDATE_TRANG_THAI',
+                  'INSERT_BAI_TAP',
+                  'DELETE_BAI_TAP',
+                  'INSERT_BIEU_MAU',
+                  'DELETE_BIEU_MAU',
+                  'INSERT_CAM_NANG',
+                  'DELETE_CAM_NANG',
+                  'INSERT_TIEN_DO',
+                  'DELETE_TIEN_DO',
+                  'UPDATE_HTTK',
+                  'UPDATE_TRANG_THAI',
                 }.contains(action)) {
               // Giữ trong hàng đợi tới khi tài khoản giảng viên đăng nhập.
               continue;
@@ -168,60 +355,79 @@ class SyncService {
             const gioiHanCho = Duration(seconds: 8);
 
             if (action == 'INSERT_NHAT_KY') {
-              await client
-                  .from('nhat_ky_thuc_tap')
-                  .upsert(data)
-                  .timeout(gioiHanCho);
+              await _chenMotLan(client, 'nhat_ky_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'UPDATE_TRANG_THAI') {
-              await client
-                  .from('nhat_ky_thuc_tap')
-                  .update({'trangThai': data['trangThai']}).match(
-                      {'id': data['id']}).timeout(gioiHanCho);
+              final revision = data['updated_at']?.toString();
+              final updated = revision == null
+                  ? await client
+                      .from('nhat_ky_thuc_tap')
+                      .update({'trangThai': data['trangThai']})
+                      .eq('id', data['id'])
+                      .eq('trangThai', 'Chờ duyệt')
+                      .select('id')
+                      .maybeSingle()
+                      .timeout(gioiHanCho)
+                  : await client
+                      .from('nhat_ky_thuc_tap')
+                      .update({'trangThai': data['trangThai']})
+                      .eq('id', data['id'])
+                      .eq('updated_at', revision)
+                      .select('id')
+                      .maybeSingle()
+                      .timeout(gioiHanCho);
+              if (updated == null) {
+                DataBaseGiaLap.themThongBao(
+                  choSinhVien: false,
+                  loai: 'he_thong',
+                  tieuDe: 'Nhật ký đã thay đổi ở thiết bị khác',
+                  noiDung:
+                      'Hãy mở lại nhật ký trước khi duyệt hoặc yêu cầu sửa.',
+                  dich: 'duyet_nhat_ky',
+                  suKienId: 'sync_conflict_${item['id_su_kien']}',
+                );
+              }
             } else if (action == 'DELETE_NHAT_KY') {
-              await client
-                  .from('nhat_ky_thuc_tap')
-                  .delete()
-                  .match({'id': data['id']}).timeout(gioiHanCho);
+              final deleted = await _xoaNeuChuaDoi(client, 'nhat_ky_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
+              if (!deleted) {
+                DataBaseGiaLap.themThongBao(
+                  choSinhVien: true,
+                  loai: 'he_thong',
+                  tieuDe: 'Nhật ký đã thay đổi ở thiết bị khác',
+                  noiDung: 'Nhật ký chưa được xóa. Hãy tải lại và kiểm tra.',
+                  dich: 'nhat_ky_thuc_tap',
+                  suKienId: 'sync_conflict_${item['id_su_kien']}',
+                );
+              }
             } else if (action == 'INSERT_BAI_TAP') {
-              await client
-                  .from('ngan_hang_bai_tap')
-                  .upsert(data)
-                  .timeout(gioiHanCho);
+              await _chenMotLan(client, 'ngan_hang_bai_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_BAI_TAP') {
-              await client
-                  .from('ngan_hang_bai_tap')
-                  .delete()
-                  .match({'id': data['id']}).timeout(gioiHanCho);
+              final deleted = await _xoaNeuChuaDoi(client, 'ngan_hang_bai_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
+              if (!deleted) _baoXungDotXoa('Bài tập', item['id_su_kien']);
             } else if (action == 'INSERT_BIEU_MAU') {
-              await client
-                  .from('bieu_mau_chung_tu')
-                  .upsert(data)
-                  .timeout(gioiHanCho);
+              await _chenMotLan(client, 'bieu_mau_chung_tu',
+                  Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_BIEU_MAU') {
-              await client
-                  .from('bieu_mau_chung_tu')
-                  .delete()
-                  .match({'id': data['id']}).timeout(gioiHanCho);
+              final deleted = await _xoaNeuChuaDoi(client, 'bieu_mau_chung_tu',
+                  Map<String, dynamic>.from(data), gioiHanCho);
+              if (!deleted) _baoXungDotXoa('Biểu mẫu', item['id_su_kien']);
             } else if (action == 'INSERT_CAM_NANG') {
-              await client
-                  .from('cam_nang_thuc_tap')
-                  .upsert(data)
-                  .timeout(gioiHanCho);
+              await _chenMotLan(client, 'cam_nang_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_CAM_NANG') {
-              await client
-                  .from('cam_nang_thuc_tap')
-                  .delete()
-                  .match({'id': data['id']}).timeout(gioiHanCho);
+              final deleted = await _xoaNeuChuaDoi(client, 'cam_nang_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
+              if (!deleted) _baoXungDotXoa('Cẩm nang', item['id_su_kien']);
             } else if (action == 'INSERT_TIEN_DO') {
-              await client
-                  .from('tien_do_thuc_tap')
-                  .upsert(data)
-                  .timeout(gioiHanCho);
+              await _chenMotLan(client, 'tien_do_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_TIEN_DO') {
-              await client
-                  .from('tien_do_thuc_tap')
-                  .delete()
-                  .match({'id': data['id']}).timeout(gioiHanCho);
+              final deleted = await _xoaNeuChuaDoi(client, 'tien_do_thuc_tap',
+                  Map<String, dynamic>.from(data), gioiHanCho);
+              if (!deleted) _baoXungDotXoa('Tiến độ', item['id_su_kien']);
             } else if (action == 'UPDATE_HTTK') {
               // Mỗi thông tư (99/24/133) lưu ở 1 dòng riêng ('httk_99',
               // 'httk_24', 'httk_133') — KHÔNG dùng chung 1 id 'httk_chinh'
@@ -232,6 +438,10 @@ class SyncService {
                 'id': 'httk_$thongTu',
                 'duLieuJson': data['duLieuJson']
               }).timeout(gioiHanCho);
+            } else {
+              // Phiên bản app mới có thể thêm action khác. Không xóa sự kiện
+              // chưa xử lý khỏi hàng đợi.
+              continue;
             }
             dsThanhCong.add(key);
           } catch (e) {
@@ -251,6 +461,8 @@ class SyncService {
   static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
     List<Map<String, dynamic>> dsTuMay,
     List<Map<String, dynamic>> dsCucBoHienTai, {
+    required String? role,
+    required String? accountId,
     bool moiNhatLenDau = true,
     bool giuBaiTapMau = false,
   }) async {
@@ -276,6 +488,14 @@ class SyncService {
       final data = suKien['data'];
       final action = (suKien['action'] ?? '').toString();
       if (data is! Map || data['id'] == null) continue;
+      final laNhatKy = action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY';
+      if (laNhatKy) {
+        if (role != 'student' || data['maSV']?.toString() != accountId) {
+          continue;
+        }
+      } else if (role != 'teacher' && role != 'owner') {
+        continue;
+      }
       final id = data['id'].toString();
 
       if (action.startsWith('DELETE_')) {
@@ -304,6 +524,8 @@ class SyncService {
   }
 
   static Future<void> keoDuLieuVeMay() async {
+    if (_dangKeo) return;
+    _dangKeo = true;
     try {
       if (Supabase.instance.client.auth.currentSession == null) return;
       final coMang = await coMangThucSu();
@@ -316,6 +538,17 @@ class SyncService {
       // trắng ở đúng bước gọi Supabase bên dưới (đây là bước main() đang
       // await TRƯỚC KHI chạy runApp()).
       const gioiHanCho = Duration(seconds: 10);
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return;
+      final profile = await client
+          .from('app_profiles')
+          .select('role,status,account_id')
+          .eq('id', userId)
+          .maybeSingle()
+          .timeout(gioiHanCho);
+      if (profile?['status'] != 'active') return;
+      final role = profile?['role']?.toString();
+      final accountId = profile?['account_id']?.toString();
 
       final resNhatKy = await client
           .from('nhat_ky_thuc_tap')
@@ -324,7 +557,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.nhatKyChung = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resNhatKy),
-          DataBaseGiaLap.nhatKyChung);
+          DataBaseGiaLap.nhatKyChung,
+          role: role,
+          accountId: accountId);
 
       // Ngân hàng bài tập: hiển thị CŨ NHẤT lên đầu (Bài 1 ở trên cùng).
       final resBaiTap = await client
@@ -335,6 +570,8 @@ class SyncService {
       DataBaseGiaLap.nganHangBaiTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBaiTap),
           DataBaseGiaLap.nganHangBaiTap,
+          role: role,
+          accountId: accountId,
           moiNhatLenDau: false,
           giuBaiTapMau: true);
 
@@ -345,7 +582,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.bieuMauChungTu = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resBieuMau),
-          DataBaseGiaLap.bieuMauChungTu);
+          DataBaseGiaLap.bieuMauChungTu,
+          role: role,
+          accountId: accountId);
 
       final resCamNang = await client
           .from('cam_nang_thuc_tap')
@@ -354,7 +593,9 @@ class SyncService {
           .timeout(gioiHanCho);
       DataBaseGiaLap.camNangThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resCamNang),
-          DataBaseGiaLap.camNangThucTap);
+          DataBaseGiaLap.camNangThucTap,
+          role: role,
+          accountId: accountId);
 
       final resTienDo = await client
           .from('tien_do_thuc_tap')
@@ -364,7 +605,48 @@ class SyncService {
       DataBaseGiaLap.tienDoThucTap = await _gopVoiHangDoi(
           List<Map<String, dynamic>>.from(resTienDo),
           DataBaseGiaLap.tienDoThucTap,
+          role: role,
+          accountId: accountId,
           moiNhatLenDau: false);
+
+      // Hộp thư trong app có thể bù sự kiện dù người dùng không chạm FCM.
+      // Lần đồng bộ đầu chỉ ghi mốc, tránh báo lại toàn bộ dữ liệu lịch sử.
+      try {
+        if (role == 'student' || role == 'teacher') {
+          final prefs = await SharedPreferences.getInstance();
+          const cacBang = [
+            'nhat_ky',
+            'bai_tap',
+            'bieu_mau',
+            'cam_nang',
+            'tien_do',
+          ];
+          final lanTruoc = {
+            for (final bang in cacBang)
+              bang: DateTime.tryParse(
+                  prefs.getString('last_inbox_sync_${userId}_$bang') ?? ''),
+          };
+          final moiNhat = _buThongBaoSauDongBo(
+            role!,
+            accountId,
+            lanTruoc,
+            List<Map<String, dynamic>>.from(resNhatKy),
+            List<Map<String, dynamic>>.from(resBaiTap),
+            List<Map<String, dynamic>>.from(resBieuMau),
+            List<Map<String, dynamic>>.from(resCamNang),
+            List<Map<String, dynamic>>.from(resTienDo),
+          );
+          for (final bang in cacBang) {
+            final ngay = moiNhat[bang] ??
+                lanTruoc[bang] ??
+                DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+            await prefs.setString('last_inbox_sync_${userId}_$bang',
+                ngay.toUtc().toIso8601String());
+          }
+        }
+      } catch (e) {
+        debugPrint('Không bù được hộp thư sau đồng bộ: $e');
+      }
 
       try {
         // Đọc cả 3 dòng (httk_99, httk_24, httk_133) trong 1 lượt, mỗi dòng
@@ -396,6 +678,8 @@ class SyncService {
       await DataBaseGiaLap.luuVaoBoNho();
     } catch (e) {
       debugPrint('Lỗi kéo dữ liệu tổng: $e');
+    } finally {
+      _dangKeo = false;
     }
   }
 }
