@@ -91,17 +91,20 @@ function base64Url(bytes: Uint8Array): string {
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-// The token grants only access to the AI proxy. It is bound to the current
-// legacy password hash, so changing the password invalidates old tokens.
+// The token grants only access to the AI proxy. Its revision is an HMAC of
+// the current password hash, never the hash itself. A password change makes
+// the old token invalid without exposing a password verifier to the client.
 async function issueAiToken(accountId: string, passwordHash: string): Promise<string> {
-  const payload = base64Url(new TextEncoder().encode(JSON.stringify({
-    sub: accountId, ph: passwordHash, exp: Date.now() + 14 * 24 * 60 * 60 * 1000,
-  })));
-  const message = `v1.${payload}`;
   const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!secret) throw new Error('AI signing key unavailable');
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const revision = base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key,
+    new TextEncoder().encode(`rev:${accountId}:${passwordHash}`))));
+  const payload = base64Url(new TextEncoder().encode(JSON.stringify({
+    sub: accountId, rev: revision, exp: Date.now() + 14 * 24 * 60 * 60 * 1000,
+  })));
+  const message = `v2.${payload}`;
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key,
     new TextEncoder().encode(message)));
   return `${message}.${base64Url(signature)}`;

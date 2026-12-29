@@ -29,9 +29,11 @@
 - Hàng đợi đồng bộ giữ nguyên sự kiện khi có xung đột; thao tác xóa hoặc duyệt chỉ ghi khi phiên bản trên máy chủ chưa đổi.
 - `docs/production_sync_revisions.sql` đã được áp dụng trên production. Cả 5 bảng nội dung có `updated_at` và trigger cập nhật. Không dùng `supabase db push` với toàn bộ thư mục migrations của repo trên production vì các migration cũ dành riêng cho test.
 - `docs/production_password_recovery.sql` đã được áp dụng trên production. Bảng yêu cầu khôi phục chỉ dành cho `service_role`; `anon` và `authenticated` không được gọi trực tiếp hàm đổi mật khẩu bằng mã.
+- Hàm `xac-thuc-tai-khoan` đã triển khai riêng lên Supabase production, gồm đăng nhập MSV, email khôi phục và mã do owner cấp. Mã trên `main` và ổ D đã đồng bộ; vẫn cần thử toàn bộ luồng trên máy thật.
+- Token chat AI phiên bản 2 chỉ mang mã kiểm tra có HMAC, không chứa hash mật khẩu. Hàm chat vẫn chấp nhận token phiên bản 1 đã cấp trước đây cho tới khi tự hết hạn (tối đa 14 ngày).
 
 ## Vẫn cần nghiệm thu trước khi gọi là hoàn tất
 
-- Production còn dùng tài khoản MSV cũ, chưa liên kết Auth cho sinh viên/giảng viên. Mã luồng khôi phục production đã chuẩn bị riêng và cần triển khai Edge Function tài khoản, sau đó kiểm thử trên thiết bị. Hàng đợi đồng bộ có xác thực của bản test chưa chạy đầy đủ trên production.
+- Production còn dùng tài khoản MSV cũ, chưa liên kết Auth cho sinh viên/giảng viên. Cần kiểm thử khôi phục trên thiết bị và liên kết danh tính Auth để hàng đợi đồng bộ chạy đầy đủ trên production.
 - Production chưa có webhook FCM cho các bảng nội dung; thông báo nền chỉ hoạt động sau khi triển khai webhook và kiểm tra trên hai thiết bị.
 - Cần kiểm thử trên hai máy: tạo, sửa, duyệt nhật ký, mất mạng rồi kết nối lại, hộp thư không trùng và thông báo khi app ở nền.

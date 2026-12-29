@@ -32,24 +32,36 @@ function decodeBase64Url(value: string): Uint8Array {
 
 async function legacyAccount(token: string): Promise<string | null> {
   const pieces = token.split('.');
-  if (pieces.length !== 3 || pieces[0] !== 'v1' || token.length > 1000) return null;
+  if (pieces.length !== 3 || !['v1', 'v2'].includes(pieces[0]) ||
+      token.length > 1000) return null;
   try {
     const payload = JSON.parse(new TextDecoder().decode(decodeBase64Url(pieces[1])));
     if (typeof payload.sub !== 'string' || payload.sub.length < 1 ||
-        payload.sub.length > 128 || typeof payload.ph !== 'string' ||
-        !/^[0-9a-f]{64}$/.test(payload.ph) || typeof payload.exp !== 'number' ||
+        payload.sub.length > 128 ||
+        (pieces[0] === 'v1' ? !/^[0-9a-f]{64}$/.test(payload.ph) :
+          !/^[A-Za-z0-9_-]{43}$/.test(payload.rev)) ||
+        typeof payload.exp !== 'number' ||
         payload.exp <= Date.now() || payload.exp > Date.now() + 14 * 24 * 60 * 60 * 1000) {
       return null;
     }
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(serviceKey),
       { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     const valid = await crypto.subtle.verify('HMAC', key, decodeBase64Url(pieces[2]),
-      new TextEncoder().encode(`v1.${pieces[1]}`));
+      new TextEncoder().encode(`${pieces[0]}.${pieces[1]}`));
     if (!valid) return null;
     const { data, error } = await service.from('tai_khoan_dang_nhap')
       .select('mat_khau_hash,so_lan_sai').eq('tai_khoan', payload.sub).maybeSingle();
-    if (error || !data || data.mat_khau_hash !== payload.ph ||
-        (data.so_lan_sai ?? 0) >= 5) return null;
+    if (error || !data || (data.so_lan_sai ?? 0) >= 5) return null;
+    if (pieces[0] === 'v1') {
+      // Existing sessions expire naturally within 14 days. New sessions use
+      // v2 and never include the password hash in the readable payload.
+      if (data.mat_khau_hash !== payload.ph) return null;
+    } else {
+      const validRevision = await crypto.subtle.verify('HMAC', key,
+        decodeBase64Url(payload.rev),
+        new TextEncoder().encode(`rev:${payload.sub}:${data.mat_khau_hash}`));
+      if (!validRevision) return null;
+    }
     return payload.sub;
   } catch {
     return null;
@@ -59,7 +71,7 @@ async function legacyAccount(token: string): Promise<string | null> {
 async function accountForRequest(req: Request): Promise<string | null> {
   const token = req.headers.get('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
-  if (token.startsWith('v1.')) {
+  if (token.startsWith('v1.') || token.startsWith('v2.')) {
     const account = await legacyAccount(token);
     return account ? `legacy:${account}` : null;
   }
