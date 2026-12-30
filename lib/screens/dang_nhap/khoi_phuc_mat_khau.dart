@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/ket_sat_bao_mat.dart';
 import '../../core/moi_truong.dart';
@@ -87,6 +88,8 @@ class _KhoiPhucMatKhauState extends State<KhoiPhucMatKhau> {
     if (!mounted) return;
     setState(() => _dangXuLy = false);
     if (result?['thanh_cong'] == true) {
+      await Supabase.instance.client.auth.signOut();
+      await KetSatBaoMat.xoa('ai_session_$msv');
       await KetSatBaoMat.xoa('mat_khau_cua_$msv');
       await KetSatBaoMat.xoa('salt_cua_$msv');
       await KetSatBaoMat.xoa('is_saved_password');
