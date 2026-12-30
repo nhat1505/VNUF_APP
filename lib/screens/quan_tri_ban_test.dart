@@ -771,7 +771,7 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
               'Hiển thị ${users.length}/${_so('total_users')} tài khoản đã đăng ký.'),
         if (hasLegacyDirectory)
           const Text(
-              'Tên sinh viên lấy từ danh sách có sẵn trong app. Số điện thoại được che bớt; tài khoản MSV cũ chưa lưu email hoặc lịch sử mở app.'),
+              'Tên sinh viên lấy từ danh sách có sẵn trong app. Số điện thoại được che bớt; email hiện khi sinh viên đã cung cấp. Lịch sử mở app chưa được ghi nhận.'),
         if (!hasLegacyDirectory &&
             _tongQuan?['data_scope'] == 'registered_legacy_and_auth')
           const Text(
@@ -810,12 +810,14 @@ class _QuanTriBanTestState extends State<QuanTriBanTest> {
                 Text(
                     'Trạng thái: ${_nhanTrangThai(row['status']?.toString())}'),
                 Text(
-                    'Nguồn: ${row['source'] == 'legacy' ? 'Đăng nhập MSV cũ' : 'Supabase Auth'}'),
+                    'Nguồn: ${row['source'] == 'legacy' ? 'Đăng nhập MSV cũ' : row['source'] == 'legacy_auth' ? 'Tài khoản đã liên kết đồng bộ' : 'Supabase Auth'}'),
                 if (row['email'] != null)
                   Text('Email: ${row['email']}')
-                else if (row['source'] == 'legacy')
-                  const Text('Email: chưa lưu trên máy chủ cũ'),
-                if (row['source'] == 'legacy')
+                else if (row['source'] == 'legacy' ||
+                    row['source'] == 'legacy_auth')
+                  const Text('Email: chưa cung cấp'),
+                if (row['source'] == 'legacy' ||
+                    row['source'] == 'legacy_auth')
                   Text('SĐT: ${row['phone_masked'] ?? 'Chưa cung cấp'}'),
                 if (row['created_at'] != null)
                   Text('Tạo tài khoản: ${_ngayGio(row['created_at'])}'),
