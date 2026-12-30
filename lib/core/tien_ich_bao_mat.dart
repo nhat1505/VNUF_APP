@@ -83,11 +83,13 @@ Future<bool> coMangThucSu() async {
 Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     Map<String, dynamic> body, {void Function(int)? onHttpError}) async {
   final client = HttpClient();
-  client.connectionTimeout = const Duration(seconds: 8);
+  // A first login may create the linked Auth account before responding.
+  client.connectionTimeout = const Duration(seconds: 10);
+  var giaiDoan = 'ket noi';
   try {
     final uri = Uri.parse('$supabaseUrl/functions/v1/xac-thuc-tai-khoan');
     final request =
-        await client.postUrl(uri).timeout(const Duration(seconds: 8));
+        await client.postUrl(uri).timeout(const Duration(seconds: 10));
     request.headers
         .set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
     request.followRedirects = false;
@@ -98,8 +100,11 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     }
     request.add(utf8.encode(json.encode(body)));
 
-    final response = await request.close().timeout(const Duration(seconds: 10));
-    final noiDung = await response.transform(utf8.decoder).join();
+    giaiDoan = 'cho may chu';
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    giaiDoan = 'doc phan hoi';
+    final noiDung = await response.transform(utf8.decoder)
+        .join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
       onHttpError?.call(response.statusCode);
       debugPrint('Hàm tài khoản trả HTTP ${response.statusCode}');
@@ -109,15 +114,17 @@ Future<Map<String, dynamic>?> goiEdgeFunctionTaiKhoan(
     final aiToken = result.remove('ai_token');
     final accountId = body['tai_khoan'];
     if (aiToken is String && aiToken.isNotEmpty && accountId is String) {
+      giaiDoan = 'luu phien AI';
       await KetSatBaoMat.luu('ai_session_$accountId', aiToken);
     }
     final refreshToken = result.remove('refresh_token');
     if (refreshToken is String && refreshToken.isNotEmpty) {
+      giaiDoan = 'tao phien Auth';
       await Supabase.instance.client.auth.setSession(refreshToken);
     }
     return result;
   } catch (e) {
-    debugPrint('Không hoàn tất lời gọi hàm tài khoản: ${e.runtimeType}');
+    debugPrint('Không hoàn tất lời gọi hàm tài khoản ($giaiDoan): ${e.runtimeType}');
     return null;
   } finally {
     client.close();
