@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'database_gia_lap.dart';
+import 'app_state.dart';
 import 'tien_ich_bao_mat.dart';
 import 'package:flutter/foundation.dart';
 
@@ -290,6 +291,7 @@ class SyncService {
   }
 
   static Future<void> dongBoLenMay() async {
+    var canNapLaiSauXungDot = false;
     await _chayTuanTu(() async {
       try {
         if (Supabase.instance.client.auth.currentSession == null) return;
@@ -377,6 +379,7 @@ class SyncService {
                       .maybeSingle()
                       .timeout(gioiHanCho);
               if (updated == null) {
+                canNapLaiSauXungDot = true;
                 DataBaseGiaLap.themThongBao(
                   choSinhVien: false,
                   loai: 'he_thong',
@@ -391,6 +394,7 @@ class SyncService {
               final deleted = await _xoaNeuChuaDoi(client, 'nhat_ky_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
               if (!deleted) {
+                canNapLaiSauXungDot = true;
                 DataBaseGiaLap.themThongBao(
                   choSinhVien: true,
                   loai: 'he_thong',
@@ -406,28 +410,40 @@ class SyncService {
             } else if (action == 'DELETE_BAI_TAP') {
               final deleted = await _xoaNeuChuaDoi(client, 'ngan_hang_bai_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
-              if (!deleted) _baoXungDotXoa('Bài tập', item['id_su_kien']);
+              if (!deleted) {
+                canNapLaiSauXungDot = true;
+                _baoXungDotXoa('Bài tập', item['id_su_kien']);
+              }
             } else if (action == 'INSERT_BIEU_MAU') {
               await _chenMotLan(client, 'bieu_mau_chung_tu',
                   Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_BIEU_MAU') {
               final deleted = await _xoaNeuChuaDoi(client, 'bieu_mau_chung_tu',
                   Map<String, dynamic>.from(data), gioiHanCho);
-              if (!deleted) _baoXungDotXoa('Biểu mẫu', item['id_su_kien']);
+              if (!deleted) {
+                canNapLaiSauXungDot = true;
+                _baoXungDotXoa('Biểu mẫu', item['id_su_kien']);
+              }
             } else if (action == 'INSERT_CAM_NANG') {
               await _chenMotLan(client, 'cam_nang_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_CAM_NANG') {
               final deleted = await _xoaNeuChuaDoi(client, 'cam_nang_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
-              if (!deleted) _baoXungDotXoa('Cẩm nang', item['id_su_kien']);
+              if (!deleted) {
+                canNapLaiSauXungDot = true;
+                _baoXungDotXoa('Cẩm nang', item['id_su_kien']);
+              }
             } else if (action == 'INSERT_TIEN_DO') {
               await _chenMotLan(client, 'tien_do_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
             } else if (action == 'DELETE_TIEN_DO') {
               final deleted = await _xoaNeuChuaDoi(client, 'tien_do_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
-              if (!deleted) _baoXungDotXoa('Tiến độ', item['id_su_kien']);
+              if (!deleted) {
+                canNapLaiSauXungDot = true;
+                _baoXungDotXoa('Tiến độ', item['id_su_kien']);
+              }
             } else if (action == 'UPDATE_HTTK') {
               // Mỗi thông tư (99/24/133) lưu ở 1 dòng riêng ('httk_99',
               // 'httk_24', 'httk_133') — KHÔNG dùng chung 1 id 'httk_chinh'
@@ -456,6 +472,7 @@ class SyncService {
         debugPrint('Lỗi tiến trình đồng bộ: $e');
       }
     });
+    if (canNapLaiSauXungDot) await keoDuLieuVeMay();
   }
 
   static Future<List<Map<String, dynamic>>> _gopVoiHangDoi(
@@ -676,6 +693,11 @@ class SyncService {
       }
 
       await DataBaseGiaLap.luuVaoBoNho();
+      TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
+      TrangThaiUngDung.baiTapPhienBanNotifier.value++;
+      TrangThaiUngDung.bieuMauPhienBanNotifier.value++;
+      TrangThaiUngDung.camNangPhienBanNotifier.value++;
+      TrangThaiUngDung.tienDoPhienBanNotifier.value++;
     } catch (e) {
       debugPrint('Lỗi kéo dữ liệu tổng: $e');
     } finally {

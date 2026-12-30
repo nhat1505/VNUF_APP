@@ -26,16 +26,22 @@ class DichVuThongBaoFcm {
           'vnuf-test-he-thong',
         ];
   static bool _sanSang = false;
+  static final ValueNotifier<String> trangThai =
+      ValueNotifier('Chưa khởi tạo thông báo đẩy');
   static int _phien = 0;
   static bool? _choSinhVien;
   static final List<RemoteMessage> _choXuLy = [];
 
   static Future<void> khoiTao() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      trangThai.value = 'Thông báo đẩy hiện hỗ trợ Android';
+      return;
+    }
     try {
       await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform);
       _sanSang = true;
+      trangThai.value = 'Đã khởi tạo Firebase';
       FirebaseMessaging.onMessage.listen((message) {
         final canHienThi = _nhanVaoHopThu(message);
         final notification = message.notification;
@@ -48,6 +54,7 @@ class DichVuThongBaoFcm {
       FirebaseMessaging.onMessageOpenedApp.listen(_nhanVaoHopThu);
       // Đợi dữ liệu cục bộ được nạp trước khi xử lý thông báo mở từ trạng thái tắt.
     } catch (e) {
+      trangThai.value = 'Không khởi tạo được Firebase';
       debugPrint('Không khởi tạo được thông báo Firebase: $e');
     }
   }
@@ -192,6 +199,7 @@ class DichVuThongBaoFcm {
   static Future<void> _batVaiTro(String chuDe, String chuDeKhac) async {
     if (!_sanSang) return;
     final phien = ++_phien;
+    trangThai.value = 'Đang đăng ký thông báo đẩy';
     try {
       await _napThongBao(chuDe == _chuDeSinhVien);
       final settings = await FirebaseMessaging.instance.requestPermission();
@@ -199,6 +207,7 @@ class DichVuThongBaoFcm {
           (settings.authorizationStatus != AuthorizationStatus.authorized &&
               settings.authorizationStatus !=
                   AuthorizationStatus.provisional)) {
+        if (phien == _phien) trangThai.value = 'Chưa được cấp quyền thông báo';
         return;
       }
       await FirebaseMessaging.instance.unsubscribeFromTopic(chuDeKhac);
@@ -209,14 +218,20 @@ class DichVuThongBaoFcm {
       await FirebaseMessaging.instance.subscribeToTopic(chuDe);
       if (phien != _phien) {
         await FirebaseMessaging.instance.unsubscribeFromTopic(chuDe);
+      } else {
+        trangThai.value = chuDe == _chuDeSinhVien
+            ? 'Đã đăng ký thông báo sinh viên'
+            : 'Đã đăng ký thông báo giảng viên';
       }
     } catch (e) {
+      if (phien == _phien) trangThai.value = 'Chưa đăng ký được thông báo đẩy';
       debugPrint('Không đăng ký được thông báo Firebase: $e');
     }
   }
 
   static Future<void> tatVaiTro() async {
     ++_phien;
+    trangThai.value = 'Chưa đăng nhập';
     _choSinhVien = null;
     _choXuLy.clear();
     if (!_sanSang) return;
