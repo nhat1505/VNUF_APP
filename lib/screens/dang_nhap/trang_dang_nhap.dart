@@ -1097,7 +1097,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       final saltDaLuuCucBo = await KetSatBaoMat.doc('salt_cua_$taiKhoan');
       if (mkDaDoiCucBo == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Cần có mạng cho lần đăng nhập đầu tiên!'),
+            content: Text('Chưa kết nối được máy chủ để đăng nhập lần đầu. Kiểm tra mạng rồi thử lại.'),
             backgroundColor: Colors.red));
         return;
       }
