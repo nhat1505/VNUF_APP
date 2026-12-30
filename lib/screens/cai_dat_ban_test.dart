@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/moi_truong.dart';
+import '../core/dich_vu_thong_bao_fcm.dart';
 import '../widgets/khung_chat_modal.dart' show xoaChatTrenMay;
 import 'bao_loi_ban_test.dart';
 
@@ -217,6 +218,15 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     onTap: widget.suaHoSo),
               ]),
               nhom('Tùy chọn dữ liệu', [
+                ValueListenableBuilder<String>(
+                    valueListenable: DichVuThongBaoFcm.trangThai,
+                    builder: (context, status, _) => ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 5),
+                          leading: bieuTuong(Icons.notifications_active_outlined),
+                          title: const Text('Trạng thái thông báo đẩy'),
+                          subtitle: Text(status),
+                        )),
                 FutureBuilder<SharedPreferences>(
                     future: prefs,
                     builder: (context, snap) {

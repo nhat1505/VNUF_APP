@@ -13,7 +13,7 @@ String get supabaseAnonKey => _keyTuBuild.isNotEmpty
     ? _keyTuBuild
     : (dotenv.isInitialized ? dotenv.env['SUPABASE_ANON_KEY'] ?? '' : '');
 bool get laBanTest => supabaseUrl == 'https://$duAnTest.supabase.co';
-const phienBanTest = '0.9.1+3';
+const phienBanTest = '0.9.3+5';
 const emailHoTroTest = 'longnhat6042@gmail.com';
 
 bool cauHinhTestHopLe(String url, String key) =>

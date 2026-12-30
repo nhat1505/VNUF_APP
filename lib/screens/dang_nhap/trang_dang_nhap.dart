@@ -635,7 +635,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         if (userId == null) return;
         final profile = await client.from('app_profiles')
             .select('account_id,role,status').eq('id', userId)
-            .maybeSingle().timeout(const Duration(seconds: 8));
+            .maybeSingle().timeout(const Duration(seconds: 20));
         final expectedRole = taiKhoan == 'vnuf2026admin'
             ? 'teacher' : 'student';
         if (profile?['account_id'] != taiKhoan ||
@@ -1069,6 +1069,12 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           final daLuuEmail = await _boSungEmailKhoiPhuc(taiKhoan, matKhau);
           if (!mounted || !daLuuEmail) {
             await KetSatBaoMat.xoa('ai_session_$taiKhoan');
+            // A cancelled mandatory email step must not keep an Auth session.
+            try {
+              await Supabase.instance.client.auth.signOut();
+            } catch (_) {
+              // The login screen remains open if the network has dropped.
+            }
             return;
           }
         }
