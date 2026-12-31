@@ -85,6 +85,85 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
         backgroundColor: Colors.green));
   }
 
+  Future<void> _suaNhatKy(Map<String, dynamic> item) async {
+    final phienBan = item['updated_at']?.toString();
+    if (phienBan == null || phienBan.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hãy tải lại nhật ký trước khi sửa.')));
+      return;
+    }
+    final ngay = TextEditingController(text: item['ngay']?.toString() ?? '');
+    final noiDung =
+        TextEditingController(text: item['noiDung']?.toString() ?? '');
+    final chungTu = TextEditingController(
+        text: item['chungTu'] == 'Không có'
+            ? ''
+            : item['chungTu']?.toString() ?? '');
+    final banSua = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sửa và nộp lại nhật ký'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+                controller: ngay,
+                decoration: const InputDecoration(labelText: 'Ngày thực tập')),
+            TextField(
+                controller: noiDung,
+                maxLines: 4,
+                decoration:
+                    const InputDecoration(labelText: 'Nội dung chi tiết')),
+            TextField(
+                controller: chungTu,
+                decoration:
+                    const InputDecoration(labelText: 'Chứng từ (nếu có)')),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (ngay.text.trim().isEmpty || noiDung.text.trim().isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                    content: Text('Vui lòng nhập ngày và nội dung.')));
+                return;
+              }
+              Navigator.pop(ctx, {
+                'ngay': ngay.text.trim(),
+                'noiDung': noiDung.text.trim(),
+                'chungTu': chungTu.text.trim().isEmpty
+                    ? 'Không có'
+                    : chungTu.text.trim(),
+              });
+            },
+            child: const Text('Nộp lại'),
+          ),
+        ],
+      ),
+    );
+    ngay.dispose();
+    noiDung.dispose();
+    chungTu.dispose();
+    if (banSua == null || !mounted) return;
+    final dataHangDoi = {
+      'id': item['id'],
+      'maSV': item['maSV'],
+      'updated_at': phienBan,
+      ...banSua,
+    };
+    setState(() {
+      item.addAll(banSua);
+      item['trangThai'] = 'Chờ duyệt';
+    });
+    await DataBaseGiaLap.luuVaoBoNho('nhat_ky');
+    SyncService.themVaoHangDoi('UPDATE_NHAT_KY', dataHangDoi);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã lưu bản sửa. Sẽ nộp khi có mạng.')));
+    }
+  }
+
   void _hienFormThemNhatKy() {
     Future<void> chonNgay() async {
       final DateTime? picked = await showDatePicker(
@@ -412,7 +491,18 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                                             color: Colors.grey,
                                             fontStyle: FontStyle.italic))
                                   ])
-                                ]
+                                ],
+                                if (item['trangThai'] == 'Yêu cầu sửa') ...[
+                                  const SizedBox(height: 10),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      onPressed: () => _suaNhatKy(item),
+                                      icon: const Icon(Icons.edit_outlined),
+                                      label: const Text('Sửa và nộp lại'),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

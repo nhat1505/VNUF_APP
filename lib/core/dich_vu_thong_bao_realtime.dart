@@ -59,6 +59,41 @@ class DichVuThongBaoRealtime {
           },
         )
         .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'nhat_ky_thuc_tap',
+          callback: (payload) async {
+            final banGhiMoi = Map<String, dynamic>.from(payload.newRecord);
+            final id = banGhiMoi['id']?.toString();
+            if (id == null) return;
+            final idx = DataBaseGiaLap.nhatKyChung
+                .indexWhere((e) => e['id']?.toString() == id);
+            final trangThaiCu = idx < 0
+                ? null
+                : DataBaseGiaLap.nhatKyChung[idx]['trangThai']?.toString();
+            if (idx >= 0) {
+              DataBaseGiaLap.nhatKyChung[idx] = banGhiMoi;
+            } else {
+              DataBaseGiaLap.nhatKyChung.insert(0, banGhiMoi);
+            }
+            await DataBaseGiaLap.luuVaoBoNho('nhat_ky');
+            TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
+            if (banGhiMoi['trangThai'] == 'Chờ duyệt' &&
+                trangThaiCu == 'Yêu cầu sửa') {
+              DataBaseGiaLap.themThongBao(
+                  choSinhVien: false,
+                  loai: 'nop_moi',
+                  tieuDe: 'Nhật ký đã nộp lại',
+                  noiDung: 'Sinh viên đã sửa và nộp lại nhật ký.',
+                  dich: 'duyet_nhat_ky',
+                  suKienId:
+                      'journal_revision_${id}_${banGhiMoi['updated_at']}');
+              _hienThiThongBao(
+                  '📥 Có nhật ký đã nộp lại', const Color(0xFF0284C7));
+            }
+          },
+        )
+        .onPostgresChanges(
           event: PostgresChangeEvent.delete,
           schema: 'public',
           table: 'nhat_ky_thuc_tap',
@@ -102,6 +137,9 @@ class DichVuThongBaoRealtime {
               TrangThaiUngDung.nhatKyPhienBanNotifier.value++;
             }
             final trangThai = banGhiMoi['trangThai']?.toString();
+            if (trangThai != 'Đã duyệt' && trangThai != 'Yêu cầu sửa') {
+              return;
+            }
             final laDuyet = trangThai == 'Đã duyệt';
             final ngayNhatKy = banGhiMoi['ngay']?.toString();
             DataBaseGiaLap.themThongBao(

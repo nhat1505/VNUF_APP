@@ -232,16 +232,20 @@ class SyncService {
           final id = row['id']?.toString();
           final ngayTao =
               DateTime.tryParse(row['thoi_gian_tao']?.toString() ?? '');
-          if (id == null || ngayTao == null || !ngayTao.isAfter(cu)) {
-            return;
-          }
+          if (id == null || ngayTao == null) return;
+          final moiTao = ngayTao.isAfter(cu);
+          if (!moiTao && row['trangThai'] != 'Chờ duyệt') return;
           DataBaseGiaLap.themThongBao(
             choSinhVien: false,
             loai: 'nop_moi',
-            tieuDe: 'Nhật ký thực tập mới',
-            noiDung: 'Có nhật ký thực tập mới. Mở VNUF để xem.',
+            tieuDe: moiTao ? 'Nhật ký thực tập mới' : 'Nhật ký đã nộp lại',
+            noiDung: moiTao
+                ? 'Có nhật ký thực tập mới. Mở VNUF để xem.'
+                : 'Sinh viên đã sửa và nộp lại nhật ký.',
             dich: 'duyet_nhat_ky',
-            suKienId: 'content_duyet_nhat_ky_INSERT_$id',
+            suKienId: moiTao
+                ? 'content_duyet_nhat_ky_INSERT_$id'
+                : 'journal_revision_${id}_${row['updated_at']}',
           );
         });
       }
@@ -321,7 +325,9 @@ class SyncService {
           try {
             final action = item['action'];
             final data = item['data'];
-            if ((action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY') &&
+            if ((action == 'INSERT_NHAT_KY' ||
+                    action == 'UPDATE_NHAT_KY' ||
+                    action == 'DELETE_NHAT_KY') &&
                 (profile?['role'] != 'student' ||
                     data is! Map ||
                     data['maSV']?.toString() != accountId)) {
@@ -359,6 +365,26 @@ class SyncService {
             if (action == 'INSERT_NHAT_KY') {
               await _chenMotLan(client, 'nhat_ky_thuc_tap',
                   Map<String, dynamic>.from(data), gioiHanCho);
+            } else if (action == 'UPDATE_NHAT_KY') {
+              final updated =
+                  await client.rpc('vnuf_revise_student_journal', params: {
+                'p_id': data['id'],
+                'p_expected_updated_at': data['updated_at'],
+                'p_ngay': data['ngay'],
+                'p_noi_dung': data['noiDung'],
+                'p_chung_tu': data['chungTu'],
+              }).timeout(gioiHanCho);
+              if (updated != true) {
+                canNapLaiSauXungDot = true;
+                DataBaseGiaLap.themThongBao(
+                  choSinhVien: true,
+                  loai: 'he_thong',
+                  tieuDe: 'Nhật ký đã thay đổi ở thiết bị khác',
+                  noiDung: 'Bản sửa chưa được nộp. Hãy tải lại và kiểm tra.',
+                  dich: 'nhat_ky_thuc_tap',
+                  suKienId: 'sync_conflict_${item['id_su_kien']}',
+                );
+              }
             } else if (action == 'UPDATE_TRANG_THAI') {
               final revision = data['updated_at']?.toString();
               final updated = revision == null
@@ -505,7 +531,9 @@ class SyncService {
       final data = suKien['data'];
       final action = (suKien['action'] ?? '').toString();
       if (data is! Map || data['id'] == null) continue;
-      final laNhatKy = action == 'INSERT_NHAT_KY' || action == 'DELETE_NHAT_KY';
+      final laNhatKy = action == 'INSERT_NHAT_KY' ||
+          action == 'UPDATE_NHAT_KY' ||
+          action == 'DELETE_NHAT_KY';
       if (laNhatKy) {
         if (role != 'student' || data['maSV']?.toString() != accountId) {
           continue;
