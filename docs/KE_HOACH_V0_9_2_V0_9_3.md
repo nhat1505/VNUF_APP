@@ -37,4 +37,3 @@
 - Luồng MSV production đã liên kết Auth. Cần thử yêu cầu khôi phục, cấp mã, mã hết hạn/dùng lại, đăng nhập sau đổi mật khẩu và tài khoản bị khóa bằng tài khoản thử nghiệm.
 - Thiết bị giảng viên đã nhận FCM khi app ở nền. Cần xác nhận hộp thư trên bản mới vẫn chỉ có một tin sau khi mở app và tải lại.
 - Cần thử trên hai máy việc sửa/duyệt nhật ký và đồng bộ sau khi mất mạng rồi kết nối lại. Chỉ đánh dấu hoàn tất sau khi thấy kết quả trên thiết bị.
-
