@@ -241,7 +241,16 @@ class _NhatKyThucTapScreenState extends State<NhatKyThucTapScreen> {
                   style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 16))),
+                      fontSize: 16)),
+              actions: [
+                IconButton(
+                    tooltip: 'Tải lại nhật ký',
+                    icon: const Icon(Icons.refresh, color: Colors.white),
+                    onPressed: () async {
+                      await SyncService.dongBoLenMay();
+                      await SyncService.keoDuLieuVeMay();
+                    }),
+              ]),
           body: nhatKyCuaToi.isEmpty
               ? const Center(
                   child: Text('Chưa có nhật ký nào được ghi nhận.',

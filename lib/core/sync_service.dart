@@ -39,7 +39,7 @@ class SyncService {
   static const String _queueKey = 'pending_sync_queue';
   static StreamSubscription<List<ConnectivityResult>>? _sub;
   static bool _dangDongBo = false;
-  static bool _dangKeo = false;
+  static Future<void>? _keoDangChay;
   static Future<void> _khoaHangDoi = Future.value();
 
   static Future<void> moHopHangDoi() async {
@@ -541,8 +541,18 @@ class SyncService {
   }
 
   static Future<void> keoDuLieuVeMay() async {
-    if (_dangKeo) return;
-    _dangKeo = true;
+    final dangChay = _keoDangChay;
+    if (dangChay != null) return dangChay;
+    final congViec = _thucHienKeoDuLieuVeMay();
+    _keoDangChay = congViec;
+    try {
+      await congViec;
+    } finally {
+      if (identical(_keoDangChay, congViec)) _keoDangChay = null;
+    }
+  }
+
+  static Future<void> _thucHienKeoDuLieuVeMay() async {
     try {
       if (Supabase.instance.client.auth.currentSession == null) return;
       final coMang = await coMangThucSu();
@@ -700,8 +710,6 @@ class SyncService {
       TrangThaiUngDung.tienDoPhienBanNotifier.value++;
     } catch (e) {
       debugPrint('Lỗi kéo dữ liệu tổng: $e');
-    } finally {
-      _dangKeo = false;
     }
   }
 }

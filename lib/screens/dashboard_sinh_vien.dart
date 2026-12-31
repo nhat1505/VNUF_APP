@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
+import '../core/sync_service.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
 import '../core/dich_vu_thong_bao_fcm.dart';
 import '../core/dich_vu_thong_bao_thiet_bi.dart';
@@ -215,6 +216,8 @@ class _DashboardSinhVienState extends State<DashboardSinhVien> {
       mauAccent: Theme.of(context).colorScheme.primary,
       onRefresh: () async {
         setState(() => _vnufHieuUngLan++); // buộc chữ VNUF chạy lại
+        await SyncService.dongBoLenMay();
+        await SyncService.keoDuLieuVeMay();
         await _taiDuLieuThucTe();
       },
       child: SingleChildScrollView(
