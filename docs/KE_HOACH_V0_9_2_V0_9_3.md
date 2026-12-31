@@ -12,7 +12,7 @@
 - [x] Xác minh quyền tại máy chủ trước khi tạo, đổi hoặc khôi phục mật khẩu.
 - [x] Chỉ owner/active được xem yêu cầu và cấp mã; đã thử cấp mã với owner trên production.
 - [x] Thử mã đã dùng: bị từ chối, mật khẩu hiện tại vẫn dùng được.
-- [ ] Thử mã hết hạn với tài khoản thử nghiệm; mã có hạn 10 phút trên máy chủ.
+- [x] Mã hết hạn sau 10 phút bị từ chối; mật khẩu hiện tại vẫn đăng nhập được.
 - [ ] Thử tài khoản bị khóa: chưa có tài khoản thử nghiệm phù hợp.
 - [x] Liên kết tài khoản MSV cũ với Auth bằng `account_id` duy nhất; phiên Auth cấp sau khi máy chủ kiểm tra mật khẩu MSV.
 - [x] Đổi mật khẩu rồi đăng nhập lại tài khoản thử nghiệm thành công.
@@ -39,6 +39,7 @@
 
 ## Nghiệm thu còn lại
 
-- Chờ kết quả mã hết hạn. Chưa có tài khoản thử nghiệm bị khóa.
+- Tài khoản bị khóa chưa được thử trực tiếp do chưa có tài khoản thử nghiệm phù hợp; luồng đăng nhập trên máy chủ đã kiểm tra `status == active` trước khi cấp phiên.
 - Bản `0.9.3+7` đã qua Flutter CI, ghép vào `main` và đồng bộ ổ D. `docs/production_student_journal_revision_v093.sql` đã áp dụng trên production; đã kiểm tra hàm chỉ cấp EXECUTE cho `authenticated`, không cấp cho `anon`. Luồng nộp lại đã thử trên hai thiết bị.
+
 
