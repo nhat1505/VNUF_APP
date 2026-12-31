@@ -3,20 +3,22 @@
 ## Hiện trạng
 
 - v0.9.1 trên main dùng Supabase production riêng. Thống kê Quản trị đã đếm cả tài khoản MSV/GV đăng ký và Auth.
-- Luồng khôi phục MSV bằng mã do quản trị cấp đã có trên production. Người dùng cần tự thử trọn luồng bằng tài khoản thử nghiệm.
+- Luồng khôi phục MSV bằng mã do quản trị cấp đã có trên production. Tài khoản thử nghiệm đã gửi yêu cầu, owner nhìn thấy yêu cầu, cấp mã, đổi mật khẩu và đăng nhập lại thành công.
 - FCM đã được cấu hình trên production và đã nhận được thông báo hệ thống khi ứng dụng giảng viên ở nền trên bản cài mới.
 
 ## v0.9.2: đăng nhập, khôi phục, phân quyền
 
 - [x] Giữ MSV + mật khẩu MSV cho lần đầu, yêu cầu email khôi phục và mật khẩu mới.
 - [x] Xác minh quyền tại máy chủ trước khi tạo, đổi hoặc khôi phục mật khẩu.
-- [ ] Chỉ owner/active được xem yêu cầu và cấp mã; kiểm thử mã hết hạn, dùng lại và tài khoản bị khóa.
+- [x] Chỉ owner/active được xem yêu cầu và cấp mã; đã thử cấp mã với owner trên production.
+- [ ] Thử mã hết hạn, dùng lại và tài khoản bị khóa bằng tài khoản thử nghiệm.
 - [x] Liên kết tài khoản MSV cũ với Auth bằng `account_id` duy nhất; phiên Auth cấp sau khi máy chủ kiểm tra mật khẩu MSV.
 - [ ] Kiểm thử đăng nhập lại, ngoại tuyến và dữ liệu lưu trên thiết bị sau khi đổi mật khẩu.
 
 ## v0.9.3: đồng bộ, nhật ký, thông báo
 
-- [ ] Thử tạo, sửa, duyệt nhật ký trên hai thiết bị, cả khi mất mạng rồi kết nối lại.
+- [x] Tạo nhật ký khi mất mạng, kết nối lại và xác nhận máy giảng viên thấy đúng một bản.
+- [ ] Thử sửa và duyệt nhật ký trên hai thiết bị sau bản sửa tải lại.
 - [ ] Kiểm tra tránh ghi đè dữ liệu và thông báo trùng khi tải lại.
 - [ ] Thử Realtime khi app mở và đồng bộ hộp thư sau khi mở lại; FCM khi app giảng viên ở nền đã được người dùng xác nhận trên bản cài mới.
 - [x] Đối chiếu webhook và Firebase riêng cho môi trường test và production. Không gửi dữ liệu cá nhân qua chủ đề FCM chung.
@@ -34,6 +36,6 @@
 
 ## Vẫn cần nghiệm thu trước khi gọi là hoàn tất
 
-- Luồng MSV production đã liên kết Auth. Cần thử yêu cầu khôi phục, cấp mã, mã hết hạn/dùng lại, đăng nhập sau đổi mật khẩu và tài khoản bị khóa bằng tài khoản thử nghiệm.
+- Luồng MSV production đã liên kết Auth. Yêu cầu khôi phục, cấp mã, đổi mật khẩu và đăng nhập lại đã qua thử nghiệm. Cần thử mã hết hạn/dùng lại và tài khoản bị khóa.
 - Thiết bị giảng viên đã nhận FCM khi app ở nền. Cần xác nhận hộp thư trên bản mới vẫn chỉ có một tin sau khi mở app và tải lại.
-- Cần thử trên hai máy việc sửa/duyệt nhật ký và đồng bộ sau khi mất mạng rồi kết nối lại. Chỉ đánh dấu hoàn tất sau khi thấy kết quả trên thiết bị.
+- Đồng bộ nhật ký sau khi mất mạng đã qua thử nghiệm trên hai máy. Lượt duyệt đầu lưu trên máy chủ nhưng máy sinh viên vẫn hiện trạng thái cũ vì thao tác kéo làm mới trang chủ chỉ tính lại số liệu cục bộ. Bản sửa cho trang chủ và trang nhật ký đã gọi đồng bộ thật; cần cài bản mới để xác nhận trạng thái quay về máy sinh viên.

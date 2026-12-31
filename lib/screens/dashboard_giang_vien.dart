@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/mau_theo_so_thich.dart';
 import '../core/app_state.dart';
 import '../core/database_gia_lap.dart';
+import '../core/sync_service.dart';
 import '../core/dich_vu_thong_bao_realtime.dart';
 import '../core/dich_vu_thong_bao_fcm.dart';
 import '../core/dich_vu_thong_ke_test.dart';
@@ -151,6 +152,8 @@ class _DashboardGiangVienState extends State<DashboardGiangVien> {
     // Thêm một khoảng chờ ngắn để người dùng kịp thấy hiệu ứng vuốt làm mới,
     // tránh cảm giác biến mất quá nhanh khi việc tải dữ liệu diễn ra tức thì.
     await Future.delayed(const Duration(milliseconds: 400));
+    await SyncService.dongBoLenMay();
+    await SyncService.keoDuLieuVeMay();
     _taiDuLieu();
   }
 

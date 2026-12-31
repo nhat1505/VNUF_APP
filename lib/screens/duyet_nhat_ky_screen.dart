@@ -39,7 +39,16 @@ class _DuyetNhatKyScreenState extends State<DuyetNhatKyScreen> {
                       onPressed: widget.onQuayLai)
                   : null,
               title: const Text('Duyệt Nhật ký Thực tập',
-                  style: TextStyle(color: Colors.white, fontSize: 16))),
+                  style: TextStyle(color: Colors.white, fontSize: 16)),
+              actions: [
+                IconButton(
+                    tooltip: 'Tải lại nhật ký',
+                    icon: const Icon(Icons.refresh, color: Colors.white),
+                    onPressed: () async {
+                      await SyncService.dongBoLenMay();
+                      await SyncService.keoDuLieuVeMay();
+                    }),
+              ]),
           body: danhSachChoDuyet.isEmpty
               ? const Center(child: Text('Không có nhật ký nào cần duyệt.'))
               : ListView.builder(
