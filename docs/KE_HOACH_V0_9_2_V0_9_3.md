@@ -23,7 +23,7 @@
 - [x] Giảng viên duyệt nhật ký; sinh viên thấy “Đã duyệt” sau tải lại và khi cả hai app mở thì tự cập nhật.
 - [x] Nhật ký tạo ngoại tuyến chỉ lên máy giảng viên một bản; tin trong chuông vẫn một bản sau mở lại.
 - [x] FCM hiện trên thiết bị giảng viên khi app ở nền.
-- [ ] Thử sinh viên sửa và nộp lại nhật ký “Yêu cầu sửa” trên hai thiết bị sau khi cài bản mới và áp hàm SQL.
+- [x] Sinh viên sửa và nộp lại nhật ký “Yêu cầu sửa”; giảng viên thấy đúng một bản với nội dung mới, hộp thư vẫn một tin sau mở lại.
 - [x] Đối chiếu webhook và Firebase riêng cho môi trường test và production. Không gửi dữ liệu cá nhân qua chủ đề FCM chung.
 
 ## Phần đã đưa vào main để thử với Supabase chính thức
@@ -40,4 +40,5 @@
 ## Nghiệm thu còn lại
 
 - Chờ kết quả mã hết hạn. Chưa có tài khoản thử nghiệm bị khóa.
-- Cài bản có sửa và nộp lại nhật ký, áp `docs/production_student_journal_revision_v093.sql` trên production, rồi thử trên hai thiết bị.
+- Bản `0.9.3+7` đã qua Flutter CI, ghép vào `main` và đồng bộ ổ D. `docs/production_student_journal_revision_v093.sql` đã áp dụng trên production; đã kiểm tra hàm chỉ cấp EXECUTE cho `authenticated`, không cấp cho `anon`. Luồng nộp lại đã thử trên hai thiết bị.
+
