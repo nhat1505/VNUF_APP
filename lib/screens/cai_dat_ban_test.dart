@@ -8,6 +8,8 @@ import '../core/moi_truong.dart';
 import '../core/dich_vu_thong_bao_fcm.dart';
 import '../widgets/khung_chat_modal.dart' show xoaChatTrenMay;
 import 'bao_loi_ban_test.dart';
+import 'chinh_sach_bao_mat.dart';
+import 'yeu_cau_xoa_tai_khoan_quan_tri.dart';
 
 class CaiDatBanTest extends StatefulWidget {
   const CaiDatBanTest({super.key, this.taiKhoan, this.suaHoSo});
@@ -22,6 +24,80 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
   late final prefs = SharedPreferences.getInstance();
   String? capNhat;
   bool dangKiemTra = false;
+  bool dangXuLyXoaTaiKhoan = false;
+
+  Future<void> quanLyXoaTaiKhoan() async {
+    if (dangXuLyXoaTaiKhoan) return;
+    if (Supabase.instance.client.auth.currentUser == null) {
+      await thongTin('Yêu cầu xóa tài khoản',
+          'Hãy đăng xuất rồi đăng nhập lại khi có mạng để xác thực tài khoản trước khi gửi yêu cầu. Nếu không vào được ứng dụng, liên hệ $emailHoTroTest.');
+      return;
+    }
+    setState(() => dangXuLyXoaTaiKhoan = true);
+    try {
+      final client = Supabase.instance.client;
+      final raw = await client.rpc('my_account_deletion_request')
+          .timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      final request = raw is Map ? Map<String, dynamic>.from(raw) : null;
+      final status = request?['status']?.toString();
+      final pending = status == 'requested';
+      final deadline = DateTime.tryParse(request?['delete_after']?.toString() ?? '')
+          ?.toLocal();
+      final dateText = deadline == null
+          ? 'sau 30 ngày'
+          : '${deadline.day.toString().padLeft(2, '0')}/${deadline.month.toString().padLeft(2, '0')}/${deadline.year}';
+      if (status == 'processing' || status == 'failed') {
+        await thongTin('Đang xử lý yêu cầu xóa',
+            'Thời hạn giữ dữ liệu đã qua. Quản trị viên đang xử lý yêu cầu; nếu cần hỗ trợ, liên hệ $emailHoTroTest.');
+        return;
+      }
+      if (pending && deadline != null && !deadline.isAfter(DateTime.now())) {
+        await thongTin('Đã hết thời hạn hủy',
+            'Yêu cầu xóa đã qua 30 ngày và đang chờ quản trị viên xử lý. Liên hệ $emailHoTroTest nếu cần hỗ trợ.');
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(pending ? 'Hủy yêu cầu xóa?' : 'Yêu cầu xóa tài khoản?'),
+          content: Text(pending
+              ? 'Yêu cầu xóa đang chờ xử lý tới $dateText. Bạn có thể hủy trước ngày này và tiếp tục dùng tài khoản.'
+              : 'Tài khoản và dữ liệu gắn với tài khoản sẽ được giữ 30 ngày để bạn có thể đổi ý. Sau thời hạn này, quản trị viên xử lý xóa. Dữ liệu bắt buộc giữ theo quy định sẽ được thông báo riêng.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Đóng')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+                child: Text(pending ? 'Hủy yêu cầu' : 'Gửi yêu cầu')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      if (pending) {
+        final cancelled = await client.rpc('cancel_account_deletion')
+            .timeout(const Duration(seconds: 12));
+        if (cancelled != true) throw StateError('Cannot cancel');
+        if (mounted) await thongTin('Yêu cầu xóa tài khoản', 'Đã hủy yêu cầu.');
+      } else {
+        final result = await client.rpc('request_account_deletion')
+            .timeout(const Duration(seconds: 12));
+        final due = result is Map
+            ? DateTime.tryParse(result['delete_after']?.toString() ?? '')?.toLocal()
+            : null;
+        if (mounted) {
+          await thongTin('Yêu cầu đã được ghi nhận',
+              'Dữ liệu được giữ 30 ngày, tới ${due == null ? 'ngày xử lý' : '${due.day}/${due.month}/${due.year}'}. Bạn có thể quay lại mục này để hủy trước thời hạn.');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        await thongTin('Chưa gửi được yêu cầu',
+            'Kiểm tra mạng và thử lại. Nếu vẫn lỗi, liên hệ $emailHoTroTest để được hỗ trợ.');
+      }
+    } finally {
+      if (mounted) setState(() => dangXuLyXoaTaiKhoan = false);
+    }
+  }
 
   Future<void> thongTin(String title, String body,
       {bool saoChep = false}) async {
@@ -194,8 +270,8 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     leading: bieuTuong(Icons.privacy_tip_outlined),
                     title: const Text('Chính sách bảo mật'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => thongTin('Dữ liệu ứng dụng',
-                        'Tùy chọn và lịch sử trò chuyện được lưu trên thiết bị. Hồ sơ tài khoản, email khôi phục, số điện thoại nếu bạn nhập, bài tập, nhật ký thực tập, hoạt động mở app và báo lỗi đã xác thực được lưu tại dự án ${laBanTest ? 'VNUF-security-test' : 'VNUF chính thức'}. Quản trị viên xem được số liệu và báo lỗi gắn với tài khoản. Khi bạn cho phép và gửi câu hỏi, nội dung trò chuyện cùng ảnh bạn chọn được chuyển tới dịch vụ AI bên thứ ba để tạo câu trả lời; phân tích quản trị chỉ gửi số liệu tổng hợp.')),
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const ChinhSachBaoMat()))),
                 ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -239,7 +315,7 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                             title: const Text('Cho phép Trợ lý AI xử lý nội dung chat và ảnh'),
                             subtitle: Text(id == null
                                 ? 'Đăng nhập để chọn quyền cho tài khoản'
-                                : 'Chỉ gửi nội dung chat và ảnh bạn chọn khi hỏi AI'),
+                                : 'Gửi tới dịch vụ AI của Google; tránh thông tin nhạy cảm'),
                             value: id != null &&
                                 (p?.getBool('cho_phep_ai_$id') ?? false),
                             onChanged: id == null || p == null
@@ -276,13 +352,21 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: bieuTuong(Icons.person_remove_outlined),
                     title: const Text('Yêu cầu xóa tài khoản'),
-                    subtitle: const Text('Gửi yêu cầu tới $emailHoTroTest'),
+                    subtitle: const Text('Giữ dữ liệu 30 ngày; có thể hủy yêu cầu'),
                     trailing:
                         id == null ? null : const Icon(Icons.chevron_right),
-                    onTap: id == null
-                        ? null
-                        : () => guiEmail('Yêu cầu xóa tài khoản VNUF',
-                            'Tôi muốn xóa tài khoản $id và dữ liệu liên quan trên VNUF ${laBanTest ? 'bản test' : 'chính thức'}. Vui lòng hướng dẫn tôi xác nhận yêu cầu.')),
+                    onTap: id == null || dangXuLyXoaTaiKhoan
+                        ? null : quanLyXoaTaiKhoan),
+                if (id?.startsWith('owner_') == true)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 5),
+                    leading: bieuTuong(Icons.manage_accounts_outlined),
+                    title: const Text('Xử lý yêu cầu xóa của người dùng'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const YeuCauXoaTaiKhoanQuanTri())),
+                  ),
               ]),
               nhom('Thông tin ứng dụng', [
                 ListTile(
