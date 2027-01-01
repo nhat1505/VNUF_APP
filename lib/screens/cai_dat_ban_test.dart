@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/moi_truong.dart';
 import '../core/dich_vu_thong_bao_fcm.dart';
+import '../core/database_gia_lap.dart' show dangXuat;
+import '../core/ket_sat_bao_mat.dart';
 import '../widgets/khung_chat_modal.dart' show xoaChatTrenMay;
 import 'bao_loi_ban_test.dart';
 import 'chinh_sach_bao_mat.dart';
@@ -50,12 +52,12 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
           : '${deadline.day.toString().padLeft(2, '0')}/${deadline.month.toString().padLeft(2, '0')}/${deadline.year}';
       if (status == 'processing' || status == 'failed') {
         await thongTin('Đang xử lý yêu cầu xóa',
-            'Thời hạn giữ dữ liệu đã qua. Quản trị viên đang xử lý yêu cầu; nếu cần hỗ trợ, liên hệ $emailHoTroTest.');
+            'Thời hạn giữ dữ liệu đã qua. Hệ thống đang xử lý yêu cầu; nếu cần hỗ trợ, liên hệ $emailHoTroTest.');
         return;
       }
       if (pending && deadline != null && !deadline.isAfter(DateTime.now())) {
         await thongTin('Đã hết thời hạn hủy',
-            'Yêu cầu xóa đã qua 30 ngày và đang chờ quản trị viên xử lý. Liên hệ $emailHoTroTest nếu cần hỗ trợ.');
+            'Yêu cầu xóa đã qua 30 ngày và đang chờ hệ thống xử lý. Liên hệ $emailHoTroTest nếu cần hỗ trợ.');
         return;
       }
       final confirmed = await showDialog<bool>(
@@ -64,12 +66,12 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
           title: Text(pending ? 'Hủy yêu cầu xóa?' : 'Yêu cầu xóa tài khoản?'),
           content: Text(pending
               ? 'Yêu cầu xóa đang chờ xử lý tới $dateText. Bạn có thể hủy trước ngày này và tiếp tục dùng tài khoản.'
-              : 'Tài khoản và dữ liệu gắn với tài khoản sẽ được giữ 30 ngày để bạn có thể đổi ý. Sau thời hạn này, quản trị viên xử lý xóa. Dữ liệu bắt buộc giữ theo quy định sẽ được thông báo riêng.'),
+              : 'Xác nhận yêu cầu xóa tài khoản? Bạn sẽ được đăng xuất ngay. Tài khoản và dữ liệu được giữ 30 ngày để bạn có thể đăng nhập lại và chọn kích hoạt. Sau hạn đó, yêu cầu được xử lý xóa. Dữ liệu bắt buộc giữ theo quy định sẽ được thông báo riêng.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('Đóng')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true),
-                child: Text(pending ? 'Hủy yêu cầu' : 'Gửi yêu cầu')),
+                child: Text(pending ? 'Hủy yêu cầu' : 'Xác nhận xóa')),
           ],
         ),
       );
@@ -82,13 +84,23 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
       } else {
         final result = await client.rpc('request_account_deletion')
             .timeout(const Duration(seconds: 12));
-        final due = result is Map
-            ? DateTime.tryParse(result['delete_after']?.toString() ?? '')?.toLocal()
-            : null;
-        if (mounted) {
-          await thongTin('Yêu cầu đã được ghi nhận',
-              'Dữ liệu được giữ 30 ngày, tới ${due == null ? 'ngày xử lý' : '${due.day}/${due.month}/${due.year}'}. Bạn có thể quay lại mục này để hủy trước thời hạn.');
+        if (result is! Map || result['status'] != 'requested') {
+          throw StateError('Deletion request not recorded');
         }
+        try {
+          final id = widget.taiKhoan;
+          if (id != null) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool('xoa_dang_cho_$id', true);
+          }
+          await KetSatBaoMat.xoa('is_saved_password');
+          await KetSatBaoMat.xoa('saved_password');
+          await KetSatBaoMat.xoa('saved_username');
+          await KetSatBaoMat.xoa('saved_role');
+        } catch (_) {
+          // Yêu cầu đã được máy chủ ghi nhận; vẫn phải đăng xuất.
+        }
+        if (mounted) await dangXuat(context);
       }
     } catch (_) {
       if (mounted) {
@@ -342,7 +354,7 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     trailing:
                         id == null ? null : const Icon(Icons.chevron_right),
                     onTap: id == null ? null : xoaChat),
-                ListTile(
+                if (id?.startsWith('owner_') != true) ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: bieuTuong(Icons.person_remove_outlined),

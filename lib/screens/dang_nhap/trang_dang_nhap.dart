@@ -982,6 +982,103 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
     return completed == true;
   }
 
+  Future<void> _dongPhienChoXoa(String taiKhoan) async {
+    await KetSatBaoMat.xoa('ai_session_$taiKhoan');
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      // Giữ người dùng ở màn hình đăng nhập nếu mạng vừa ngắt.
+    }
+  }
+
+  Future<bool> _kiemTraKichHoatLai(String taiKhoan) async {
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentSession == null) {
+        throw StateError('Missing Auth session');
+      }
+      final raw = await client.rpc('my_account_deletion_request')
+          .timeout(const Duration(seconds: 12));
+      final request = raw is Map ? Map<String, dynamic>.from(raw) : null;
+      final status = request?['status']?.toString();
+      final prefs = await SharedPreferences.getInstance();
+      if (status != 'requested') {
+        if (status == 'processing' || status == 'failed') {
+          await _dongPhienChoXoa(taiKhoan);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Yêu cầu xóa đang được xử lý. Liên hệ hỗ trợ nếu cần.'),
+            ));
+          }
+          return false;
+        }
+        await prefs.remove('xoa_dang_cho_$taiKhoan');
+        return true;
+      }
+
+      final deadline = DateTime.tryParse(
+          request?['delete_after']?.toString() ?? '')?.toLocal();
+      if (deadline == null || !deadline.isAfter(DateTime.now())) {
+        await _dongPhienChoXoa(taiKhoan);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Đã hết 30 ngày để kích hoạt lại tài khoản.'),
+          ));
+        }
+        return false;
+      }
+      if (!mounted) {
+        await _dongPhienChoXoa(taiKhoan);
+        return false;
+      }
+      final restore = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('Kích hoạt lại tài khoản?'),
+            content: Text('Tài khoản của bạn đang chờ xóa. Nếu kích hoạt lại '
+                'trước ngày ${deadline.day}/${deadline.month}/${deadline.year}, '
+                'yêu cầu xóa sẽ được hủy và dữ liệu được giữ lại.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Tiếp tục xóa'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Kích hoạt lại'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (restore != true) {
+        await _dongPhienChoXoa(taiKhoan);
+        return false;
+      }
+      final cancelled = await client.rpc('cancel_account_deletion')
+          .timeout(const Duration(seconds: 12));
+      if (cancelled != true) throw StateError('Could not reactivate');
+      await prefs.remove('xoa_dang_cho_$taiKhoan');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Tài khoản đã được kích hoạt trở lại.'),
+        ));
+      }
+      return true;
+    } catch (_) {
+      await _dongPhienChoXoa(taiKhoan);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Chưa kiểm tra được yêu cầu xóa. Hãy kết nối mạng và thử lại.'),
+        ));
+      }
+      return false;
+    }
+  }
+
   void xuLyDangNhap() async {
     final taiKhoan = _taiKhoanController.text.trim();
     final matKhau = _matKhauController.text.trim();
@@ -1018,6 +1115,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
           await client.auth.signOut();
           throw StateError('Không có quyền quản trị');
         }
+        if (!await _kiemTraKichHoatLai(taiKhoan)) return;
         if (!mounted) return;
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const QuanTriBanTest()),
@@ -1064,6 +1162,7 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
         matKhauDung = false;
       } else if (ketQuaChuoi == 'dung') {
         matKhauDung = true;
+        if (!await _kiemTraKichHoatLai(taiKhoan)) return;
         if (vaiTroDuocChon != 'Giảng viên' &&
             ketQua['thieu_email_khoi_phuc'] == true) {
           final daLuuEmail = await _boSungEmailKhoiPhuc(taiKhoan, matKhau);
@@ -1133,6 +1232,13 @@ class _TrangDangNhapState extends State<TrangDangNhap> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Sai Tài khoản hoặc Mật khẩu!'),
           backgroundColor: Colors.orange));
+      return;
+    }
+
+    if (ketQua == null && prefs.getBool('xoa_dang_cho_$taiKhoan') == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Cần kết nối mạng để kiểm tra yêu cầu xóa tài khoản.'),
+      ));
       return;
     }
 
