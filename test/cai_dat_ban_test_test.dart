@@ -24,6 +24,7 @@ void main() {
     expect(tile.onTap, isNull);
     await tester.tap(find.text('Chính sách bảo mật'));
     await tester.pumpAndSettle();
-    expect(find.text('Dữ liệu ứng dụng'), findsOneWidget);
+    expect(find.text('Quyền riêng tư VNUF'), findsOneWidget);
+    expect(find.text('Trợ lý AI tùy chọn'), findsOneWidget);
   });
 }

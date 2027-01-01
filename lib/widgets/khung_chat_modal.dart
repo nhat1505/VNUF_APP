@@ -46,6 +46,19 @@ List<String> _danhSachAnhTuTinNhan(Map<String, dynamic> msg) {
   return const [];
 }
 
+Future<void> _xoaAnhChatCuaUngDung(String path) async {
+  final directory = await getApplicationDocumentsDirectory();
+  final candidate = File(path);
+  final name = candidate.uri.pathSegments.last;
+  if (!RegExp(r'^chat_img_\d+(_\d+)?\.jpg$').hasMatch(name)) return;
+  final approved = File('${directory.path}${Platform.pathSeparator}$name');
+  if (candidate.absolute.path != approved.absolute.path) return;
+  if (await FileSystemEntity.type(approved.path, followLinks: false) ==
+      FileSystemEntityType.file) {
+    await approved.delete();
+  }
+}
+
 // Lời chào mở đầu cá nhân hóa theo tên tài khoản đang đăng nhập: chào đúng
 // tên, giới thiệu người sáng lập và ngỏ lời giúp đỡ. Giữ nguyên giọng văn
 // (Tôi/bạn) của lời chào gốc vì tin này nằm trong lịch sử gửi kèm cho AI.
@@ -66,15 +79,9 @@ Future<void> xoaChatTrenMay(String taiKhoan) async {
   final history = prefs.getString(key);
   if (history == null) return;
   final records = jsonDecode(history) as List;
-  final directory = await getApplicationDocumentsDirectory();
   for (final record in records.whereType<Map<String, dynamic>>()) {
     for (final path in _danhSachAnhTuTinNhan(record)) {
-      final file = File(path);
-      if (file.parent.absolute.path != directory.absolute.path ||
-          !RegExp(r'^chat_img_\d+(_\d+)?\.jpg$').hasMatch(file.uri.pathSegments.last)) continue;
-      if (await FileSystemEntity.type(path, followLinks: false) == FileSystemEntityType.file) {
-        await file.delete();
-      }
+      await _xoaAnhChatCuaUngDung(path);
     }
   }
   await prefs.remove(key);
@@ -90,7 +97,7 @@ Future<void> moKhungChat(BuildContext context,
     final allow = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Dùng trợ lý AI?'),
       content: const Text(
-          'Khi bạn gửi câu hỏi, nội dung trò chuyện và ảnh bạn chọn sẽ được chuyển tới dịch vụ AI bên thứ ba để tạo câu trả lời. Bạn có thể đổi lựa chọn trong Cài đặt.'),
+          'Khi bạn hỏi, tối đa 20 tin gần đây, bài tập đính kèm và ảnh bạn chọn có thể được gửi qua máy chủ VNUF tới dịch vụ AI của Google. Với gói miễn phí, Google có thể dùng nội dung để cải thiện dịch vụ và người đánh giá có thể xem. Đừng gửi thông tin cá nhân nhạy cảm hoặc tài liệu mật. Bạn có thể tắt quyền trong Cài đặt.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Để sau')),
         FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Cho phép')),
@@ -120,8 +127,7 @@ Future<void> moKhungChat(BuildContext context,
             for (final duongDanAnh
                 in _danhSachAnhTuTinNhan(Map<String, dynamic>.from(item))) {
               try {
-                final anhCu = File(duongDanAnh);
-                if (await anhCu.exists()) await anhCu.delete();
+                await _xoaAnhChatCuaUngDung(duongDanAnh);
               } catch (e) {
                 debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
               }
@@ -590,6 +596,15 @@ class _KhungChatModalState extends State<_KhungChatModal>
       return;
     }
 
+    final aiPrefs = await SharedPreferences.getInstance();
+    if (aiPrefs.getBool('cho_phep_ai_${widget.maSV}') != true) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Hãy bật quyền Trợ lý AI trong Cài đặt để gửi.')));
+      }
+      return;
+    }
+
     // --- KIỂM TRA GIỚI HẠN TẦN SUẤT TRƯỚC KHI GỌI AI ---
     // Chặn ở đây (chưa gọi Edge Function/Gemini) để không tốn quota chung
     // của cả app khi sinh viên gửi quá dồn dập.
@@ -846,8 +861,7 @@ class _KhungChatModalState extends State<_KhungChatModal>
     for (final msg in _danhSachTinNhan) {
       for (final duongDanAnh in _danhSachAnhTuTinNhan(msg)) {
         try {
-          final anhCu = File(duongDanAnh);
-          if (await anhCu.exists()) await anhCu.delete();
+          await _xoaAnhChatCuaUngDung(duongDanAnh);
         } catch (e) {
           debugPrint('Lỗi khi xóa ảnh chat cũ: $e');
         }

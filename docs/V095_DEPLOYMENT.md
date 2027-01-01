@@ -1,0 +1,14 @@
+# v0.9.5: quyền riêng tư, xóa dữ liệu và AI
+
+## Thứ tự triển khai
+
+1. Kiểm tra schema test/production và áp `supabase/migrations/20261231000100_account_deletion_requests.sql` riêng trên từng dự án. Không chạy `supabase db push` hàng loạt trên production: các migration cũ của nhánh test không dành cho production.
+2. Triển khai `supabase/functions/xu-ly-xoa-tai-khoan/index.ts` lên từng dự án. Giữ JWT verification bật. Hàm kiểm tra JWT và quyền owner một lần nữa trong mã.
+3. Cài app v0.9.5, đăng nhập bằng tài khoản thử, gửi yêu cầu rồi kiểm tra hạn chờ 30 ngày. Hủy yêu cầu và thử lại. Kiểm tra tài khoản khác không thấy hay hủy được yêu cầu này. Kiểm tra owner thấy danh sách, không thể xóa trước hạn hoặc tự xóa chính mình.
+4. Trước khi xử lý xóa thật, đối chiếu bảng dữ liệu phát sinh và nơi lưu tệp. Worker xóa nhật ký theo `maSV`, yêu cầu khôi phục, hạn mức AI, tài khoản đăng nhập cũ và Supabase Auth; các bảng có FK tới Auth sẽ cascade. Nếu có nguồn dữ liệu mới, cập nhật worker trước khi xóa.
+   Bản test hiện có bảng `tai_khoan_dang_nhap` giả chỉ chứa `id`, nên worker bỏ qua bảng này ở dự án test. Bản production có bảng đăng nhập theo cột `tai_khoan` và worker phải xóa bản ghi tương ứng. Dữ liệu bài tập, biểu mẫu và tiến độ hiện là nội dung dùng chung, không có cột chủ tài khoản; cần rà soát thủ công nếu quy trình nhà trường thay đổi.
+5. Xuất bản `CHINH_SACH_BAO_MAT_V095.md` tại URL công khai, điền URL đó vào Play Console và App Store Connect. Play Console còn yêu cầu đường dẫn web để người dùng gửi yêu cầu xóa khi không còn app; có thể dùng trang liên hệ công khai kèm email hỗ trợ.
+
+Thao tác xử lý sau 30 ngày do owner khởi chạy trong Cài đặt → Xử lý yêu cầu xóa của người dùng. Cần lên lịch kiểm tra hàng ngày; v0.9.5 chưa có tác vụ tự động. Không mô tả với người dùng rằng xóa xảy ra đúng 00:00 ngày thứ 30.
+
+Lưu ý pháp lý trước khi phát hành công khai: điều khoản Google AI hiện tại giới hạn độ tuổi người dùng API và cách phân phối dịch vụ. Xác nhận điều kiện sử dụng phù hợp với đối tượng sinh viên của VNUF trước khi đưa Trợ lý AI lên các gian hàng.
