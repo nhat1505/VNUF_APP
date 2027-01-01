@@ -294,15 +294,6 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     onTap: widget.suaHoSo),
               ]),
               nhom('Tùy chọn dữ liệu', [
-                ValueListenableBuilder<String>(
-                    valueListenable: DichVuThongBaoFcm.trangThai,
-                    builder: (context, status, _) => ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 5),
-                          leading: bieuTuong(Icons.notifications_active_outlined),
-                          title: const Text('Trạng thái thông báo đẩy'),
-                          subtitle: Text(status),
-                        )),
                 FutureBuilder<SharedPreferences>(
                     future: prefs,
                     builder: (context, snap) {
@@ -325,18 +316,21 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                                     if (mounted) setState(() {});
                                   }),
                         const Divider(height: 1, indent: 72, endIndent: 16),
-                        SwitchListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 5),
-                            secondary: bieuTuong(Icons.notifications_outlined),
-                            title: const Text('Thông báo khi đang mở app'),
-                            value: p?.getBool('thong_bao_trong_app') ?? true,
-                            onChanged: p == null
-                                ? null
-                                : (v) async {
-                                    await p.setBool('thong_bao_trong_app', v);
-                                    if (mounted) setState(() {});
-                                  }),
+                        ValueListenableBuilder<String>(
+                            valueListenable: DichVuThongBaoFcm.trangThai,
+                            builder: (context, status, _) => SwitchListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 5),
+                                  secondary: bieuTuong(Icons.notifications_outlined),
+                                  title: const Text('Thông báo khi đang mở app'),
+                                  subtitle: Text('Thông báo đẩy: $status'),
+                                  value: p?.getBool('thong_bao_trong_app') ?? true,
+                                  onChanged: p == null
+                                      ? null
+                                      : (v) async {
+                                          await p.setBool('thong_bao_trong_app', v);
+                                          if (mounted) setState(() {});
+                                        })),
                       ]);
                     }),
                 ListTile(
