@@ -42,6 +42,52 @@ Deno.serve(async req => {
     const service = createClient(endpoint, serviceKey, options);
     const auth = createClient(endpoint, anonKey, options).auth;
 
+    if (action === 'thong_tin_ho_so') {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      if (!token) return reply({}, 401);
+      const { data: verified, error: authError } = await auth.getUser(token);
+      if (authError || !verified.user) return reply({}, 401);
+      const { data: profile, error } = await service.from('app_profiles')
+        .select('account_id,recovery_email,status,role')
+        .eq('id', verified.user.id).maybeSingle();
+      if (error) return reply({}, 503);
+      if (!profile || profile.status !== 'active') return reply({}, 403);
+      if (profile.account_id && profile.account_id !== body.tai_khoan) {
+        return reply({}, 403);
+      }
+      return reply({ email_khoi_phuc: profile.recovery_email ?? '',
+        co_the_doi_email: profile.role !== 'owner' && !!profile.account_id });
+    }
+
+    if (action === 'doi_email_khoi_phuc') {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      const nextEmail = typeof body.email_khoi_phuc === 'string'
+        ? body.email_khoi_phuc.trim().toLowerCase() : '';
+      if (!token) return reply({}, 401);
+      if (!emailValid(nextEmail) || typeof body.mat_khau_cu !== 'string' ||
+          !body.mat_khau_cu) return reply({}, 400);
+      const { data: verified, error: authError } = await auth.getUser(token);
+      if (authError || !verified.user) return reply({}, 401);
+      const { data: profile, error } = await service.from('app_profiles')
+        .select('email,role,status').eq('id', verified.user.id).maybeSingle();
+      if (error) return reply({}, 503);
+      if (!profile || profile.status !== 'active' || profile.role === 'owner') {
+        return reply({}, 403);
+      }
+      const signed = await auth.signInWithPassword({
+        email: profile.email, password: body.mat_khau_cu,
+      });
+      if (signed.error || signed.data.user?.id !== verified.user.id) {
+        return reply({}, 403);
+      }
+      const changed = await service.from('app_profiles')
+        .update({ recovery_email: nextEmail })
+        .eq('id', verified.user.id).eq('status', 'active')
+        .select('id').maybeSingle();
+      return changed.error ? reply({}, 503)
+        : reply({ thanh_cong: !!changed.data });
+    }
+
     if (['danh_sach_khoi_phuc', 'duyet_khoi_phuc', 'cap_lai_ma_khoi_phuc',
       'tu_choi_khoi_phuc'].includes(action)) {
       const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];

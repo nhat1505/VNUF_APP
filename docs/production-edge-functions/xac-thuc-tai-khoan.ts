@@ -209,6 +209,79 @@ Deno.serve(async (req) => {
     const action = body?.action as string;
     const taiKhoan = (body?.tai_khoan ?? '').toString().trim();
 
+    if (action === 'thong_tin_ho_so') {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      if (!token) return traVe({}, 401);
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+      if (!anonKey) return traVe({}, 503);
+      const auth = createClient(Deno.env.get('SUPABASE_URL')!, anonKey,
+        { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+      const { data: verified, error: authError } = await auth.getUser(token);
+      if (authError || !verified.user) return traVe({}, 401);
+      const { data: profile, error: profileError } = await supabase
+        .from('app_profiles').select('account_id,role,status')
+        .eq('id', verified.user.id).maybeSingle();
+      if (profileError) return traVe({}, 503);
+      if (!profile || profile.status !== 'active') return traVe({}, 403);
+      if (profile.account_id && profile.account_id !== taiKhoan) {
+        return traVe({}, 403);
+      }
+      if (!profile.account_id) {
+        return traVe({ email_khoi_phuc: verified.user.email ?? '',
+          co_the_doi_email: false });
+      }
+      const { data: account, error } = await supabase
+        .from('tai_khoan_dang_nhap').select('recovery_email')
+        .eq('tai_khoan', profile.account_id).maybeSingle();
+      if (error) return traVe({}, 503);
+      return traVe({ email_khoi_phuc: account?.recovery_email ?? '',
+        co_the_doi_email: !!account });
+    }
+
+    if (action === 'doi_email_khoi_phuc') {
+      const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+      const nextEmail = typeof body?.email_khoi_phuc === 'string'
+        ? body.email_khoi_phuc.trim().toLowerCase() : '';
+      if (!token) return traVe({}, 401);
+      if (!emailValid(nextEmail) || typeof body?.mat_khau_cu !== 'string' ||
+          !body.mat_khau_cu) return traVe({}, 400);
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+      if (!anonKey) return traVe({}, 503);
+      const auth = createClient(Deno.env.get('SUPABASE_URL')!, anonKey,
+        { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+      const { data: verified, error: authError } = await auth.getUser(token);
+      if (authError || !verified.user) return traVe({}, 401);
+      const { data: profile, error: profileError } = await supabase
+        .from('app_profiles').select('account_id,role,status')
+        .eq('id', verified.user.id).maybeSingle();
+      if (profileError) return traVe({}, 503);
+      if (!profile || profile.status !== 'active' ||
+          !profile.account_id || profile.role === 'owner') return traVe({}, 403);
+      const { data: account, error } = await supabase
+        .from('tai_khoan_dang_nhap')
+        .select('mat_khau_hash,salt,so_lan_sai')
+        .eq('tai_khoan', profile.account_id).maybeSingle();
+      if (error) return traVe({}, 503);
+      if (!account || (account.so_lan_sai ?? 0) >= SO_LAN_SAI_TOI_DA) {
+        return traVe({}, 403);
+      }
+      if (await hashMatKhau(body.mat_khau_cu, account.salt ?? '') !==
+          account.mat_khau_hash) {
+        await supabase.from('tai_khoan_dang_nhap')
+          .update({ so_lan_sai: (account.so_lan_sai ?? 0) + 1 })
+          .eq('tai_khoan', profile.account_id)
+          .eq('mat_khau_hash', account.mat_khau_hash);
+        return traVe({}, 403);
+      }
+      const changed = await supabase.from('tai_khoan_dang_nhap')
+        .update({ recovery_email: nextEmail })
+        .eq('tai_khoan', profile.account_id)
+        .eq('mat_khau_hash', account.mat_khau_hash)
+        .select('tai_khoan').maybeSingle();
+      return changed.error ? traVe({}, 503)
+        : traVe({ thanh_cong: !!changed.data });
+    }
+
     if (ownerActions.has(action)) {
       const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
       if (!token) return traVe({}, 401);

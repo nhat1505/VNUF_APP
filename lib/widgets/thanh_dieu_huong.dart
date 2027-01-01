@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../screens/cai_dat_ban_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_state.dart';
@@ -645,6 +646,108 @@ void hienThiCaiDat(BuildContext contextGoc, [String? taiKhoan]) {
   );
 }
 
+Future<String?> _doiEmailKhoiPhuc(BuildContext context) async {
+  final emailController = TextEditingController();
+  final xacNhanController = TextEditingController();
+  final matKhauController = TextEditingController();
+  var dangLuu = false;
+  try {
+    return await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => PopScope(
+          canPop: !dangLuu,
+          child: AlertDialog(
+            title: const Text('Đổi email khôi phục'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Email này được dùng khi bạn yêu cầu cấp mã đổi mật khẩu.'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(
+                      labelText: 'Email khôi phục mới',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: xacNhanController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Nhập lại email mới',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: matKhauController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Mật khẩu hiện tại',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: dangLuu ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: dangLuu ? null : () async {
+                  final email = emailController.text.trim().toLowerCase();
+                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ||
+                      email.length > 254 ||
+                      email != xacNhanController.text.trim().toLowerCase() ||
+                      matKhauController.text.isEmpty) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(content: Text(
+                        'Kiểm tra lại email xác nhận và mật khẩu hiện tại.',
+                      )),
+                    );
+                    return;
+                  }
+                  setDialogState(() => dangLuu = true);
+                  int? httpStatus;
+                  final result = await goiEdgeFunctionTaiKhoan({
+                    'action': 'doi_email_khoi_phuc',
+                    'email_khoi_phuc': email,
+                    'mat_khau_cu': matKhauController.text,
+                  }, onHttpError: (status) => httpStatus = status);
+                  if (!dialogContext.mounted) return;
+                  if (result?['thanh_cong'] == true) {
+                    Navigator.pop(dialogContext, email);
+                    return;
+                  }
+                  setDialogState(() => dangLuu = false);
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(
+                    content: Text(httpStatus == 403
+                        ? 'Mật khẩu hiện tại không đúng hoặc tài khoản không được phép đổi email.'
+                        : 'Chưa đổi được email. Kiểm tra mạng rồi thử lại.'),
+                  ));
+                },
+                child: const Text('Lưu email'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  } finally {
+    emailController.dispose();
+    xacNhanController.dispose();
+    matKhauController.dispose();
+  }
+}
+
 Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
   final prefs = await SharedPreferences.getInstance();
   final String tenHienThi = taiKhoan == 'vnuf2026admin'
@@ -661,10 +764,26 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
   } catch (e) {
     debugPrint('Lỗi khi giải mã JSON thông tin tài khoản đã lưu: $e');
   }
+  if (thongTinMap.remove('email') != null) {
+    await prefs.setString('thong_tin_json_$taiKhoan', json.encode(thongTinMap));
+  }
+
+  final profile = Supabase.instance.client.auth.currentSession == null
+      ? null
+      : await goiEdgeFunctionTaiKhoan({
+          'action': 'thong_tin_ho_so',
+          'tai_khoan': taiKhoan,
+        });
+  final emailKhoiPhuc = profile?['email_khoi_phuc'] is String
+      ? (profile!['email_khoi_phuc'] as String).trim()
+      : '';
+  final coTheDoiEmail = profile?['co_the_doi_email'] == true;
+  final emailHint = profile == null
+      ? 'Kết nối mạng để xem email'
+      : 'Chưa có email khôi phục';
 
   final lopController = TextEditingController(text: thongTinMap['lop'] ?? '');
-  final emailController =
-      TextEditingController(text: thongTinMap['email'] ?? '');
+  final emailKhoiPhucController = TextEditingController(text: emailKhoiPhuc);
   final kyNangController =
       TextEditingController(text: thongTinMap['ky_nang'] ?? '');
 
@@ -799,13 +918,30 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                   _buildTextFieldCard(Icons.phone, 'Số điện thoại', sdtDaLuu,
                       context: context, readOnly: true),
                   const SizedBox(height: 12),
+                  _buildTextFieldCard(Icons.mark_email_read_outlined,
+                      'Email khôi phục', emailHint,
+                      context: context,
+                      controller: emailKhoiPhucController,
+                      readOnly: true),
+                  if (coTheDoiEmail)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final updated = await _doiEmailKhoiPhuc(ctx);
+                          if (updated != null && ctx.mounted) {
+                            setModalState(() =>
+                                emailKhoiPhucController.text = updated);
+                          }
+                        },
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Đổi email khôi phục'),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
                   _buildTextFieldCard(
                       Icons.school, 'Lớp / Chuyên ngành', 'VD: Kế toán K67',
                       context: context, controller: lopController),
-                  const SizedBox(height: 12),
-                  _buildTextFieldCard(Icons.email, 'Email liên hệ',
-                      'VD: sv@student.vnuf.edu.vn',
-                      context: context, controller: emailController),
                   const SizedBox(height: 12),
                   _buildTextFieldCard(Icons.star_border, 'Kỹ năng phần mềm',
                       'VD: Misa, Excel, SAP...',
@@ -829,7 +965,6 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
                       onPressed: () async {
                         final thongTinMoi = {
                           'lop': lopController.text.trim(),
-                          'email': emailController.text.trim(),
                           'ky_nang': kyNangController.text.trim(),
                         };
                         await prefs.setString('thong_tin_json_$taiKhoan',
@@ -856,7 +991,7 @@ Future<void> _hienThiHoSoThongTin(BuildContext context, String taiKhoan) async {
     },
   ).then((_) {
     lopController.dispose();
-    emailController.dispose();
+    emailKhoiPhucController.dispose();
     kyNangController.dispose();
   });
 }
