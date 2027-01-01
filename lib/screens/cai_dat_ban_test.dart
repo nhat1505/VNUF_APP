@@ -9,6 +9,7 @@ import '../core/dich_vu_thong_bao_fcm.dart';
 import '../widgets/khung_chat_modal.dart' show xoaChatTrenMay;
 import 'bao_loi_ban_test.dart';
 import 'chinh_sach_bao_mat.dart';
+import 'dieu_khoan_su_dung.dart';
 import 'yeu_cau_xoa_tai_khoan_quan_tri.dart';
 
 class CaiDatBanTest extends StatefulWidget {
@@ -278,8 +279,8 @@ class _CaiDatBanTestState extends State<CaiDatBanTest> {
                     leading: bieuTuong(Icons.description_outlined),
                     title: const Text('Điều khoản sử dụng'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => thongTin('Điều khoản sử dụng',
-                        'Dùng dữ liệu mẫu để thử các chức năng học tập. Chỉ tải lên nội dung bạn có quyền chia sẻ. Kiểm tra lại câu trả lời của AI trước khi sử dụng trong bài làm.')),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const DieuKhoanSuDung()))),
                 ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
