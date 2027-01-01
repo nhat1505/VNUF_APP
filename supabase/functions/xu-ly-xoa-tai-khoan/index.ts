@@ -20,6 +20,8 @@ Deno.serve(async (request) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   if (!url || !serviceKey || !anonKey) return reply({}, 503);
+  const isTestProject = new URL(url).hostname ===
+    'mfibuagolgouellgeozb.supabase.co';
   const service = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -70,15 +72,24 @@ Deno.serve(async (request) => {
       const quota = await service.from('ai_legacy_quota')
         .delete().eq('account_id', accountId);
       if (quota.error && !optionalTableMissing(quota.error)) throw quota.error;
-      const legacy = await service.from('tai_khoan_dang_nhap')
-        .delete().eq('tai_khoan', accountId);
-      if (legacy.error) throw legacy.error;
+      // The test project has an unrelated id-only placeholder table. The
+      // production project stores legacy MSV/password records by tai_khoan.
+      if (!isTestProject) {
+        const legacy = await service.from('tai_khoan_dang_nhap')
+          .delete().eq('tai_khoan', accountId);
+        if (legacy.error) throw legacy.error;
+      }
     }
     // An owner may have issued recovery codes for other users. Keep those
     // requests but remove the reference to the departing owner.
     const approval = await service.from('legacy_password_recovery_requests')
       .update({ approved_by: null }).eq('approved_by', body.user_id);
     if (approval.error && !optionalTableMissing(approval.error)) throw approval.error;
+    if (isTestProject) {
+      const testApproval = await service.from('password_recovery_requests')
+        .update({ approved_by: null }).eq('approved_by', body.user_id);
+      if (testApproval.error) throw testApproval.error;
+    }
     const deleted = await service.auth.admin.deleteUser(body.user_id);
     if (deleted.error) throw deleted.error;
     // FK cascades remove the profile, activity, reports and request row.
