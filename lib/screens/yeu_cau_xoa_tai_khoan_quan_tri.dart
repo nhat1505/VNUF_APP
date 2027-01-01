@@ -113,7 +113,7 @@ class _YeuCauXoaTaiKhoanQuanTriState extends State<YeuCauXoaTaiKhoanQuanTri> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Dữ liệu được giữ ít nhất 30 ngày để người dùng có thể hủy yêu cầu. Sau hạn chờ, quản trị viên xác minh và xử lý xóa.',
+            'Tài khoản và dữ liệu được giữ 30 ngày để người dùng có thể kích hoạt lại. Sau hạn chờ, hệ thống xử lý xóa định kỳ; quản trị viên cũng có thể xử lý yêu cầu đã đến hạn.',
           ),
           const SizedBox(height: 16),
           if (busy) const Center(child: CircularProgressIndicator()),

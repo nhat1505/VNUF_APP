@@ -12,6 +12,15 @@ function reply(body: Record<string, unknown>, status = 200) {
 function optionalTableMissing(error: { code?: string }) {
   return error.code === '42P01' || error.code === 'PGRST205';
 }
+function configuredKey(variable: string, name: string) {
+  try {
+    const keys = JSON.parse(Deno.env.get(variable) ?? '{}');
+    const key = keys[name];
+    return typeof key === 'string' ? key : null;
+  } catch {
+    return null;
+  }
+}
 
 async function processOne(
   service: ReturnType<typeof createClient>, userId: string,
@@ -77,21 +86,24 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return reply({}, 405);
   const url = Deno.env.get('SUPABASE_URL');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceKey = configuredKey('SUPABASE_SECRET_KEYS', 'default') ??
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = configuredKey('SUPABASE_PUBLISHABLE_KEYS', 'default') ??
+    Deno.env.get('SUPABASE_ANON_KEY');
   if (!url || !serviceKey || !anonKey) return reply({}, 503);
   const isTestProject = new URL(url).hostname ===
     'mfibuagolgouellgeozb.supabase.co';
   const service = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
-  if (!token) return reply({}, 401);
   let body: { action?: string; user_id?: string };
   try { body = await request.json(); } catch { return reply({}, 400); }
 
   if (body.action === 'process_due') {
-    if (token !== serviceKey) return reply({}, 403);
+    const cronKey = configuredKey('SUPABASE_SECRET_KEYS', 'account_deletion_cron');
+    if (!cronKey || request.headers.get('apikey') !== cronKey) {
+      return reply({}, 403);
+    }
     const { data: due, error } = await service
       .from('app_account_deletion_requests')
       .select('user_id').lte('delete_after', new Date().toISOString())
@@ -108,6 +120,8 @@ Deno.serve(async (request) => {
     return reply({ checked: due?.length ?? 0, deleted, failed });
   }
 
+  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return reply({}, 401);
   const auth = createClient(url, anonKey,
     { auth: { persistSession: false, autoRefreshToken: false } }).auth;
   const { data: verified, error: authError } = await auth.getUser(token);

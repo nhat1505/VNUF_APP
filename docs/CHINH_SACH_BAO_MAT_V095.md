@@ -22,7 +22,7 @@ VNUF hiện ưu tiên hạn mức AI miễn phí. Theo điều khoản của Goo
 
 ## Thời gian lưu và yêu cầu xóa
 
-Người dùng có thể xem, sửa hồ sơ, xóa chat trên thiết bị, và gửi hoặc hủy yêu cầu xóa tài khoản trong Cài đặt. Yêu cầu được ghi nhận theo tài khoản đăng nhập. Tài khoản và dữ liệu liên quan được giữ ít nhất 30 ngày để người dùng có thể hủy yêu cầu. Sau hạn này, quản trị viên kiểm tra và xử lý xóa tài khoản cùng nhật ký, thông tin đăng nhập và dữ liệu liên quan trên máy chủ. Một số dữ liệu có thể cần giữ theo yêu cầu của nhà trường hoặc pháp luật; trường hợp đó sẽ được thông báo cụ thể cho người dùng.
+Người dùng có thể xem, sửa hồ sơ, xóa chat trên thiết bị, và gửi yêu cầu xóa tài khoản trong Cài đặt. Yêu cầu được ghi nhận theo tài khoản đăng nhập. Tài khoản và dữ liệu liên quan được giữ 30 ngày để người dùng có thể đăng nhập lại và chọn kích hoạt. Sau hạn này, hệ thống xử lý xóa trong lượt chạy định kỳ tiếp theo; quản trị viên cũng có thể xử lý yêu cầu đã đến hạn. Việc xóa gồm tài khoản Auth, nhật ký, thông tin đăng nhập và dữ liệu liên quan trên máy chủ. Một số dữ liệu có thể cần giữ theo yêu cầu của nhà trường hoặc pháp luật; trường hợp đó sẽ được thông báo cụ thể cho người dùng.
 
 Việc xóa trên máy chủ không xóa bản sao ngoại tuyến đã lưu trên thiết bị khác hoặc bản sao lưu của hệ điều hành. Người dùng có thể xóa chat trên thiết bị đang dùng trong Cài đặt và xóa dữ liệu ứng dụng trong cài đặt hệ điều hành. Nếu không thể vào app, [gửi yêu cầu xóa tài khoản VNUF qua email](mailto:longnhat6042@gmail.com?subject=Y%C3%AAu%20c%E1%BA%A7u%20x%C3%B3a%20t%C3%A0i%20kho%E1%BA%A3n%20VNUF) hoặc liên hệ **longnhat6042@gmail.com**. Chỉ cần cung cấp MSV/tài khoản để bắt đầu xác minh; không gửi mật khẩu hay mã khôi phục.
 

@@ -58,7 +58,7 @@ class DieuKhoanSuDung extends StatelessWidget {
       (
         title: 'Điều 10. Trách nhiệm, tạm khóa và xóa tài khoản',
         body:
-            'Nội dung học tập và câu trả lời AI chỉ mang tính tham khảo. Tài khoản vi phạm điều khoản có thể bị tạm khóa để kiểm tra. Bạn có thể gửi yêu cầu xóa tài khoản trong Cài đặt → Yêu cầu xóa tài khoản. Dữ liệu được giữ 30 ngày để bạn có thể hủy yêu cầu; sau đó quản trị viên xử lý xóa theo Chính sách quyền riêng tư. Nếu không thể vào app, hãy liên hệ $emailHoTroTest.',
+            'Nội dung học tập và câu trả lời AI chỉ mang tính tham khảo. Tài khoản vi phạm điều khoản có thể bị tạm khóa để kiểm tra. Bạn có thể gửi yêu cầu xóa tài khoản trong Cài đặt → Yêu cầu xóa tài khoản. Tài khoản và dữ liệu được giữ 30 ngày để bạn có thể đăng nhập lại và chọn kích hoạt; sau đó hệ thống xử lý xóa định kỳ hoặc quản trị viên xử lý theo Chính sách quyền riêng tư. Nếu không thể vào app, hãy liên hệ $emailHoTroTest.',
       ),
       (
         title: 'Điều 11. Thay đổi, luật áp dụng và liên hệ',

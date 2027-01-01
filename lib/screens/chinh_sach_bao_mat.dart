@@ -45,7 +45,7 @@ class ChinhSachBaoMat extends StatelessWidget {
             ),
             muc(
               'Lưu giữ và xóa',
-              'Lịch sử chat trên máy được dọn khi mở chat sau 7 ngày; bạn cũng có thể xóa ngay trong Cài đặt. Bạn có thể xem, sửa hồ sơ và gửi yêu cầu xóa tài khoản tại Cài đặt → Quản lý dữ liệu. Khi yêu cầu được xác thực, dữ liệu được giữ 30 ngày để bạn có thể hủy yêu cầu, rồi quản trị viên xử lý xóa tài khoản và dữ liệu gắn với tài khoản. Dữ liệu bắt buộc phải giữ theo quy định của nhà trường hoặc pháp luật sẽ được thông báo riêng.',
+              'Lịch sử chat trên máy được dọn khi mở chat sau 7 ngày; bạn cũng có thể xóa ngay trong Cài đặt. Bạn có thể xem, sửa hồ sơ và gửi yêu cầu xóa tài khoản tại Cài đặt → Quản lý dữ liệu. Tài khoản và dữ liệu được giữ 30 ngày để bạn có thể đăng nhập lại và chọn kích hoạt. Sau hạn này, hệ thống xử lý xóa trong lượt chạy định kỳ tiếp theo; quản trị viên cũng có thể xử lý yêu cầu đã đến hạn. Dữ liệu bắt buộc phải giữ theo quy định của nhà trường hoặc pháp luật sẽ được thông báo riêng.',
             ),
             muc(
               'Quyền của bạn',
